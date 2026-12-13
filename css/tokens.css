@@ -1,0 +1,32 @@
+/* Design tokens shared by the app and every visualization. Viz code must use ONLY these variables for color. */
+:root {
+  --bg: #0f1419;
+  --surface: #171d25;
+  --surface-2: #1f2731;
+  --border: #2b3542;
+  --text: #e6ebf2;
+  --muted: #8b98a9;
+  --accent: #5aa9ff;      /* primary highlight */
+  --accent-2: #b48cff;    /* secondary highlight */
+  --good: #3ddc97;
+  --warn: #ffb454;
+  --bad: #ff6b6b;
+  --node-fill: #1d2632;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-theme="light"] {
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-2: #eef2f7;
+  --border: #d5dde8;
+  --text: #17202b;
+  --muted: #5d6b7e;
+  --accent: #1f6feb;
+  --accent-2: #7c4dff;
+  --good: #1a9d63;
+  --warn: #c77700;
+  --bad: #d63b3b;
+  --node-fill: #f3f6fa;
+}

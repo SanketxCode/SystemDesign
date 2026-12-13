@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Viz harness</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);padding:24px;max-width:980px;margin-inline:auto}
+h1{font-size:18px;margin:0 0 4px} p.d{color:var(--muted);margin:0 0 14px} ul.learn{color:var(--muted);font-size:14px}
+nav a{margin-right:10px;color:var(--accent);font-size:13px}</style></head>
+<body>
+<nav id="nav"></nav>
+<h1 id="t"></h1><p class="d" id="d"></p><div id="root"></div><ul class="learn" id="learn"></ul>
+<script src="../js/viz-kit.js"></script>
+<script>
+  // Open as tools/viz-harness.html?id=consistent-hashing  (&theme=light to test light mode)
+  const q = new URLSearchParams(location.search), id = q.get('id');
+  if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+  document.getElementById('nav').innerHTML = '<a href="?id=' + (id||'') + '&theme=' + (q.get('theme')==='light'?'dark':'light') + '">toggle theme</a>';
+  if (id) {
+    const s = document.createElement('script'); s.src = '../viz/' + id + '.js';
+    s.onload = () => {
+      const def = SDH.vizRegistry[id];
+      if (!def) { document.getElementById('root').textContent = 'viz did not register: ' + id; return; }
+      document.getElementById('t').textContent = def.title; document.getElementById('d').textContent = def.description;
+      const root = document.createElement('div'); root.className = 'sdh-viz'; document.getElementById('root').append(root);
+      try { def.mount(root, SDH.kit); } catch (e) { root.textContent = 'mount error: ' + e.message; console.error(e); }
+      (def.learn || []).forEach(l => { const li = document.createElement('li'); li.textContent = l; document.getElementById('learn').append(li); });
+    };
+    s.onerror = () => { document.getElementById('root').textContent = 'cannot load viz/' + id + '.js'; };
+    document.body.append(s);
+  } else document.getElementById('root').textContent = 'add ?id=<viz-id>';
+</script></body></html>
