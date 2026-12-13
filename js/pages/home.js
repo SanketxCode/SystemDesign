@@ -3,45 +3,39 @@
   'use strict';
   const SDH = g.SDH, { h } = SDH.kit, ui = SDH.ui, C = SDH.comp, E = SDH.engine, util = SDH.util;
 
+  // Home answers one question: what should I do now? Detailed stats live on the Progress page.
   function dashboard(root) {
-    const idx = SDH.index(), S = SDH.store.state, stt = SDH.stats, ov = stt.overall(), sv = E.streakView(), goal = E.goal(), lv = E.levelInfo(S.xp), due = stt.dueCount();
-    const cont = stt.continueTopic(), recs = stt.recommended(3), path = stt.activePath();
+    const idx = SDH.index(), S = SDH.store.state, stt = SDH.stats, sv = E.streakView(), goal = E.goal(), due = stt.dueCount();
+    const cont = stt.continueTopic(), rec = stt.recommended(1)[0], path = stt.activePath();
     root.textContent = '';
-    const first = ov.done === 0 && !cont;
-    root.append(h('header', { class: 'hero' },
-      h('div', {}, h('p', { class: 'eyebrow' }, C.greeting()), h('h1', { id: 'page-title', tabindex: '-1' }, first ? 'Learn system design, one topic at a time' : 'Welcome back'),
-        h('p', { class: 'lede' }, first ? 'From networking basics to SDE-2 case studies, with interactive simulations, flashcards and study paths. Everything runs offline in your browser.' : ov.done + ' of ' + ov.written + ' available topics done. Keep the streak going.')),
-      h('div', { class: 'hero-cta' }, recs[0] ? ui.linkBtn(first ? 'Start learning' : 'Next: ' + recs[0].e.title, ui.topicHref(recs[0].e.id), { kind: 'primary', icon: 'arrow' }) : null, ui.linkBtn('Browse tracks', '#/tracks'))));
+    const first = stt.overall().done === 0 && !cont;
+    const next = cont || (rec && rec.e);
+    root.append(h('header', { class: 'home-head' }, h('p', { class: 'muted' }, C.greeting()),
+      h('h1', { id: 'page-title', tabindex: '-1' }, first ? 'Learn system design, one topic at a time' : 'Welcome back')));
     if (!idx.list.some(t => t.written)) root.append(C.noContent());
 
-    // dashboard cards
-    const goalCard = h('div', { class: 'card dash-goal' }, h('div', { class: 'card-h' }, 'Today'),
-      h('div', { class: 'goal-row' }, ui.ring(goal.frac, 104, goal.hit ? 'Done' : Math.round(goal.frac * 100) + '%', 'daily goal'),
-        h('div', { class: 'goal-meta' }, h('div', {}, h('b', {}, goal.minutes), ' / ' + goal.goalMinutes + ' min'), h('div', {}, h('b', {}, goal.xp), ' / ' + goal.goalXP + ' XP'),
-          h('p', { class: 'muted small' }, sv.activeToday ? 'Streak secured for today.' : 'Finish a topic, a quiz or 5 flashcards to keep your streak.'))));
-    const streakCard = h('div', { class: 'card dash-streak' }, h('div', { class: 'card-h' }, 'Streak'),
-      h('div', { class: 'streak-big' + (sv.current ? ' on' : '') }, ui.icon('flame', 34), h('b', {}, sv.current), h('span', {}, sv.current === 1 ? 'day' : 'days')),
-      h('div', { class: 'muted small' }, 'Longest ' + sv.longest + ' · ' + util.plural(sv.freezes, 'freeze')),
-      h('div', { class: 'lvl' }, h('div', { class: 'lvl-t' }, h('span', {}, 'Level ' + lv.level + ' · ' + lv.rank), h('span', { class: 'muted' }, lv.xp + ' XP')), ui.bar(lv.frac)));
-    const contCard = h('div', { class: 'card dash-continue' }, h('div', { class: 'card-h' }, 'Continue where you left off'),
-      cont ? [h('h3', {}, h('a', { href: ui.topicHref(cont.id) }, cont.title)), h('div', { class: 'row gap' }, ui.levelBadge(cont.level), h('span', { class: 'meta' }, ui.icon('clock', 13), cont.minutes + ' min'), ui.status(stt.status(cont.id))),
-        ui.bar((SDH.store.state.progress.topics[cont.id] || {}).readPct / 100 || 0), h('div', { class: 'muted small' }, ((SDH.store.state.progress.topics[cont.id] || {}).readPct || 0) + '% read'), ui.linkBtn('Resume', ui.topicHref(cont.id), { kind: 'primary', icon: 'arrow' })]
-        : [h('p', { class: 'muted' }, 'Nothing in progress yet. Open any topic and it will show up here.'), recs[0] ? ui.linkBtn('Start: ' + recs[0].e.title, ui.topicHref(recs[0].e.id), { icon: 'arrow' }) : null]);
-    const dueCard = h('div', { class: 'card dash-due' }, h('div', { class: 'card-h' }, 'Flashcards'),
-      h('div', { class: 'due-big' }, h('b', {}, due), h('span', {}, due === 1 ? 'card due' : 'cards due')),
-      h('p', { class: 'muted small' }, stt.totals().deck ? stt.totals().deck + ' cards in your deck' : 'Finish a topic to add its cards to your deck.'), ui.linkBtn(due ? 'Review now' : 'Open flashcards', '#/flashcards', { kind: due ? 'primary' : '', icon: 'cards' }));
-    let pathCard = null;
-    if (path) {
-      const pp = stt.pathProgress(path), today = stt.pathToday(path), day = (path.plan || []).find(d => !stt.dayDone(path, d));
-      pathCard = h('div', { class: 'card dash-path' }, h('div', { class: 'card-h' }, 'Study path'), h('h3', {}, h('a', { href: '#/paths/' + path.id }, path.title)),
-        ui.bar(pp.frac), h('div', { class: 'muted small' }, pp.done + ' of ' + pp.total + ' days done' + (today ? ' · today is day ' + today : '')),
-        day ? h('p', { class: 'small' }, h('b', {}, 'Day ' + day.day + ': '), day.title) : h('p', { class: 'small' }, 'Path complete. Nice work.'), ui.linkBtn('Open path', '#/paths/' + path.id));
+    if (next) {
+      const pct = (S.progress.topics[next.id] || {}).readPct || 0;
+      root.append(h('div', { class: 'card home-next' },
+        h('div', {}, h('p', { class: 'home-label' }, cont ? 'Continue' : first ? 'Start here' : 'Up next'), h('h2', {}, next.title),
+          h('p', { class: 'muted small' }, next.minutes + ' min' + (cont && pct ? ' · ' + pct + '% read' : ''))),
+        ui.linkBtn(cont ? 'Resume' : 'Start', ui.topicHref(next.id), { kind: 'primary', icon: 'arrow' })));
     }
-    root.append(h('div', { class: 'dash' }, goalCard, streakCard, contCard, dueCard, pathCard));
 
-    if (recs.length) root.append(C.section('Recommended next', h('div', { class: 'cards-grid' }, recs.map(r => C.topicCard(r.e, { why: r.why })))));
-    root.append(C.section('Tracks', h('div', { class: 'tracks-grid' }, idx.tracks.map(C.trackCard)), h('a', { class: 'link-more', href: '#/progress' }, 'Full progress ', ui.icon('right', 14))));
-    if (S.bookmarks.length) root.append(C.section('Bookmarks', h('div', { class: 'cards-grid' }, S.bookmarks.map(id => idx.byId[id]).filter(Boolean).slice(0, 6).map(e => C.topicCard(e)))));
+    const item = (href, icon, text) => h('a', { href }, ui.icon(icon, 15), h('span', {}, text));
+    let pathItem = item('#/paths', 'map', 'Pick a study path');
+    if (path) { const today = stt.pathToday(path); pathItem = item('#/paths/' + path.id, 'map', path.title + (today ? ' · day ' + today : '')); }
+    root.append(h('nav', { class: 'home-status', 'aria-label': 'Your progress' },
+      item('#/progress', 'flame', util.plural(sv.current, 'day') + ' streak'),
+      item('#/progress', 'chart', goal.hit ? 'Daily goal done' : goal.minutes + ' / ' + goal.goalMinutes + ' min today'),
+      due ? item('#/flashcards', 'cards', util.plural(due, 'card') + ' due') : null,
+      pathItem));
+
+    const list = (title, rows) => h('section', { class: 'home-list' }, h('h2', {}, title), h('ul', {}, rows));
+    const row = (href, title, meta, frac) => h('li', {}, h('a', { href }, h('span', {}, title), h('small', {}, meta), frac ? ui.bar(frac) : null));
+    root.append(list('Tracks', idx.tracks.map(tr => { const p = stt.trackProgress(tr); return row('#/track/' + tr.id, tr.title, p.done + ' / ' + p.written, p.frac); })));
+    const marks = S.bookmarks.map(id => idx.byId[id]).filter(Boolean).slice(0, 5);
+    if (marks.length) root.append(list('Bookmarks', marks.map(e => row(ui.topicHref(e.id), e.title, e.minutes + ' min'))));
   }
   SDH.pages.home = ctx => { ctx.title(''); ctx.reactive(() => dashboard(ctx.root)); };
 

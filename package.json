@@ -1,0 +1,10 @@
+{
+  "name": "system-design-hub",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  }
+}

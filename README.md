@@ -8,6 +8,9 @@ Offline, zero-dependency study site for system design interviews (HLD + LLD). St
 
 `node tools/validate.js` checks content against `CONTENT_SPEC.md`. `node tools/test-streak.js` runs the streak/XP/storage engine tests (fake clock and storage, 5 time zones incl. DST).
 
+## Sync (optional)
+The website version can save progress to Postgres. Set `DATABASE_URL` and `SYNC_KEY` (12+ characters) in Vercel, deploy, then enter the passcode under Settings on each device. The `file://` copy never uses the network.
+
 ## Add content
 Drop a file in `content/<track>/<topic-id>.js` calling `SDH.addTopic({...})` (schema in `CONTENT_SPEC.md`), viz in `viz/<id>.js` via `SDH.registerViz`, library data via `SDH.addResources / addGlossary / addPath`. Re-run `node tools/build.js` and reload. Topics listed in `tools/curriculum.js` but not yet written render a "coming soon" page.
 

@@ -14,7 +14,9 @@
   if (g.matchMedia) g.matchMedia('(prefers-color-scheme: light)').addEventListener && g.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (Store.state.settings.theme === 'system') SDH.applySettings(); });
 
   /* ---- shell ---- */
-  const NAV = [['/', 'Home', 'home'], ['/tracks', 'Tracks', 'tracks'], ['/paths', 'Study paths', 'map'], ['/flashcards', 'Flashcards', 'cards'], ['/library', 'Library', 'book'], ['/glossary', 'Glossary', 'az'], ['/viz', 'Visualizations', 'viz'], ['/progress', 'Progress', 'chart'], ['/settings', 'Settings', 'gear']];
+  const NAV = [['/', 'Home', 'home'], ['/tracks', 'Tracks', 'tracks'], ['/paths', 'Study paths', 'map'], ['/flashcards', 'Flashcards', 'cards'], ['/progress', 'Progress', 'chart'], ['/library', 'Library', 'book'], ['/glossary', 'Glossary', 'az'], ['/viz', 'Visualizations', 'viz'], ['/settings', 'Settings', 'gear']];
+  const SECONDARY = '/library'; // first of the quieter reference links
+  const inTracks = cur => !!cur && ['tracks', 'track', 'topic'].includes(cur.name);
   function buildTopbar() {
     const tb = document.getElementById('topbar'); tb.textContent = '';
     const menu = h('button', { type: 'button', class: 'icon-btn menu-btn', id: 'menu-btn', 'aria-label': 'Open navigation', 'aria-controls': 'sidebar', 'aria-expanded': 'false' }, ui.icon('menu', 22));
@@ -38,10 +40,10 @@
     const due = SDH.stats.dueCount();
     const ul = h('ul', { class: 'nav' }); NAV.forEach(([href, label, icon]) => {
       const on = href === '/' ? (cur && cur.name === 'home') : cur && (cur.path === href || cur.path.startsWith(href + '/'));
-      ul.append(h('li', {}, h('a', { href: '#' + href, class: on ? 'on' : '', 'aria-current': on ? 'page' : null }, ui.icon(icon, 18), h('span', {}, label), href === '/flashcards' && due ? h('b', { class: 'nav-badge' }, String(due)) : null)));
-      if (href === '/tracks') { const sub = h('ul', { class: 'nav-sub' }); idx.tracks.forEach(tr => { const p = SDH.stats.trackProgress(tr), onT = cur && ((cur.name === 'track' && cur.params.id === tr.id) || (cur.name === 'topic' && SDH.topic(cur.params.id) && SDH.topic(cur.params.id).track === tr.id)); sub.append(h('li', {}, h('a', { href: '#/track/' + tr.id, class: onT ? 'on' : '' }, h('span', {}, tr.title), h('small', {}, p.written ? p.done + '/' + p.written : '')))); }); ul.append(h('li', {}, sub)); }
+      ul.append(h('li', { class: href === SECONDARY ? 'nav-gap' : NAV.findIndex(n => n[0] === href) > NAV.findIndex(n => n[0] === SECONDARY) ? 'nav-minor' : '' }, h('a', { href: '#' + href, class: on ? 'on' : '', 'aria-current': on ? 'page' : null }, ui.icon(icon, 18), h('span', {}, label), href === '/flashcards' && due ? h('b', { class: 'nav-badge' }, String(due)) : null)));
+      if (href === '/tracks' && inTracks(cur)) { const sub = h('ul', { class: 'nav-sub' }); idx.tracks.forEach(tr => { const p = SDH.stats.trackProgress(tr), onT = cur && ((cur.name === 'track' && cur.params.id === tr.id) || (cur.name === 'topic' && SDH.topic(cur.params.id) && SDH.topic(cur.params.id).track === tr.id)); sub.append(h('li', {}, h('a', { href: '#/track/' + tr.id, class: onT ? 'on' : '' }, h('span', {}, tr.title), h('small', {}, p.written ? p.done + '/' + p.written : '')))); }); ul.append(h('li', {}, sub)); }
     });
-    sb.append(ul, h('div', { class: 'side-foot' }, h('p', {}, 'Offline. No tracking. Progress is saved in this browser.'), h('a', { href: '#/settings' }, 'Back up your progress')));
+    sb.append(ul, h('div', { class: 'side-foot' }, h('a', { href: '#/settings' }, 'Back up your progress')));
   }
   function toggleNav(force) {
     const open = force != null ? force : !document.body.classList.contains('nav-open'); document.body.classList.toggle('nav-open', open);
