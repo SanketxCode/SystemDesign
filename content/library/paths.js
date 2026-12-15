@@ -1,10 +1,10 @@
 // Study paths. Plain browser JS; topics are curriculum ids in dependency order.
 SDH.addPath({
  "id": "complete-90",
- "title": "Complete Mastery: all 167 topics in 90 days",
+ "title": "Complete Mastery: the 167 core topics in 90 days",
  "days": 90,
  "audience": "Anyone with 2 to 3 hours a day who wants the full curriculum, from first principles to hard case studies, ideal for a 3-month runway to SDE-2 interviews.",
- "description": "Every topic on the hub exactly once, ordered by prerequisites: foundations, networking, scaling blocks, storage, distributed theory, messaging, reliability, architecture, then LLD, with a classic case study each week to apply what you just learned and the hardest case studies at the end. Every 7th day is a review day with flashcards and a timed mock interview; day 90 is your final-week revision.",
+ "description": "Every topic on the hub exactly once, ordered by prerequisites: foundations, networking, scaling blocks, storage, distributed theory, messaging, reliability, architecture, then LLD, with a classic case study each week to apply what you just learned and the hardest case studies at the end. Every 7th day is a review day with flashcards and a timed mock interview; day 90 is your final-week revision. Eight problems added later from reported interview questions (six LLD, two HLD) are not scheduled here: do them after day 90 or swap one in for a day you already know.",
  "outcome": "You can design any standard HLD or LLD interview problem end to end, justify each trade-off with numbers, and have finished every lesson, quiz and case study in the curriculum.",
  "plan": [
   {

@@ -15,10 +15,10 @@
 | Async & Data Pipelines | 14 | Queues, pub/sub, Kafka, delivery semantics, outbox, CQRS, event sourcing, CDC, streams, batch |
 | Reliability, Security & Ops | 13 | Nines, SLOs, retries, breakers, observability, deployments, DR, authN/Z, security |
 | Architecture Patterns | 9 | Monolith vs microservices, patterns, mesh, DDD, multi-region, cloud mapping |
-| Low-Level Design | 23 | OOP, SOLID, patterns, concurrency, framework + 15 classic LLD problems (Java) |
-| HLD Case Studies | 33 | URL shortener to stock exchange, graded, full interview walk-throughs |
+| Low-Level Design | 29 | OOP, SOLID, patterns, concurrency, framework + 15 classic LLD problems (Java) |
+| HLD Case Studies | 35 | URL shortener to stock exchange, graded, full interview walk-throughs |
 | Interview Toolkit | 6 | Trade-off cheat sheet, pattern-to-problem map, mistakes, mock playbook, final-week plan |
-| **Total** | **~167 topics** | plus library below |
+| **Total** | **175 topics** | plus library below |
 
 **Library (not topics):** curated resource library (books, papers, blogs, courses, channels, repos, tools, each tagged by level and topic), a ~150-term glossary, and day-by-day study paths (14, 30, 60, 90 day and "interview next week").
 

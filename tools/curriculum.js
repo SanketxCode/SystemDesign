@@ -157,6 +157,12 @@ const tracks = [
       ['lld-notification', 'LLD: Notification Service', 2, 2],
       ['lld-food-ordering', 'LLD: Food Ordering (Swiggy/Zomato)', 2, 2],
       ['lld-kv-store', 'LLD: In-Memory Key-Value Store with TTL', 2, 3],
+      ['lld-bnpl', 'LLD: Buy Now Pay Later', 2, 2],
+      ['lld-flight-booking', 'LLD: Flight Booking & Search', 2, 2],
+      ['lld-file-system', 'LLD: In-Memory File System (mkdir, ls, search)', 2, 2],
+      ['lld-snake-game', 'LLD: Snake Game', 1, 2],
+      ['lld-circuit-breaker', 'LLD: Circuit Breaker', 2, 2],
+      ['lld-music-player', 'LLD: Music Player (Spotify-style)', 2, 2],
     ] },
   { id: 'case-studies', title: 'HLD Case Studies', blurb: 'Full interview-grade walkthroughs, from URL shortener to stock exchange.',
     topics: [
@@ -193,6 +199,8 @@ const tracks = [
       ['cs-proximity-service', 'Design Yelp / Proximity Service', 2, 2],
       ['cs-digital-wallet', 'Design a Digital Wallet', 3, 2],
       ['cs-object-store', 'Design S3 (Object Store)', 3, 1],
+      ['cs-coding-judge', 'Design a Coding Judge (LeetCode)', 3, 2],
+      ['cs-stock-price-alerts', 'Design Stock Price Alerts', 2, 2],
     ] },
   { id: 'toolkit', title: 'Interview Toolkit', blurb: 'Cheat sheets, pattern maps, mistakes to avoid, and a mock-interview playbook.',
     topics: [

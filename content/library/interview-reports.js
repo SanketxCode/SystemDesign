@@ -15,7 +15,7 @@
   R(A, 'amazon-sde-2-interview-experience-alexa-devices-28-yoe-mayjune-2026', 'SDE 2, 2.8 years', '2026-10-04', [
     [L, 'Design a delivery estimation service', 'requirements, scale, accuracy, latency, reliability'],
     [H, 'Design a job scheduler that runs a job only after its dependencies finish', 'topological order, queues, partitioning, retries with backoff', ['cs-job-scheduler']],
-    [L, 'Design a Netflix-style subscription system', 'users, plans, catalog, streaming, scale', ['cs-youtube-netflix']],
+    [L, 'Design a Netflix-style subscription system', 'users, plans, catalog, streaming, scale'],
     [L, 'Migrate users from an old database to a new one behind the same API, using a saga', 'saga steps, context and orchestrator classes']]);
   R(A, 'my-amazon-sde-2-interview-experience-hyderabad', 'SDE-2', '2026-11-04', [
     [L, 'Design an e-commerce system: entities, classes, interfaces and patterns', ''],
@@ -36,7 +36,7 @@
     [L, 'Design a logging framework', '', ['lld-logger']]]);
   R(A, 'amazon-sde-2-interview-experience-selected', 'SDE-2', '2026-09-15', [
     [H, 'Design attendance management for hourly employees', 'data model, event flow, consistency, failures, observability'],
-    [L, 'Design a file search utility with AND/OR filters on attributes', 'extensible filter design']]);
+    [L, 'Design a file search utility with AND/OR filters on attributes', 'extensible filter design', ['lld-file-system']]]);
   R(A, 'amazon-sde-2-l5-spain-9-yoe', 'SDE 2 (L5), 9 years', '2026-09-10', [
     [L, 'Design publish-subscribe with subscribe and unsubscribe per event type', '']]);
   R(A, 'amazon-sde2-interview-experience-aug-26-blr-33-yoe', 'SDE2, 3.3 years', '2026-09-09', [
@@ -47,7 +47,7 @@
     [H, 'Design configuration sync across devices', '']]);
 
   R(S, 'microsoft-sde-2-interview-experience-3-yoe-offer-received', 'SWE II, 3 years', '2026-10-14', [
-    [L, 'Implement a music player like Spotify', 'shuffle, state management, offline support']]);
+    [L, 'Implement a music player like Spotify', 'shuffle, state management, offline support', ['lld-music-player']]]);
   R(S, 'sde-2-microsoft-interview-experience', 'SDE-2', '2026-08-15', [
     [L, 'Design a desktop notification system for apps (AI-assisted round)', 'APIs, priority, persistence', ['lld-notification']],
     [H, 'Find restaurants within 10 km for food delivery', '', ['cs-proximity-service']]]);
@@ -73,11 +73,11 @@
     [L, 'Design undo/redo for a text editor with a history limit', 'choice of data structure']]);
   R(S, 'microsoft-swe-ii', 'SWE-II', '2026-03-02', [
     [L, 'Design a multi-level parking lot', 'a basic working implementation', ['lld-parking-lot']],
-    [L, 'Design a Snake and Food game', 'strategy and factory, extensibility'],
+    [L, 'Design a Snake and Food game', 'strategy and factory, extensibility', ['lld-snake-game']],
     [H, 'Design a notification service', '', ['cs-notification-system']]]);
   R(S, 'microsoft-sde-2-l6162-interview-experience', 'SDE 2 (L61/62), 4 years', '2026-02-02', [
     [H, 'Design a URL shortener deployed in several regions', 'ID generation, Snowflake and base62', ['cs-url-shortener']],
-    [L, 'Design the classes for a music app like Spotify', 'pseudocode only'],
+    [L, 'Design the classes for a music app like Spotify', 'pseudocode only', ['lld-music-player']],
     [H, 'Where would you enforce idempotency during checkout?', 'cache plus unique index, transactions', ['cs-payment-system']]]);
   R(S, 'microsoft-sde-2-interview', 'SDE-2, 3.5 years', '2026-01-23', [
     [L, 'Design a chat application: schema, classes and client code', 'offline updates, server connection', ['cs-chat-system']],
@@ -90,48 +90,48 @@
   R(U, 'uber-sde-ii-interview-experience-1', 'SDE II, 3 years', '2026-07-27', [
     [M, 'Design a parking lot with runnable code', 'data structures, code quality', ['lld-parking-lot']],
     [L, 'Design Uber ride hailing with runnable code', 'concurrency, Kafka failures and dead-letter queue', ['cs-uber']],
-    [H, 'Alert stock users when price moves by a percentage over a rolling window', 'storage, latency']]);
+    [H, 'Alert stock users when price moves by a percentage over a rolling window', 'storage, latency', ['cs-stock-price-alerts']]]);
   R(U, 'uber-interview-experience-sde-ii-6-rounds', 'SDE II', '2026-04-20', [
-    [L, 'Design a file system with wildcard search', 'extensibility, search efficiency'],
+    [L, 'Design a file system with wildcard search', 'extensibility, search efficiency', ['lld-file-system']],
     [H, 'Design a real-time monitoring system', 'push vs pull, time-series database, windows', ['cs-metrics-monitoring']]]);
   R(U, 'uber-sde-2-rejected', 'SDE 2', '2026-04-09', [
     [L, 'Design food-order pricing: toppings, surge, discounts and coupons', 'narrowing requirements, working code', ['lld-food-ordering']],
-    [H, 'Alert users when a stock moves more than 5% from its close', 'schema, queues, at-most-once, retries', ['cs-notification-system']]]);
+    [H, 'Alert users when a stock moves more than 5% from its close', 'schema, queues, at-most-once, retries', ['cs-notification-system', 'cs-stock-price-alerts']]]);
   R(U, 'uber-l4-sde-2-backend-interview-experience-offer-received', 'SDE-2 backend (L4)', '2026-03-28', [
-    [M, 'Design a circuit breaker that opens on a request-count threshold', 'closed, open and half-open states, concurrency'],
-    [H, 'Track stock prices and notify subscribers of changes', 'top-K over sliding windows', ['cs-notification-system']]]);
+    [M, 'Design a circuit breaker that opens on a request-count threshold', 'closed, open and half-open states, concurrency', ['lld-circuit-breaker']],
+    [H, 'Track stock prices and notify subscribers of changes', 'top-K over sliding windows', ['cs-notification-system', 'cs-stock-price-alerts']]]);
   R(U, 'interview-experience-sde2-uber-nov-2025', 'SDE II', '2026-03-20', [
-    [M, 'Implement mkdir, cd, ls and pwd for an in-memory file system', 'tree of folders, error handling'],
+    [M, 'Implement mkdir, cd, ls and pwd for an in-memory file system', 'tree of folders, error handling', ['lld-file-system']],
     [H, 'Design Splitwise', 'fewest transactions, concurrent expenses, consistency', ['lld-splitwise']]]);
   R(U, 'uber-sde-2-l4-interview-2026-pending-results', 'SDE-2 (L4), 3 years', '2026-03-11', [
     [M, 'Build an in-memory Twitter: users, tweets, follows and feed', 'fan-out on write, bounded heaps', ['cs-twitter', 'cs-news-feed']],
-    [H, 'Notify users about stock exchange price changes', 'Kafka vs RabbitMQ, push vs pull, thundering herd', ['cs-notification-system']]]);
+    [H, 'Notify users about stock exchange price changes', 'Kafka vs RabbitMQ, push vs pull, thundering herd', ['cs-notification-system', 'cs-stock-price-alerts']]]);
 
   R(T, 'atlassian-interview-experience-p40-5-yoe-awaiting-team-match', 'P40 backend, 5 years', '2026-01-15', [
     [H, 'Find the top-K popular pages, excluding ones the user has already seen', '']]);
   R(T, 'atlassian-interview-experience-interview-experience-sde-2-backend-reject', 'SDE-2 backend', '2025-07-22', [
-    [M, 'Design the classic Snake game', ''],
+    [M, 'Design the classic Snake game', '', ['lld-snake-game']],
     [H, 'Design a tagging system', '']]);
   R(T, 'atlassian-p40-sde-2', 'SDE 2, 5 years', '2025-04-16', [
     [L, 'Design a ticket management system', ''],
     [H, 'Design a clickstream system, then extend it to tag management', '', ['cs-ad-click-aggregator']]]);
 
   R(F, 'flipkart-sde2-interview-experience-september-2026-selected', 'SDE2, 4.3 years', '2026-10-11', [
-    [M, 'Build in-memory buy-now-pay-later: inventory, credit limits, orders and dues', 'race for the last unit, credit consistency, locking'],
+    [M, 'Build in-memory buy-now-pay-later: inventory, credit limits, orders and dues', 'race for the last unit, credit consistency, locking', ['lld-bnpl']],
     [H, 'Design a flash sale that neither oversells nor undersells', '', ['cs-flash-sale']]]);
   R(F, 'flipkart-sde-2-interview-experience-jan-2026-offline-drive-selected', 'SDE-2, 2.5 years', '2026-08-12', [
-    [M, 'Build in-memory buy-now-pay-later', 'blacklisting, exceptions, a new strategy added live, UML']]);
+    [M, 'Build in-memory buy-now-pay-later', 'blacklisting, exceptions, a new strategy added live, UML', ['lld-bnpl']]]);
   R(F, 'flipkart-sde-2-rejected', 'SDE 2, 3.2 years', '2026-06-13', [
     [M, 'Build a gym management system using SOLID and design patterns', ''],
-    [H, 'Design a coding-judge platform: problems, submissions and contests', 'non-functional requirements, schema, APIs']]);
+    [H, 'Design a coding-judge platform: problems, submissions and contests', 'non-functional requirements, schema, APIs', ['cs-coding-judge']]]);
   R(F, 'flipkart-interview-experience-sde-2-bangalore', 'SDE 2', '2026-03-04', [
     [L, 'Design the schema and search for train booking like IRCTC', '']]);
   R(F, 'flipkart-sde-2-interview-experience', 'SDE 2', '2026-02-19', [
     [M, 'Build a distributed task scheduler with dynamic load management', 'tasks arriving together, priority queue vs sorting', ['cs-job-scheduler']],
-    [L, 'Design airline ticket management: entities, schema and APIs', 'flight search, booking service']]);
+    [L, 'Design airline ticket management: entities, schema and APIs', 'flight search, booking service', ['lld-flight-booking']]]);
   R(F, 'flipkart-sde-2-interview-expierience', 'SDE-2, 2 years', '2025-10-11', [
-    [M, 'Build flight booking with cheapest and fewest-hop search', 'meal filter, BFS over flights'],
-    [H, 'Design a coding-judge platform like LeetCode', 'entities and APIs']]);
+    [M, 'Build flight booking with cheapest and fewest-hop search', 'meal filter, BFS over flights', ['lld-flight-booking']],
+    [H, 'Design a coding-judge platform like LeetCode', 'entities and APIs', ['cs-coding-judge']]]);
   R(F, 'flipkart-sde-2-interview-experience-2025', 'SDE 2', '2025-07-08', [
     [M, 'Build e-commerce billing with discounts, points and levels', 'class design, swapping the database'],
     [H, 'Design a tournament racing game with a lag-free leaderboard', 'leaderboard and push latency', ['cs-leaderboard']]]);

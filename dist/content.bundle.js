@@ -45171,6 +45171,4482 @@ size after sweep: 1, session=Optional[refreshed]
 
 } catch (e) { console.error('[bundle] lld-kv-store.js:', e); } })();
 
+/* content/lld/lld-bnpl.js */
+;(function(){ try {
+SDH.addTopic({
+  id: 'lld-bnpl',
+  track: 'lld',
+  kind: 'lld-problem',
+  title: 'LLD: Buy Now Pay Later',
+  subtitle: 'A credit limit, an inventory count and a repayment ledger, all of which must stay correct when many threads touch them at once.',
+  level: 2,
+  minutes: 45,
+  importance: 2,
+  tags: ['lld', 'bnpl', 'strategy-pattern', 'concurrency', 'money', 'idempotency', 'java'],
+  prereqs: ['oop-principles', 'concurrency-basics', 'lld-interview-framework'],
+  related: ['lld-splitwise', 'lld-bookmyshow', 'idempotency-exactly-once', 'isolation-levels-mvcc', 'patterns-behavioral', 'uml-and-modeling', 'solid'],
+  summary: 'Design an in-memory Buy Now Pay Later service: merchants with stock, customers with credit limits, orders split into instalments, dues and repayments. The hard parts are not the classes. They are keeping the credit check and the stock decrement atomic under concurrency, handling money without rounding bugs, making repayment safe to retry, and adding a new instalment plan without editing existing code.',
+  sections: [
+    {
+      id: 'problem',
+      title: 'The problem',
+      blocks: [
+        { t: 'p', text: "Buy Now Pay Later (BNPL) lets a customer take a product today and pay for it over several instalments. A lender grants each customer a **credit limit**. Buying something uses part of that limit, and repaying gives it back. The merchant is paid by the lender up front, so the lender carries the risk, which is why the limit check must never be wrong." },
+        { t: 'p', text: "You are asked to build the core in memory: a merchant catalogue with inventory, customers with credit limits, orders paid in instalments, a view of what a customer owes, and repayments. There is no payment gateway and no database. What the interviewer is really testing is whether you notice that three separate facts (remaining stock, remaining credit, and the repayment ledger) change together and each can be corrupted by two requests arriving at the same moment." },
+        { t: 'callout', kind: 'interview', title: 'How to open', text: "Say the invariants before you draw anything: stock never goes below zero, a customer's used credit never exceeds the limit, the instalments of an order always add up to its total, and a repayment applied twice is a bug. Every design choice below exists to protect one of those four sentences." }
+      ]
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements and clarifying questions',
+      blocks: [
+        { t: 'h', text: 'Clarifying questions' },
+        { t: 'list', ordered: false, items: [
+          "Does the customer pay anything at purchase time? (No, unless an instalment plan says so. A plan can make the first instalment due immediately.)",
+          "Is the credit limit consumed by the order total, and released as principal is repaid? (Yes. There are no interest or late fees in the base design; they are a follow-up.)",
+          "Can one order contain several products? (One product and a quantity per order, to keep the focus. A multi-line cart is an extension covered below.)",
+          "Which instalment plans exist? (Equal parts at a fixed interval to begin with. New plans must be addable at runtime.)",
+          "What may a customer repay: a whole order, part of it, a specific instalment? (Any positive amount up to the order's outstanding balance, applied to the oldest unpaid instalment first.)",
+          "What happens to a blacklisted customer? (Cannot place new orders. Must still be able to repay, otherwise you trap them in debt.)",
+          "Is this single-process or distributed? (Single process now. The path to a database is a follow-up.)"
+        ] },
+        { t: 'h', text: 'Functional requirements' },
+        { t: 'list', ordered: true, items: [
+          "Admin adds merchants and products with a price and a stock count; admin registers customers with a credit limit; admin can blacklist and un-blacklist a customer.",
+          "A customer buys a quantity of a product choosing an instalment plan. The order is accepted only if stock and available credit both allow it.",
+          "The order total is split into instalments with due dates according to the plan.",
+          "A customer can ask for total dues and for the overdue amount.",
+          "A customer can repay against an order. The same repayment request sent twice has the effect of one.",
+          "Domain failures are reported with specific exception types."
+        ] },
+        { t: 'h', text: 'Non-functional requirements' },
+        { t: 'list', ordered: false, items: [
+          "**Correct money:** no rounding drift; instalments sum to the total to the last minor unit.",
+          "**Concurrency-safe:** two simultaneous purchases can neither oversell stock nor overspend credit.",
+          "**Atomic purchase:** a purchase that fails halfway leaves stock and credit exactly as they were.",
+          "**Extensible:** new instalment plans without editing existing classes.",
+          "**Testable:** time comes from an injected `Clock`, so overdue logic can be tested without waiting."
+        ] },
+        { t: 'h', text: 'Out of scope' },
+        { t: 'p', text: "Real payment collection, interest and late fees, credit scoring, refunds and returns, multi-currency, notifications, and a UI. Several of these appear as follow-ups with a sketch of how they would slot in." }
+      ]
+    },
+    {
+      id: 'entities',
+      title: 'Entities: nouns, verbs, relationships',
+      blocks: [
+        { t: 'table', head: ['Noun / verb', 'Becomes', 'Why'], rows: [
+          ['Merchant', '`record Merchant(id, name)`', 'Immutable catalogue data.'],
+          ['Product', '`record Product(id, merchantId, name, price)`', 'Immutable. Price is a `long` in minor units. Stock is deliberately NOT here: stock changes, a product definition does not.'],
+          ['Stock of a product', '`class Inventory`', 'The one mutable counter per product, with its own tiny lock.'],
+          ['Customer with a limit', '`class Customer`', 'Owns the credit limit, the amount used, the blacklist flag, its orders and its repayment receipts, plus the lock that guards all of them.'],
+          ['Order', '`class Order`', 'Customer, product, quantity, total and a list of instalments.'],
+          ['Instalment', '`class Instalment`', 'Amount, due date and how much of it has been paid.'],
+          ['Pay in parts', '`interface InstalmentPlan`', 'How a total is cut up is a policy with several implementations: Strategy.'],
+          ['Repay', '`BnplService.repay` + `Receipt`', 'A receipt stored under an idempotency key is how a retry is recognised.'],
+          ['Failures', '`BnplException` and subclasses', 'Callers can catch one base type or react to a specific cause.']
+        ], caption: 'Product versus Inventory is the key split: immutable definition on one side, a guarded counter on the other.' },
+        { t: 'h', text: 'Relationships' },
+        { t: 'list', ordered: false, items: [
+          "`BnplService` **has many** `Merchant`, `Product`, `Inventory` and `Customer`, and **uses** a `PlanRegistry` and a `Clock`.",
+          "`Customer` **has many** `Order`; `Order` **has many** `Instalment` and **refers to** one `Product`.",
+          "`PlanRegistry` **maps** a plan name to an `InstalmentPlan` implementation; `Order` creation asks the chosen plan to split the total."
+        ] },
+        { t: 'callout', kind: 'tip', title: 'Where the lock lives', text: "Put the lock inside the object that owns the invariant. The credit invariant belongs to one customer, so the lock is a field of `Customer`. Stock belongs to one product, so `Inventory` guards itself. A single global lock would be correct but would make every customer wait for every other customer." }
+      ]
+    },
+    {
+      id: 'class-diagram',
+      title: 'Class diagram',
+      blocks: [
+        { t: 'diagram', dir: 'TB', caption: 'Structure: the service coordinates; the customer guards credit; the plan is the swappable policy.',
+          nodes: [
+            { id: 'svc', label: 'BnplService', kind: 'service', sub: 'buy, repay, dues, blacklist' },
+            { id: 'reg', label: 'PlanRegistry', kind: 'service', sub: 'name -> plan' },
+            { id: 'plan', label: 'InstalmentPlan', kind: 'external', sub: 'interface' },
+            { id: 'eq', label: 'EqualInstalmentPlan', kind: 'service' },
+            { id: 'half', label: 'HalfNowPlan', kind: 'service', sub: 'added later' },
+            { id: 'cust', label: 'Customer', kind: 'db', sub: 'limit, used, lock' },
+            { id: 'ord', label: 'Order', kind: 'db' },
+            { id: 'ins', label: 'Instalment', kind: 'db' },
+            { id: 'prod', label: 'Product', kind: 'db', sub: 'immutable' },
+            { id: 'inv', label: 'Inventory', kind: 'db', sub: 'stock, own lock' }
+          ],
+          edges: [
+            { from: 'svc', to: 'reg', label: 'looks up plan' },
+            { from: 'reg', to: 'plan', label: 'holds' },
+            { from: 'eq', to: 'plan', label: 'implements', dashed: true },
+            { from: 'half', to: 'plan', label: 'implements', dashed: true },
+            { from: 'svc', to: 'cust', label: 'has-many' },
+            { from: 'cust', to: 'ord', label: 'has-many' },
+            { from: 'ord', to: 'ins', label: 'has-many' },
+            { from: 'ord', to: 'prod', label: 'refers to' },
+            { from: 'svc', to: 'inv', label: 'one per product' }
+          ] },
+        { t: 'diagram', dir: 'LR', caption: 'Life of one instalment: it only moves forward, and overdue is a function of the date, not a stored state.',
+          nodes: [
+            { id: 'created', label: 'Unpaid', kind: 'service', sub: 'paid = 0' },
+            { id: 'part', label: 'Partly paid', kind: 'service', sub: '0 < paid < amount' },
+            { id: 'done', label: 'Settled', kind: 'service', sub: 'paid = amount' }
+          ],
+          edges: [
+            { from: 'created', to: 'part', label: 'partial repayment' },
+            { from: 'created', to: 'done', label: 'full repayment' },
+            { from: 'part', to: 'done', label: 'rest repaid' }
+          ] }
+      ]
+    },
+    {
+      id: 'design-patterns-used',
+      title: 'Design patterns used, and what we rejected',
+      blocks: [
+        { t: 'table', head: ['Pattern', 'Problem it solves HERE', 'Alternative rejected, and why'], rows: [
+          ['Strategy: `InstalmentPlan`', "How a total becomes instalments (count, spacing, front-loading) varies by product, merchant or promotion. The service calls `plan.split(total, start)` and does not care which plan it got.", "An `if (plan == \"3x30\") ... else if (...)` chain inside `buy`: every new plan edits tested code and risks the others."],
+          ['Registry (lookup by name)', "Lets a plan be added at runtime with `register`. The next `buy` that names it finds it.", "A hard-coded enum of plans: adding one means editing and redeploying the enum."],
+          ['Immutable value objects', "`Product`, `Merchant` and `Receipt` are records. They can be shared across threads without locks.", "Mutable beans with setters: you would need to reason about who changes price while an order is being priced."],
+          ['Lock per aggregate', "A customer's credit, orders and receipts change together, so one `ReentrantLock` guards that group. Inventory guards itself.", "One global lock (correct but slow), or atomic counters per field (cannot make two fields change together)."],
+          ['Exception hierarchy', "`BnplException` base with `OutOfStockException`, `InsufficientCreditException` and others lets an API layer map each to an HTTP status.", "Returning `false` or error codes: callers forget to check, and the reason is lost."],
+          ['Injected `Clock`', "Due dates and overdue amounts depend on today. A test can move time.", "Calling `LocalDate.now()` directly: untestable without sleeping."]
+        ], caption: 'Strategy and the alternatives are covered in [[patterns-behavioral]]; the open/closed reasoning is in [[solid]].' }
+      ]
+    },
+    {
+      id: 'money',
+      title: 'Money handling: integer minor units, not double',
+      blocks: [
+        { t: 'p', text: "Every amount in this design is a `long` count of the smallest currency unit (paise or cents). A price of 100.00 is stored as `10000`. Binary floating point (`double`) cannot represent most decimal fractions exactly, so sums drift: adding ten amounts of 0.10 does not give exactly 1.00. In a ledger that drift becomes a customer who owes 0.00000001 forever." },
+        { t: 'p', text: "The other defensible choice is `BigDecimal`, which the [Java SE 17 API](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html) describes as immutable, arbitrary-precision signed decimal numbers with an integer scale. It is the right tool when you must support several currencies with different decimal places, or do percentage maths such as interest, because you choose a rounding mode explicitly. Its cost is verbosity and allocation. For a single-currency core, `long` minor units are faster, trivially comparable and impossible to round by accident." },
+        { t: 'h', text: 'Splitting without losing a unit' },
+        { t: 'p', text: "Dividing 10000 into 3 instalments gives 3333 with 1 left over. Truncating three times creates 9999 and loses a unit. The plan instead computes `base = total / parts` and `remainder = total % parts` and gives one extra minor unit to each of the first `remainder` instalments. Instalments are 3334, 3333, 3333, and they sum to exactly 10000. The test in the reference code asserts this." },
+        { t: 'callout', kind: 'warn', title: 'Overflow is real with longs', text: "`price * quantity` can overflow a `long` for absurd inputs. `Math.multiplyExact` throws an `ArithmeticException` instead of silently wrapping to a negative total that would pass the credit check." }
+      ]
+    },
+    {
+      id: 'code',
+      title: 'Reference implementation (Java 17)',
+      blocks: [
+        { t: 'p', text: "The code below compiles and runs as one file. The last block is a demo `main` that exercises every flow, including three concurrency cases. Read it in three passes: model and exceptions, then strategies and the service, then the demo." },
+        { t: 'code', lang: 'java', caption: '1. Exceptions, model and the per-customer lock',
+          code: `import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
+
+/** Custom exceptions: one base type so callers can catch "any BNPL failure", subclasses for precise handling. */
+class BnplException extends RuntimeException {
+    BnplException(String message) { super(message); }
+}
+class NotFoundException extends BnplException {
+    NotFoundException(String what) { super("Not found: " + what); }
+}
+class OutOfStockException extends BnplException {
+    OutOfStockException(String product) { super("Out of stock: " + product); }
+}
+class InsufficientCreditException extends BnplException {
+    InsufficientCreditException(long needed, long available) {
+        super("Needs " + needed + " but only " + available + " credit is available");
+    }
+}
+class CustomerBlacklistedException extends BnplException {
+    CustomerBlacklistedException(String customerId) { super("Customer is blacklisted: " + customerId); }
+}
+class InvalidRepaymentException extends BnplException {
+    InvalidRepaymentException(String message) { super(message); }
+}
+
+/** All money is a long count of minor units (paise or cents). No floating point anywhere. */
+record Product(String id, String merchantId, String name, long price) {}
+
+record Merchant(String id, String name) {}
+
+/** Stock for one product. Its own small lock, never held while another lock is requested. */
+class Inventory {
+    private int quantity;
+
+    Inventory(int quantity) { this.quantity = quantity; }
+
+    synchronized void reserve(int n, String productName) {
+        if (quantity < n) throw new OutOfStockException(productName);
+        quantity -= n;
+    }
+
+    synchronized void release(int n) { quantity += n; }
+    synchronized int quantity() { return quantity; }
+}
+
+class Instalment {
+    final int number;
+    final long amount;
+    final LocalDate dueDate;
+    long paid; // guarded by the owning customer's lock
+
+    Instalment(int number, long amount, LocalDate dueDate) {
+        this.number = number;
+        this.amount = amount;
+        this.dueDate = dueDate;
+    }
+
+    long outstanding() { return amount - paid; }
+}
+
+class Order {
+    final String id;
+    final String customerId;
+    final Product product;
+    final int quantity;
+    final long total;
+    final List<Instalment> instalments;
+
+    Order(String id, String customerId, Product product, int quantity, long total, List<Instalment> instalments) {
+        this.id = id;
+        this.customerId = customerId;
+        this.product = product;
+        this.quantity = quantity;
+        this.total = total;
+        this.instalments = instalments;
+    }
+
+    long outstanding() { return instalments.stream().mapToLong(Instalment::outstanding).sum(); }
+}
+
+/** Receipt stored under the idempotency key so a retried repayment returns the same answer. */
+record Receipt(String key, String orderId, long applied) {}
+
+/**
+ * One customer account. Every read-modify-write of credit, dues and repayments takes this lock,
+ * which makes "check the limit, then deduct" a single atomic step per customer.
+ */
+class Customer {
+    final String id;
+    final String name;
+    final ReentrantLock lock = new ReentrantLock();
+    private final long creditLimit;
+    private long used;                   // sum of outstanding principal across all orders
+    private boolean blacklisted;
+    private final Map<String, Order> orders = new ConcurrentHashMap<>();
+    private final Map<String, Receipt> receipts = new ConcurrentHashMap<>();
+
+    Customer(String id, String name, long creditLimit) {
+        this.id = id;
+        this.name = name;
+        this.creditLimit = creditLimit;
+    }
+
+    long creditLimit() { return creditLimit; }
+    long available() { return creditLimit - used; }
+    long used() { return used; }
+    boolean blacklisted() { return blacklisted; }
+    void setBlacklisted(boolean value) { blacklisted = value; }
+    void addUsed(long delta) { used += delta; }
+    Map<String, Order> orders() { return orders; }
+    Map<String, Receipt> receipts() { return receipts; }
+}` },
+        { t: 'code', lang: 'java', caption: '2. Instalment strategies, registry and the service',
+          code: `/** Strategy: how a total is cut into instalments. New plans are new classes; nothing existing changes. */
+interface InstalmentPlan {
+    String name();
+    List<Instalment> split(long total, LocalDate start);
+}
+
+/** n equal parts every 'intervalDays'. The remainder of an uneven split goes to the earliest instalments. */
+class EqualInstalmentPlan implements InstalmentPlan {
+    private final int parts;
+    private final int intervalDays;
+
+    EqualInstalmentPlan(int parts, int intervalDays) {
+        if (parts < 1) throw new IllegalArgumentException("parts must be >= 1");
+        this.parts = parts;
+        this.intervalDays = intervalDays;
+    }
+
+    public String name() { return parts + "x" + intervalDays + "d"; }
+
+    public List<Instalment> split(long total, LocalDate start) {
+        long base = total / parts;
+        long remainder = total % parts;
+        List<Instalment> list = new ArrayList<>();
+        for (int i = 0; i < parts; i++) {
+            long amount = base + (i < remainder ? 1 : 0); // sums back to total exactly
+            list.add(new Instalment(i + 1, amount, start.plusDays((long) intervalDays * (i + 1))));
+        }
+        return list;
+    }
+}
+
+/** Added "live" in the demo: 50 percent now, the rest in one later payment. Zero edits to older classes. */
+class HalfNowPlan implements InstalmentPlan {
+    public String name() { return "half-now"; }
+
+    public List<Instalment> split(long total, LocalDate start) {
+        long first = total / 2 + total % 2;
+        return List.of(new Instalment(1, first, start), new Instalment(2, total - first, start.plusDays(30)));
+    }
+}
+
+/** Registry: plans are looked up by name at order time, so registering one makes it available instantly. */
+class PlanRegistry {
+    private final Map<String, InstalmentPlan> plans = new ConcurrentHashMap<>();
+
+    void register(InstalmentPlan plan) { plans.put(plan.name(), plan); }
+
+    InstalmentPlan get(String name) {
+        InstalmentPlan plan = plans.get(name);
+        if (plan == null) throw new NotFoundException("instalment plan " + name);
+        return plan;
+    }
+}
+
+class BnplService {
+    private final Map<String, Merchant> merchants = new ConcurrentHashMap<>();
+    private final Map<String, Product> products = new ConcurrentHashMap<>();
+    private final Map<String, Inventory> inventory = new ConcurrentHashMap<>();
+    private final Map<String, Customer> customers = new ConcurrentHashMap<>();
+    private final PlanRegistry plans;
+    private final Clock clock;
+    private final AtomicLong orderSeq = new AtomicLong();
+
+    BnplService(PlanRegistry plans, Clock clock) {
+        this.plans = plans;
+        this.clock = clock;
+    }
+
+    // ---- catalogue and customer admin ----
+    void addMerchant(Merchant m) { merchants.put(m.id(), m); }
+
+    void addProduct(Product p, int stock) {
+        if (!merchants.containsKey(p.merchantId())) throw new NotFoundException("merchant " + p.merchantId());
+        if (p.price() <= 0 || stock < 0) throw new IllegalArgumentException("price must be > 0 and stock >= 0");
+        products.put(p.id(), p);
+        inventory.put(p.id(), new Inventory(stock));
+    }
+
+    void addCustomer(Customer c) { customers.put(c.id, c); }
+
+    int stock(String productId) { return inventory.get(productId).quantity(); }
+
+    Customer customer(String id) {
+        Customer c = customers.get(id);
+        if (c == null) throw new NotFoundException("customer " + id);
+        return c;
+    }
+
+    void blacklist(String customerId, boolean value) {
+        Customer c = customer(customerId);
+        c.lock.lock();
+        try { c.setBlacklisted(value); } finally { c.lock.unlock(); }
+    }
+
+    // ---- buy ----
+    Order buy(String customerId, String productId, int qty, String planName) {
+        if (qty < 1) throw new IllegalArgumentException("qty must be >= 1");
+        Customer c = customer(customerId);
+        Product p = products.get(productId);
+        if (p == null) throw new NotFoundException("product " + productId);
+        InstalmentPlan plan = plans.get(planName);
+        long total = Math.multiplyExact(p.price(), (long) qty); // throws instead of silently overflowing
+
+        c.lock.lock(); // lock order is always customer -> inventory; inventory never takes a customer lock
+        try {
+            if (c.blacklisted()) throw new CustomerBlacklistedException(c.id);
+            if (c.available() < total) throw new InsufficientCreditException(total, c.available());
+            inventory.get(productId).reserve(qty, p.name()); // may throw: nothing has been changed yet
+            c.addUsed(total);
+            Order order = new Order("O" + orderSeq.incrementAndGet(), c.id, p, qty, total,
+                    plan.split(total, LocalDate.now(clock)));
+            c.orders().put(order.id, order);
+            return order;
+        } finally {
+            c.lock.unlock();
+        }
+    }
+
+    // ---- dues and repayment ----
+    long totalDue(String customerId) {
+        Customer c = customer(customerId);
+        c.lock.lock();
+        try { return c.orders().values().stream().mapToLong(Order::outstanding).sum(); }
+        finally { c.lock.unlock(); }
+    }
+
+    long overdue(String customerId) {
+        Customer c = customer(customerId);
+        LocalDate today = LocalDate.now(clock);
+        c.lock.lock();
+        try {
+            return c.orders().values().stream().flatMap(o -> o.instalments.stream())
+                    .filter(i -> i.dueDate.isBefore(today)).mapToLong(Instalment::outstanding).sum();
+        } finally { c.lock.unlock(); }
+    }
+
+    /** Applies money to the order's oldest unpaid instalments. Safe to retry with the same key. */
+    Receipt repay(String customerId, String orderId, long amount, String idempotencyKey) {
+        if (amount <= 0) throw new InvalidRepaymentException("amount must be positive");
+        Customer c = customer(customerId);
+        c.lock.lock();
+        try {
+            Receipt previous = c.receipts().get(idempotencyKey);
+            if (previous != null) return previous; // duplicate delivery: same receipt, no second charge
+            Order order = c.orders().get(orderId);
+            if (order == null) throw new NotFoundException("order " + orderId);
+            if (amount > order.outstanding()) {
+                throw new InvalidRepaymentException("amount " + amount + " exceeds outstanding " + order.outstanding());
+            }
+            long left = amount;
+            for (Instalment i : order.instalments) {
+                long pay = Math.min(left, i.outstanding());
+                i.paid += pay;
+                left -= pay;
+                if (left == 0) break;
+            }
+            c.addUsed(-amount); // credit is released as principal is repaid
+            Receipt receipt = new Receipt(idempotencyKey, orderId, amount);
+            c.receipts().put(idempotencyKey, receipt);
+            return receipt;
+        } finally {
+            c.lock.unlock();
+        }
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '3. Demo: every flow plus the concurrency cases',
+          code: `/** Test clock whose time can be moved forward. */
+class MutableClock extends Clock {
+    private volatile java.time.Instant now;
+    MutableClock(java.time.Instant start) { now = start; }
+    void advanceDays(long days) { now = now.plus(java.time.Duration.ofDays(days)); }
+    public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+    public Clock withZone(java.time.ZoneId zone) { return this; }
+    public java.time.Instant instant() { return now; }
+}
+
+public class Main {
+    static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError(msg);
+        System.out.println("ok   " + msg);
+    }
+
+    public static void main(String[] args) throws Exception {
+        MutableClock clock = new MutableClock(java.time.Instant.parse("2026-01-01T00:00:00Z"));
+        PlanRegistry plans = new PlanRegistry();
+        plans.register(new EqualInstalmentPlan(3, 30));
+        BnplService svc = new BnplService(plans, clock);
+        svc.addMerchant(new Merchant("M1", "Gadget Hub"));
+        svc.addProduct(new Product("P1", "M1", "Headphones", 100_00), 1);   // 100.00, one unit
+        svc.addProduct(new Product("P2", "M1", "Cable", 10_01), 100);      // 10.01
+        svc.addCustomer(new Customer("C1", "Asha", 500_00));
+        svc.addCustomer(new Customer("C2", "Ben", 500_00));
+        svc.addCustomer(new Customer("C3", "Cy", 30_00));
+
+        // 1. buy, uneven split: 100.00 / 3 leaves 1 minor unit for the first instalment
+        Order o1 = svc.buy("C1", "P1", 1, "3x30d");
+        check(o1.instalments.stream().map(i -> i.amount).toList().equals(List.of(33_34L, 33_33L, 33_33L)), "remainder goes to first instalment");
+        check(svc.customer("C1").available() == 400_00, "credit reduced by total");
+
+        // 2. out of stock (last unit sold), and credit untouched
+        try { svc.buy("C2", "P1", 1, "3x30d"); check(false, "should fail"); }
+        catch (OutOfStockException e) { check(svc.customer("C2").available() == 500_00, "failed buy leaves credit unchanged"); }
+
+        // 3. insufficient credit
+        try { svc.buy("C3", "P2", 4, "3x30d"); check(false, "should fail"); }
+        catch (InsufficientCreditException e) { check(svc.stock("P2") == 100, "credit failure leaves stock unchanged"); }
+
+        // 4. repayment, idempotent
+        Receipt r1 = svc.repay("C1", o1.id, 40_00, "pay-1");
+        Receipt r2 = svc.repay("C1", o1.id, 40_00, "pay-1");
+        check(r1 == r2 && svc.totalDue("C1") == 60_00, "retry with same key applies once");
+        check(svc.customer("C1").available() == 440_00, "credit released after repayment");
+        try { svc.repay("C1", o1.id, 70_00, "pay-2"); check(false, "should fail"); }
+        catch (InvalidRepaymentException e) { check(true, "overpayment rejected: " + e.getMessage()); }
+
+        // 5. overdue after time passes
+        check(svc.overdue("C1") == 0, "nothing overdue on day 0");
+        clock.advanceDays(65);
+        check(svc.overdue("C1") == 26_67, "unpaid part of instalments due by day 60 is overdue");
+
+        // 6. blacklist blocks buying but not repaying
+        svc.blacklist("C1", true);
+        try { svc.buy("C1", "P2", 1, "3x30d"); check(false, "should fail"); }
+        catch (CustomerBlacklistedException e) { check(true, "blacklisted customer cannot buy"); }
+        svc.repay("C1", o1.id, 60_00, "pay-3");
+        check(svc.totalDue("C1") == 0, "blacklisted customer can still repay");
+
+        // 7. new plan registered live
+        plans.register(new HalfNowPlan());
+        Order o2 = svc.buy("C2", "P2", 3, "half-now");
+        check(o2.total == 30_03 && o2.instalments.get(0).amount == 15_02, "half-now plan used without touching old classes");
+
+        // 8. concurrency: two threads, last unit
+        svc.addProduct(new Product("P3", "M1", "Charger", 20_00), 1);
+        svc.addCustomer(new Customer("C4", "Dee", 1000_00));
+        svc.addCustomer(new Customer("C5", "Eli", 1000_00));
+        check(raceForLastUnit(svc, "C4", "C5") == 1, "exactly one of two threads gets the last unit");
+        check(svc.stock("P3") == 0, "stock is zero, never negative");
+
+        // 9. concurrency: credit allows only 3 of 10 simultaneous 10.00 purchases
+        svc.addProduct(new Product("P4", "M1", "Case", 10_00), 100);
+        svc.addCustomer(new Customer("C6", "Fay", 30_00));
+        java.util.concurrent.atomic.AtomicInteger success = new java.util.concurrent.atomic.AtomicInteger();
+        List<Thread> ts = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            Thread t = new Thread(() -> {
+                try { svc.buy("C6", "P4", 1, "3x30d"); success.incrementAndGet(); } catch (InsufficientCreditException ignored) {}
+            });
+            ts.add(t);
+            t.start();
+        }
+        for (Thread t : ts) t.join();
+        check(success.get() == 3 && svc.customer("C6").available() == 0 && svc.stock("P4") == 97, "credit limit never exceeded under 10 threads");
+
+        // 10. concurrency: same repayment key delivered by 8 threads
+        Order o3 = svc.buy("C5", "P2", 10, "3x30d"); // 100.10
+        List<Thread> rs = new ArrayList<>();
+        for (int i = 0; i < 8; i++) { Thread t = new Thread(() -> svc.repay("C5", o3.id, 50_00, "dup-key")); rs.add(t); t.start(); }
+        for (Thread t : rs) t.join();
+        check(o3.outstanding() == 100_10 - 50_00, "duplicate repayment applied exactly once");
+        System.out.println("ALL OK");
+    }
+
+    static int raceForLastUnit(BnplService svc, String a, String b) throws Exception {
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger wins = new java.util.concurrent.atomic.AtomicInteger();
+        List<Thread> ts = new ArrayList<>();
+        for (String id : List.of(a, b)) {
+            Thread t = new Thread(() -> {
+                try { go.await(); svc.buy(id, "P3", 1, "3x30d"); wins.incrementAndGet(); }
+                catch (OutOfStockException e) { System.out.println(id + " lost the race: " + e.getMessage()); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            });
+            ts.add(t);
+            t.start();
+        }
+        go.countDown();
+        for (Thread t : ts) t.join();
+        return wins.get();
+    }
+}` },
+        { t: 'callout', kind: 'note', title: 'What the run proves', text: "The demo prints one line per assertion and ends with ALL OK. The three thread tests are: two threads buying the last unit (exactly one wins and stock is zero, not negative), ten threads buying against a limit that affords three (exactly three succeed and available credit is exactly zero), and eight threads sending the same repayment key (applied once)." }
+      ]
+    },
+    {
+      id: 'flows',
+      title: 'Key flows',
+      blocks: [
+        { t: 'sequence', caption: 'Buying with instalments. The customer lock is held across the credit check, the stock reservation and the credit deduction.',
+          actors: [
+            { id: 'cl', label: 'Caller' },
+            { id: 'svc', label: 'BnplService' },
+            { id: 'cu', label: 'Customer' },
+            { id: 'inv', label: 'Inventory' },
+            { id: 'pl', label: 'InstalmentPlan' }
+          ],
+          steps: [
+            { from: 'cl', to: 'svc', text: 'buy(C1, P1, 1, "3x30d")' },
+            { from: 'svc', to: 'svc', text: 'lookup product, plan; total = price x qty', note: 'multiplyExact guards overflow' },
+            { from: 'svc', to: 'cu', text: 'lock()' },
+            { from: 'svc', to: 'cu', text: 'blacklisted? available >= total?', note: 'throws before anything changes' },
+            { from: 'svc', to: 'inv', text: 'reserve(qty)', note: 'throws OutOfStockException if short' },
+            { from: 'svc', to: 'cu', text: 'used += total' },
+            { from: 'svc', to: 'pl', text: 'split(total, today)' },
+            { from: 'pl', to: 'svc', text: 'instalments summing to total', dashed: true },
+            { from: 'svc', to: 'cu', text: 'store order; unlock()' },
+            { from: 'svc', to: 'cl', text: 'Order', dashed: true }
+          ] },
+        { t: 'sequence', caption: 'Repayment with a retry. The second call finds the stored receipt and changes nothing.',
+          actors: [
+            { id: 'cl', label: 'Caller' },
+            { id: 'svc', label: 'BnplService' },
+            { id: 'cu', label: 'Customer' }
+          ],
+          steps: [
+            { from: 'cl', to: 'svc', text: 'repay(C1, O1, 4000, "pay-1")' },
+            { from: 'svc', to: 'cu', text: 'lock(); receipts.get("pay-1")', note: 'miss' },
+            { from: 'svc', to: 'cu', text: 'apply 4000 to oldest unpaid instalments' },
+            { from: 'svc', to: 'cu', text: 'used -= 4000; save Receipt; unlock()' },
+            { from: 'svc', to: 'cl', text: 'Receipt(applied=4000)', dashed: true },
+            { from: 'cl', to: 'svc', text: 'repay(C1, O1, 4000, "pay-1")  (network retry)' },
+            { from: 'svc', to: 'cu', text: 'lock(); receipts.get("pay-1")', note: 'hit' },
+            { from: 'svc', to: 'cl', text: 'same Receipt, nothing applied', dashed: true }
+          ] }
+      ]
+    },
+    {
+      id: 'extensibility',
+      title: 'Extensibility: new plans, fees and blacklisting',
+      blocks: [
+        { t: 'h', text: 'A new instalment strategy added live' },
+        { t: 'p', text: "The requirement is that a new plan must appear without touching existing classes. In the demo, `HalfNowPlan` is a new class, registered with `plans.register(new HalfNowPlan())` while the service is running. The next `buy(..., \"half-now\")` resolves it from the registry. `BnplService`, `EqualInstalmentPlan` and `Order` are unchanged, which is the open/closed principle applied: open for extension through a new implementation, closed for modification of working code." },
+        { t: 'p', text: "The registry is a `ConcurrentHashMap`, so registration and lookup are safe from different threads. A plan registered after an order is placed does not affect that order, because the order stored its instalments at creation time. If you later change a plan's behaviour, old orders keep the schedule they were sold." },
+        { t: 'h', text: 'A pricing or fee strategy' },
+        { t: 'p', text: "Interest or a processing fee is a second axis of variation, so it gets a second interface: `FeePolicy.fee(total, plan)` returning minor units. The service computes `payable = total + fee` and passes `payable` to `plan.split`. Credit used should be the payable amount, which is a business decision to state aloud. Because fee and plan vary independently, combining them is composition, not a subclass per pair." },
+        { t: 'h', text: 'Blacklisting (the bonus)' },
+        { t: 'p', text: "A blacklist is a flag on `Customer`, set under the customer lock by `blacklist(id, true)`. `buy` checks it inside the same lock as the credit check, so there is no window where a customer is blacklisted but a concurrent purchase slips through. Repayment ignores the flag: blocking repayment would stop the customer from clearing the debt that caused the problem. In production the reasons (overdue by more than N days, fraud signal) belong in an event or rule engine that calls `blacklist`, not in `buy`." },
+        { t: 'h', text: 'Multi-line carts' },
+        { t: 'p', text: "An order with several products needs all stocks reserved or none. Reserve in a fixed order (sorted by product id) and roll back reserved lines if a later one fails. Inventory locks are only ever held one at a time inside the customer lock, so sorting is for deterministic behaviour rather than deadlock, but it is cheap and prevents surprises if you ever hold two." }
+      ]
+    },
+    {
+      id: 'concurrency',
+      title: 'Concurrency: races and the locking choice',
+      blocks: [
+        { t: 'p', text: "Read [[concurrency-basics]] first if check-then-act, atomicity and visibility are new terms. Here are the three races and their fixes." },
+        { t: 'table', head: ['Race', 'What goes wrong without a fix', 'Fix'], rows: [
+          ['Two threads buy the last unit', "Both read `quantity = 1`, both see enough, both decrement. Stock becomes -1 and one customer is promised an item that does not exist.", "`Inventory.reserve` is `synchronized`: the check and the decrement are one atomic step. The second thread sees 0 and throws `OutOfStockException`."],
+          ['Two purchases by the same customer', "Both read `available = 30.00`, both buy 20.00, both pass the check, used credit reaches 40.00 against a 30.00 limit.", "Per-customer `ReentrantLock` held across the check and the deduction. Purchases by different customers do not block each other."],
+          ['Duplicate repayment delivery', "A retry runs after the first attempt succeeded, so the customer is credited twice.", "The receipt lookup and the apply happen under the same customer lock, so two copies of one key serialise and the second finds the receipt."]
+        ], caption: 'Each fix puts the check and the action inside one critical section.' },
+        { t: 'h', text: 'Why a lock per customer rather than atomics' },
+        { t: 'p', text: "An `AtomicLong` with compare-and-set can protect one number. A purchase changes several things that must agree: the credit used, the stock and the order list. If you CAS the credit first and the stock reservation then fails, you must undo the credit, and another thread may have observed the temporary state. A lock around the whole sequence is simpler to reason about, and a purchase is a few microseconds of in-memory work, so contention is small. The [ReentrantLock API](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/locks/ReentrantLock.html) documents the `lock()` then `try { } finally { unlock() }` idiom used throughout the service." },
+        { t: 'h', text: 'Lock ordering and deadlock' },
+        { t: 'p', text: "The service takes the customer lock and, inside it, the inventory monitor. It never does the reverse: `Inventory` methods contain no calls back into a customer. A fixed order, customer then inventory, makes a cycle impossible. If a feature ever needed two customers at once (a balance transfer), acquire their locks in sorted id order for the same reason." },
+        { t: 'h', text: 'Why stock reservation happens before credit deduction, and what if it fails' },
+        { t: 'p', text: "The order inside the critical section is: validate (blacklist, credit), reserve stock, then deduct credit and record the order. Anything that can throw runs before anything that cannot be undone. If `reserve` throws, no credit has moved. If you add a step after the deduction that can fail, such as persisting the order, call `inventory.release(qty)` and `addUsed(-total)` in a catch block so the purchase stays all-or-nothing." },
+        { t: 'callout', kind: 'tip', title: 'A visibility note', text: "`Instalment.paid` and the `used` field are plain fields. They are safe because every read and write happens while holding the customer lock, and lock acquire and release give the happens-before ordering that makes writes visible. Reading them without the lock (a quick getter for a dashboard) would need `volatile` or the lock." }
+      ]
+    },
+    {
+      id: 'database',
+      title: 'From in-memory to a database',
+      blocks: [
+        { t: 'p', text: "Once state lives in a database and the service runs on several instances, a Java lock protects only one process. The invariants must be enforced where the data lives." },
+        { t: 'table', head: ['In memory', 'With a relational database'], rows: [
+          ['`ReentrantLock` per customer', "`SELECT ... FROM customer WHERE id = ? FOR UPDATE` inside a transaction (pessimistic), or a `version` column with `UPDATE ... WHERE id = ? AND version = ?` and retry (optimistic). Pessimistic suits a hot account; optimistic suits rare conflicts."],
+          ['`Inventory.reserve`', "A single conditional statement: `UPDATE inventory SET qty = qty - ? WHERE product_id = ? AND qty >= ?`. Zero rows updated means out of stock. The database applies the check and the decrement atomically."],
+          ['Credit check then deduct', "`UPDATE customer SET used = used + ? WHERE id = ? AND used + ? <= credit_limit`. Again zero rows means insufficient credit. A `CHECK (used <= credit_limit)` constraint is the last line of defence."],
+          ['Atomic purchase', "One transaction around the credit update, stock update and order insert. If any statement fails, everything rolls back, replacing the manual undo code."],
+          ['Receipts map', "A table with a `UNIQUE (customer_id, idempotency_key)` constraint. Insert the receipt in the same transaction as the repayment; a duplicate key violation means it was already processed. See [[idempotency-exactly-once]]."],
+          ['Instalments list', "An `instalment` table keyed by order id and number, with an index on `(due_date, status)` for overdue scans."],
+          ['`long` minor units', "`BIGINT` columns. Avoid floating column types for money."]
+        ], caption: 'The idea carries over: put the check and the action in one atomic statement or transaction.' },
+        { t: 'p', text: "Isolation level matters. Under snapshot-style isolation two transactions can each read the old `used` value and both write; the conditional `UPDATE` avoids this because the database locks the row while it evaluates the condition. At read committed the waiting statement re-checks the row after the other transaction commits; at stricter snapshot levels many databases abort the loser instead, so the application must be ready to retry. A read-then-write in application code gets neither protection. [[isolation-levels-mvcc]] explains the anomaly. Rows touched in more than one table should be locked in a consistent order across code paths to avoid database deadlocks, and the application should retry a transaction the database aborts as a deadlock victim." }
+      ]
+    },
+    {
+      id: 'followups',
+      title: 'Follow-up questions',
+      blocks: [
+        { t: 'h', text: '1. What happens when two threads buy the last unit at the same time?' },
+        { t: 'p', text: "Exactly one succeeds. `reserve` checks and decrements under the inventory monitor, so one thread sees quantity 1 and takes it; the other sees 0 and gets `OutOfStockException`. Because the customer lock is already held when `reserve` throws, no credit was deducted, so the loser pays nothing. Demonstrate with a `CountDownLatch` to release both threads together." },
+        { t: 'h', text: '2. How do you keep credit-limit checks consistent, and why this lock?' },
+        { t: 'p', text: "A `ReentrantLock` per customer held across check and deduct. The reason: the invariant `used <= limit` spans a read and a write, so only making them one atomic step preserves it. Per-customer granularity means concurrency across customers is unaffected. I would not use `synchronized` on the service (global bottleneck) or a lock-free CAS on `used` alone (it cannot make stock and credit change together)." },
+        { t: 'h', text: '3. Which custom exceptions, and checked or unchecked?' },
+        { t: 'p', text: "A base `BnplException extends RuntimeException`, with `OutOfStockException`, `InsufficientCreditException`, `CustomerBlacklistedException`, `InvalidRepaymentException` and `NotFoundException`. They are unchecked because the callers are usually an API layer with a single handler that maps types to status codes, and forcing every intermediate method to declare them adds noise. Programming errors (`qty < 1`) stay `IllegalArgumentException`." },
+        { t: 'h', text: '4. Draw the UML' },
+        { t: 'p', text: "Use the class diagram above. Mark `InstalmentPlan` as an interface with two implementations (dashed, hollow arrow for realisation in real UML), `BnplService` composing `Customer` and `Inventory`, and `Customer` composing `Order` which composes `Instalment`. Composition (filled diamond) fits because an order does not outlive its customer record in this model. See [[uml-and-modeling]]." },
+        { t: 'h', text: '5. How is repayment idempotent?' },
+        { t: 'p', text: "The caller supplies a key (a UUID generated once per user intent and reused on retries). The service looks the key up under the customer lock. A hit returns the stored receipt; a miss applies the payment and stores the receipt before releasing the lock. Two concurrent copies serialise on the lock, so exactly one applies. Reusing a key with a different amount should be rejected; the demo keeps the receipt only, a stricter version would store the amount and compare. Payment providers document the same pattern for safe retries; see the [Stripe idempotent requests reference](https://docs.stripe.com/api/idempotent_requests)." },
+        { t: 'h', text: '6. How would you add late fees or overdue handling?' },
+        { t: 'p', text: "Add a scheduled job that scans instalments past due date and creates a fee instalment through a `FeePolicy`. Keep overdue as a function of date, as in `overdue()`, rather than a stored flag, so it cannot go stale. A blacklist rule then reads `overdue(customer) > threshold`." },
+        { t: 'h', text: '7. How do you test it?' },
+        { t: 'p', text: "Inject the clock and move it forward. Assert the sum-of-instalments invariant for many totals and part counts. Run the thread tests many times, since a race that fails one run in a hundred still fails. Assert final state (stock, used credit, dues), not only that no exception was thrown." }
+      ]
+    },
+    {
+      id: 'sde2-bar',
+      title: 'What the SDE-2 bar looks like',
+      blocks: [
+        { t: 'compare', title: 'Adequate versus strong', items: [
+          { name: 'Adequate', pros: ['Classes for customer, product, order; buy and repay work for one user.', 'Uses `double` for amounts or one `synchronized` on everything without saying why.'], cons: ['Check-then-act on credit and stock with no lock.', 'Instalment logic hard-coded in `buy`; no failure types.'], useWhen: 'This passes a junior round but not SDE-2.' },
+          { name: 'Strong', pros: ['States the four invariants first, then maps each to a mechanism.', 'Integer minor units with a remainder rule, `multiplyExact`, and a reason for rejecting `double`.', 'Per-customer lock across check and deduct, explains ordering and why not a global lock or lone atomics.', 'Strategy plus registry for live plans; idempotency key for repayment; blacklist still allows repayment.', 'Describes the database version: conditional `UPDATE`, unique key on idempotency, transaction boundary.'], cons: ['Takes more time; protect the core flow first and add the rest as follow-ups.'], useWhen: 'This is the answer that earns a strong-hire signal.' }
+        ] },
+        { t: 'callout', kind: 'sde2', title: 'Traps to avoid', text: "Using `ConcurrentHashMap` and believing the purchase is now thread-safe (each call is atomic, the sequence is not). Reserving stock before checking credit and forgetting to release on failure. Making repayment idempotent with a check outside the lock. Storing money in `float`." }
+      ]
+    }
+  ],
+  takeaways: [
+    "State the invariants first: stock >= 0, used credit <= limit, instalments sum to the total, a repayment applies at most once. Each mechanism protects one of them.",
+    "Store money as `long` minor units (or `BigDecimal` with an explicit rounding mode), never `double`; give the split remainder to the first instalments so nothing is lost.",
+    "Check-then-act across several fields needs one critical section. A per-customer `ReentrantLock` around check, reserve and deduct keeps the limit exact without a global bottleneck.",
+    "Do anything that can throw before anything that is hard to undo, so a failed purchase leaves stock and credit untouched.",
+    "Strategy plus a registry lets a new instalment plan go live by adding one class and one `register` call; no existing class changes.",
+    "Idempotent repayment means: look up the key and apply the payment inside the same lock, then store the receipt. In a database, a unique constraint on the key does that job.",
+    "A blacklisted customer must not buy but must be able to repay.",
+    "In a database the same checks become conditional `UPDATE` statements inside one transaction; Java locks do not span processes."
+  ],
+  interviewQuestions: [
+    { q: 'Two customers click buy on the last unit at the same instant. Walk through what your code does.', level: 'SDE-2', hint: 'Check and decrement must be one atomic step.',
+      answer: ['Each purchase takes its own customer lock, so they run in parallel up to the stock step.', '`Inventory.reserve` is synchronized: one sees 1 and decrements, the other sees 0 and throws `OutOfStockException`.', 'The loser has not deducted credit because the stock failure happens before the deduction.', 'Prove it with two threads released by a latch and assert stock is 0, never negative.'] },
+    { q: 'Why not use a double for prices, and what would you use?', level: 'SDE-2', hint: 'Binary fractions are inexact.',
+      answer: ['Doubles cannot represent most decimal fractions exactly, so sums drift and equality checks fail.', 'Use `long` minor units for a single currency, or `BigDecimal` with explicit rounding for multi-currency or percentage maths.', 'Split with `total / n` and `total % n`, giving the remainder to the first instalments, so the parts sum exactly.', 'Use `Math.multiplyExact` to catch overflow.'] },
+    { q: 'How do you make repayment idempotent?', level: 'SDE-2', hint: 'A key and a stored receipt.',
+      answer: ['The client sends a unique key per intended payment and reuses it on retry.', 'Under the customer lock, look the key up; if found, return the stored receipt unchanged.', 'Otherwise apply, then store the receipt in the same critical section so concurrent duplicates serialise.', 'In a database use a unique constraint on (customer, key) in the same transaction as the update.'] },
+    { q: 'The business wants a new instalment plan next week and does not want a redeploy of existing logic. What do you do?', level: 'SDE-2', hint: 'Open/closed with Strategy.',
+      answer: ['Define `InstalmentPlan` with `split(total, start)`.', 'Add a new implementation class and `register` it in the registry.', 'The service looks plans up by name at order time, so no existing class changes.', 'Old orders keep their stored schedule, because instalments are materialised at purchase.'] },
+    { q: 'How would the design change with a relational database and several app servers?', level: 'SDE-2', hint: 'Push the check into the statement.',
+      answer: ['Replace Java locks with conditional updates: `qty = qty - ? WHERE qty >= ?` and `used = used + ? WHERE used + ? <= limit`.', 'Wrap credit, stock and order insert in one transaction so failure rolls back everything.', 'Unique constraint on the idempotency key; `BIGINT` money columns.', 'Mention isolation levels and retrying on deadlock or serialization failure.'] }
+  ],
+  quiz: [
+    { q: 'Two threads each call `buy` for the last unit of a product, and `Inventory.reserve` is not synchronized. What can happen?',
+      options: ['Exactly one succeeds because Java evaluates one thread first', 'Both fail with an exception', 'One thread is blocked forever', 'Both pass the quantity check and stock becomes -1'], answer: 3,
+      explain: 'Without atomicity both threads read quantity 1 before either writes, so both pass and both decrement. Java gives no ordering guarantee here. Making the check and decrement one synchronized step is what forces the second thread to see 0.' },
+    { q: 'A customer with a 30.00 limit sends two 20.00 purchases at once. Both read available = 30.00. Which fix actually preserves the limit?',
+      options: ['Make the `used` field volatile', 'Hold one per-customer lock across the check and the deduction', 'Use `ConcurrentHashMap` for the orders map', 'Check the limit twice'], answer: 1,
+      explain: 'The problem is a read then a write that must be indivisible. `volatile` gives visibility but not atomicity, a concurrent map protects only its own operations, and checking twice still leaves a gap between check and write. A lock around both steps closes the gap.' },
+    { q: 'Total 100.00 is split into 3 instalments by truncating each part to 33.33. What is wrong, and what is the fix?',
+      options: ['The parts sum to 99.99, so a unit is lost; give the remainder to the first instalments', 'Nothing, rounding is normal', 'The parts must be equal, so reject the plan', 'Use double so the third part is 33.333333'], answer: 0,
+      explain: 'Truncation loses one minor unit, so the customer could never finish repaying or the lender is short. Integer division plus distributing the remainder keeps the sum exact. Doubles reintroduce drift, and rejecting the plan is unnecessary.' },
+    { q: 'The payment app retries a repayment after a timeout, with the same idempotency key, while the first request is still running. How do you stay correct?',
+      options: ['Look up the key before taking any lock, then lock', 'Apply payments twice and reverse one later', 'Do the key lookup and the apply inside the same customer lock', 'Ignore keys and compare amounts and times'], answer: 2,
+      explain: 'A lookup outside the lock lets both copies see a miss and both apply. Serialising the lookup and apply under one lock makes the second copy see the first one\'s receipt. Matching on amount and time wrongly rejects legitimate repeat payments.' },
+    { q: 'You add a step after the credit deduction that saves the order to disk and it can throw. What must you do?',
+      options: ['Nothing, the lock will roll back automatically', 'Swallow the exception and continue', 'Retry forever inside the lock', 'Catch the failure, release the reserved stock and restore the credit, then rethrow'], answer: 3,
+      explain: 'A lock gives mutual exclusion, not rollback. Failure after side effects needs explicit compensation, or in a database a transaction. Swallowing leaves stock and credit consumed for an order that does not exist.' },
+    { q: 'A blacklisted customer owes money and tries to repay. What should happen?',
+      options: ['Reject, since they are blacklisted', 'Accept: blacklisting blocks new orders only', 'Accept only after an admin approves', 'Accept but do not release their credit'], answer: 1,
+      explain: 'Blocking repayment would trap the customer in debt and hurt the lender. The blacklist guards the purchase path. Releasing credit as principal is repaid is also the normal behaviour regardless of the flag.' },
+    { q: 'Which statement best describes the lock order in this service?',
+      options: ['Customer then inventory, and inventory never calls back into a customer', 'Inventory then customer, to fail fast on stock', 'Any order, because the locks are reentrant', 'One global lock for everything'], answer: 0,
+      explain: 'A consistent order with no reverse acquisition cannot form a cycle, so it cannot deadlock. Reentrancy only helps when the same thread re-enters the same lock; it does nothing for two threads taking two locks in opposite orders.' }
+  ],
+  flashcards: [
+    { front: 'Why use integer minor units for money?', back: 'Decimal fractions are not exactly representable in binary floating point, so sums drift. A `long` of paise or cents is exact, cheap and comparable. Use `BigDecimal` with an explicit rounding mode for multi-currency or interest maths.' },
+    { front: 'How do you split 10000 into 3 instalments without losing money?', back: '`base = total / 3 = 3333`, `remainder = total % 3 = 1`. The first `remainder` instalments get base + 1, so the parts are 3334, 3333, 3333 and sum to 10000.' },
+    { front: 'What makes the credit check consistent under concurrency?', back: 'A per-customer lock held across check and deduct. The invariant used <= limit spans a read and a write, so both must sit in one critical section.' },
+    { front: 'Why is a per-customer lock better than one global lock here?', back: 'Customers are independent: one customer buying should not block another. Contention exists only between requests for the same customer, which is exactly where the invariant needs protection.' },
+    { front: 'How does idempotent repayment work?', back: 'The client sends a key reused on retries. Under the customer lock the service looks up the key and returns the stored receipt on a hit. On a miss it applies the payment and stores the receipt before unlocking.' },
+    { front: 'Which Strategy interface lets new instalment plans go live?', back: '`InstalmentPlan.split(total, start)`. A new class implements it and is registered by name; `BnplService` looks it up at order time and never changes.' },
+    { front: 'Why can blacklisted customers still repay?', back: 'Blacklisting guards new credit. Blocking repayment would stop them clearing the debt. The `buy` path checks the flag inside the customer lock; `repay` does not.' },
+    { front: 'In-memory lock versus database: how does the credit check translate?', back: '`UPDATE customer SET used = used + ? WHERE id = ? AND used + ? <= credit_limit`. Zero rows updated means insufficient credit. Do it with the stock update and order insert in one transaction.' },
+    { front: 'Why do the throwing steps go before the irreversible ones?', back: 'So a failed purchase changes nothing. Validate and reserve first; deduct credit and record the order last. If a late step can fail, add compensation or use a database transaction.' }
+  ],
+  checked: '2026-12-15',
+  sources: [
+    { title: 'BigDecimal (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html', supports: 'BigDecimal is immutable, arbitrary-precision, and represented by an unscaled integer value and an integer scale.' },
+    { title: 'ReentrantLock (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/locks/ReentrantLock.html', supports: 'Documents the lock() followed by try/finally unlock() usage idiom and the optional fairness parameter.' },
+    { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'Individual map operations such as compute and merge are performed atomically, which protects the map but not a multi-step sequence built from several calls.' },
+    { title: 'Idempotent requests (Stripe API reference)', url: 'https://docs.stripe.com/api/idempotent_requests', supports: 'Idempotency keys exist so a request can be retried safely without performing the same operation twice.' }
+  ],
+  resources: [
+    { title: 'Strategy pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring Guru', why: 'The pattern behind interchangeable instalment plans, with a structure diagram you can reproduce in an interview.', free: true },
+    { title: 'Idempotent requests (Stripe API reference)', url: 'https://docs.stripe.com/api/idempotent_requests', type: 'docs', author: 'Stripe', why: 'A production description of idempotency keys for retried payment requests.', free: true },
+    { title: 'BigDecimal (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html', type: 'docs', author: 'Oracle', why: 'Scale and rounding rules to use when integer minor units are not enough.', free: true },
+    { title: 'ReentrantLock (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/locks/ReentrantLock.html', type: 'docs', author: 'Oracle', why: 'The lock used per customer, including the standard try/finally usage.', free: true }
+  ],
+  viz: []
+});
+
+} catch (e) { console.error('[bundle] lld-bnpl.js:', e); } })();
+
+/* content/lld/lld-flight-booking.js */
+;(function(){ try {
+SDH.addTopic({
+  id: 'lld-flight-booking',
+  track: 'lld',
+  kind: 'lld-problem',
+  title: 'LLD: Flight Booking & Search',
+  subtitle: 'Graph search for the cheapest and shortest itinerary, composable filters, and seats that can be held, expire and be sold exactly once.',
+  level: 2,
+  minutes: 50,
+  importance: 2,
+  tags: ['lld', 'flight-booking', 'graph', 'dijkstra', 'bfs', 'specification-pattern', 'concurrency', 'java'],
+  prereqs: ['oop-principles', 'concurrency-basics', 'lld-interview-framework'],
+  related: ['lld-bookmyshow', 'lld-bnpl', 'patterns-behavioral', 'uml-and-modeling', 'solid', 'idempotency-exactly-once'],
+  summary: 'Design an in-memory flight booking system: an admin adds flights, users search for direct and connecting itineraries by cheapest price or fewest hops with filters such as meals, and book seats. Flights are graph nodes so time and layovers are part of the search, filters are composable specification objects, and seat holds with expiry plus a per-flight lock keep the last seat from being sold twice.',
+  sections: [
+    {
+      id: 'problem',
+      title: 'The problem',
+      blocks: [
+        { t: 'p', text: "An airline marketplace has a set of **flights**. Each has a source airport, a destination, a departure and arrival time, a price per seat, a seat count and a set of meal options. An admin adds flights. A traveller searches from A to B and wants either the cheapest way or the way with the fewest flights, optionally filtered (vegetarian meal, a given airline, a price ceiling). Then the traveller books seats." },
+        { t: 'p', text: "Two different skills are tested. The first is **modelling a search problem**: connecting flights form a graph, and choosing between breadth-first search and Dijkstra is a question about what an edge costs. The second is **protecting a scarce resource**: seats. A seat can be sold once, but a traveller needs a few minutes to pay, so the system must reserve seats temporarily and release them if the traveller walks away." },
+        { t: 'callout', kind: 'interview', title: 'How to open', text: "Name both halves early: 'search is a shortest-path problem over flights, booking is a concurrency problem over seat counts.' Then ask which of the two the interviewer wants in depth, and still sketch the other." }
+      ]
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements and clarifying questions',
+      blocks: [
+        { t: 'h', text: 'Clarifying questions' },
+        { t: 'list', ordered: false, items: [
+          "Are seats numbered, or is only a count tracked? (A count, to keep the core small. Seat maps are an extension: replace the integer with a set of seat ids.)",
+          "Do connections need a minimum gap between landing and the next take-off? (Yes, a configurable minimum layover.)",
+          "Is 'cheapest' total price, or do we care about duration? (Total price. Duration is another cost function with the same algorithm.)",
+          "Do filters apply to the whole trip or to each flight? (Each leg must satisfy the filter.)",
+          "Does payment happen in the system? (No. Booking confirms after the hold; payment is a call we would make between hold and confirm.)",
+          "What refund rules apply? (A time-based rule: full refund early, partial later, none close to departure. The rule must be swappable.)",
+          "Multiple passengers per booking? (Yes, a seat count per booking.)"
+        ] },
+        { t: 'h', text: 'Functional requirements' },
+        { t: 'list', ordered: true, items: [
+          "Admin adds a flight with source, destination, times, price, seats and meals.",
+          "A user lists direct flights from A to B, cheapest first, with optional filters.",
+          "A user finds the cheapest itinerary and the fewest-hops itinerary from A to B, with connections respecting a minimum layover.",
+          "Filters can be combined with and, or, not, and a new filter can be added later without editing existing code.",
+          "A user can hold seats for a limited time, then confirm. An expired hold frees the seats automatically.",
+          "A user can hold all legs of a multi-flight itinerary as one all-or-nothing step.",
+          "A user can cancel a booking and receive a refund according to a policy."
+        ] },
+        { t: 'h', text: 'Non-functional requirements' },
+        { t: 'list', ordered: false, items: [
+          "**Never oversell:** confirmed plus held seats on a flight never exceed its capacity, under any interleaving.",
+          "**Search is read-heavy:** it must not block bookings on unrelated flights.",
+          "**Extensible:** filters, cost functions and refund rules plug in.",
+          "**Money in integer minor units**, as in [[lld-bnpl]].",
+          "**Testable time:** an injected `Clock` makes expiry and refund tiers testable."
+        ] },
+        { t: 'h', text: 'Out of scope' },
+        { t: 'p', text: "Real payments, fare classes and dynamic pricing, time zones and daylight-saving transitions (we use one local timeline), baggage, loyalty points, overbooking, and persistence." }
+      ]
+    },
+    {
+      id: 'entities',
+      title: 'Entities: nouns, verbs, relationships',
+      blocks: [
+        { t: 'table', head: ['Noun / verb', 'Becomes', 'Why'], rows: [
+          ['Flight', '`record Flight`', 'Immutable facts: route, times, price, capacity, meals. Seat state is kept elsewhere because it changes.'],
+          ['Meal option', '`enum Meal`', 'A closed set of values.'],
+          ['Airport network', '`class FlightGraph`', 'Adjacency list from airport to its departing flights, sorted by departure time.'],
+          ['Find routes', '`class RouteSearch`', 'Dijkstra for cheapest, BFS for fewest hops, over the flight graph.'],
+          ['Filter', '`interface FlightSpec`', 'A single question: does this flight qualify? Composable. Specification pattern.'],
+          ['Seats of one flight', '`class SeatInventory`', 'Capacity, confirmed count and active holds, behind one lock.'],
+          ['Temporary reservation', '`record Hold`', 'Seats, user and an expiry time.'],
+          ['Booking', '`class Booking`', 'A confirmed hold with the amount paid and a cancelled flag.'],
+          ['Refund rule', '`interface RefundPolicy`', 'Varies by business rule: Strategy.'],
+          ['Itinerary', '`record Itinerary`', 'Ordered legs plus total cost.']
+        ], caption: 'Flight is immutable and SeatInventory is mutable, so searching never needs the seat locks except to ask how many are free.' },
+        { t: 'h', text: 'Relationships' },
+        { t: 'list', ordered: false, items: [
+          "`FlightService` **has a** `FlightGraph`, a `RouteSearch` over it, one `SeatInventory` per flight id, the bookings map, a `RefundPolicy` and a `Clock`.",
+          "`SeatInventory` **has many** `Hold`. `Booking` **refers to** the `Hold` it came from.",
+          "`RouteSearch` **uses** `FlightSpec` to prune flights and `FlightGraph` for neighbours."
+        ] }
+      ]
+    },
+    {
+      id: 'class-diagram',
+      title: 'Class diagram',
+      blocks: [
+        { t: 'diagram', dir: 'TB', caption: 'Structure: the service coordinates a read-only graph, per-flight seat state, and two strategies.',
+          nodes: [
+            { id: 'svc', label: 'FlightService', kind: 'service', sub: 'search, hold, confirm, cancel' },
+            { id: 'graph', label: 'FlightGraph', kind: 'db', sub: 'airport -> flights' },
+            { id: 'rs', label: 'RouteSearch', kind: 'service', sub: 'Dijkstra, BFS' },
+            { id: 'spec', label: 'FlightSpec', kind: 'external', sub: 'interface: test(Flight)' },
+            { id: 'inv', label: 'SeatInventory', kind: 'db', sub: 'per flight, own lock' },
+            { id: 'hold', label: 'Hold', kind: 'db', sub: 'seats, expiresAt' },
+            { id: 'bk', label: 'Booking', kind: 'db' },
+            { id: 'rp', label: 'RefundPolicy', kind: 'external', sub: 'interface' },
+            { id: 'tb', label: 'TimeBasedRefundPolicy', kind: 'service' },
+            { id: 'fl', label: 'Flight', kind: 'db', sub: 'immutable record' }
+          ],
+          edges: [
+            { from: 'svc', to: 'graph', label: 'has-a' },
+            { from: 'svc', to: 'rs', label: 'has-a' },
+            { from: 'rs', to: 'graph', label: 'reads' },
+            { from: 'rs', to: 'spec', label: 'prunes with' },
+            { from: 'graph', to: 'fl', label: 'stores' },
+            { from: 'svc', to: 'inv', label: 'one per flight' },
+            { from: 'inv', to: 'hold', label: 'has-many' },
+            { from: 'svc', to: 'bk', label: 'has-many' },
+            { from: 'bk', to: 'hold', label: 'made from' },
+            { from: 'svc', to: 'rp', label: 'uses' },
+            { from: 'tb', to: 'rp', label: 'implements', dashed: true }
+          ] },
+        { t: 'diagram', dir: 'LR', caption: 'Seat lifecycle on one flight. Expiry is a transition caused by time, not by a background thread.',
+          nodes: [
+            { id: 'free', label: 'Free', kind: 'service' },
+            { id: 'held', label: 'Held', kind: 'service', sub: 'until expiresAt' },
+            { id: 'booked', label: 'Booked', kind: 'service' }
+          ],
+          edges: [
+            { from: 'free', to: 'held', label: 'hold()' },
+            { from: 'held', to: 'free', label: 'expiry / release' },
+            { from: 'held', to: 'booked', label: 'confirm() before expiry' },
+            { from: 'booked', to: 'free', label: 'cancel()' }
+          ] }
+      ]
+    },
+    {
+      id: 'design-patterns-used',
+      title: 'Design patterns used, and what we rejected',
+      blocks: [
+        { t: 'table', head: ['Pattern', 'Problem it solves HERE', 'Alternative rejected, and why'], rows: [
+          ['Specification: `FlightSpec` with and, or, not', "Filters are combined by the user: 'veg meal AND (airline A OR price under 5000)'. Each criterion is a tiny object; composites are built from them. A filter added later is one new class or lambda.", "A `search(src, dst, boolean veg, Long maxPrice, String airline, ...)` method: every new filter changes the signature and every caller."],
+          ['Chain of Responsibility (alternative)', "A chain of filter objects, each passing the flight to the next, also works for AND-only filters and suits cases where each link has side effects.", "We chose Specification because it also gives OR and NOT, and a flight needs a yes or no, not a handler that decides who acts."],
+          ['Strategy: `RefundPolicy`', "Refund rules differ by fare, airline and time to departure; the service only asks for a number.", "A nested `if` on hours inside `cancel`."],
+          ['Immutable record: `Flight`', "Search threads read flights without locking; only seat counts need protection.", "A mutable flight with a seats-left field: every search would need a lock."],
+          ['Aggregate with its own lock: `SeatInventory`', "Capacity, confirmed seats and holds change together and must be consistent. One lock per flight isolates unrelated flights.", "One global lock (slow) or atomic counters (cannot expire a set of holds consistently)."],
+          ['Injected `Clock`', "Hold expiry and refund tiers depend on now.", "`LocalDateTime.now()` inside the logic: untestable."]
+        ], caption: 'Patterns are explained in [[patterns-behavioral]]. Specification and Chain solve similar problems; the table says which is chosen and why.' }
+      ]
+    },
+    {
+      id: 'search-theory',
+      title: 'Searching routes: BFS versus Dijkstra',
+      blocks: [
+        { t: 'p', text: "A **graph** is nodes joined by edges. The question 'what is the best way from A to B' is a shortest-path question, and the right algorithm depends on what an edge costs." },
+        { t: 'compare', title: 'BFS vs Dijkstra', items: [
+          { name: 'Breadth-first search (BFS)', pros: ['Explores in layers, so the first time it reaches the goal it has used the fewest edges.', 'Just a queue and a visited set. Runs in O(nodes + edges).'], cons: ['Only correct when every edge costs the same. It knows nothing about price or duration.'], useWhen: 'The cost is the number of hops: fewest flights, fewest connections.' },
+          { name: 'Dijkstra', pros: ['Uses a priority queue to always expand the cheapest known node next, so the first time it pops the goal the path is cheapest.', 'Handles any non-negative edge costs: price, duration, a blend.'], cons: ['Needs a priority queue, so it is O((nodes + edges) log nodes) with a binary heap.', 'Wrong if any edge can be negative. Prices and durations are not.'], useWhen: 'Edges have different non-negative costs and you want the minimum total.' }
+        ] },
+        { t: 'p', text: "The [Dijkstra's algorithm](https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm) article describes the selection of the cheapest known node with a min-priority queue and states that it is used on graphs with non-negative edge weights. BFS is Dijkstra when all weights are 1, which is why it can skip the priority queue." },
+        { t: 'h', text: 'Why the nodes are flights, not airports' },
+        { t: 'p', text: "The obvious model is airports as nodes and flights as edges. It breaks on time. Reaching Mumbai at 10:00 on one flight means you can only take a Mumbai departure after 10:00 plus the layover, so the set of usable next edges depends on **when** you arrived, which a plain airport node does not remember. If you keep one best-cost per airport you may discard an expensive-but-early arrival that is the only one able to catch the evening connection." },
+        { t: 'p', text: "We avoid that by making each **flight** a node. An edge goes from flight A to flight B if B departs from A's destination at least `minLayover` after A arrives. Time is now encoded in the graph: an impossible connection is not an edge. Starting nodes are all flights leaving the source; goal nodes are flights arriving at the destination. Both algorithms then run unchanged." },
+        { t: 'callout', kind: 'tip', title: 'Say the filter rule out loud', text: "A filter like 'vegetarian meal' prunes a flight everywhere: it cannot be a start node, a middle leg or an end leg. Applying the specification to every flight the search considers is how the whole itinerary honours the filter." }
+      ]
+    },
+    {
+      id: 'code',
+      title: 'Reference implementation (Java 17)',
+      blocks: [
+        { t: 'p', text: "The code below compiles and runs as one file. Money is a `long` in minor units, times are `LocalDateTime` on a single timeline, and the demo `main` at the end exercises search, filters, layover, holds, expiry, cancellation tiers and a 20-thread race for the last seats." },
+        { t: 'code', lang: 'java', caption: '1. Model, specifications and route search',
+          code: `import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.PriorityQueue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
+
+class FlightException extends RuntimeException {
+    FlightException(String message) { super(message); }
+}
+class NotFoundException extends FlightException {
+    NotFoundException(String what) { super("Not found: " + what); }
+}
+class NoSeatsException extends FlightException {
+    NoSeatsException(String flightId, int wanted, int free) {
+        super("Flight " + flightId + ": wanted " + wanted + " seat(s), " + free + " free");
+    }
+}
+class HoldExpiredException extends FlightException {
+    HoldExpiredException(String holdId) { super("Hold expired or released: " + holdId); }
+}
+
+enum Meal { VEG, NON_VEG, VEGAN }
+
+/** Immutable. Price is per seat in minor units (long), never floating point. */
+record Flight(String id, String airline, String source, String dest,
+              LocalDateTime departs, LocalDateTime arrives, long price, int seats, Set<Meal> meals) {
+    Flight {
+        if (!arrives.isAfter(departs)) throw new IllegalArgumentException("arrival must be after departure");
+        if (price < 0 || seats < 1) throw new IllegalArgumentException("bad price or seats");
+        meals = Set.copyOf(meals);
+    }
+}
+
+/**
+ * Specification pattern: a filter is an object with one question, "does this flight qualify?".
+ * and/or/not build composite filters; a new attribute is a new class and nothing existing changes.
+ */
+interface FlightSpec {
+    boolean test(Flight f);
+
+    default FlightSpec and(FlightSpec o) { return f -> test(f) && o.test(f); }
+    default FlightSpec or(FlightSpec o) { return f -> test(f) || o.test(f); }
+    default FlightSpec not() { return f -> !test(f); }
+
+    static FlightSpec any() { return f -> true; }
+    static FlightSpec hasMeal(Meal m) { return f -> f.meals().contains(m); }
+    static FlightSpec maxPrice(long max) { return f -> f.price() <= max; }
+    static FlightSpec airline(String name) { return f -> f.airline().equals(name); }
+    static FlightSpec departsBetween(LocalDateTime from, LocalDateTime to) {
+        return f -> !f.departs().isBefore(from) && !f.departs().isAfter(to);
+    }
+}
+
+record Itinerary(List<Flight> legs, long cost) {
+    int hops() { return legs.size() - 1; }
+    @Override public String toString() {
+        StringBuilder sb = new StringBuilder();
+        for (Flight f : legs) sb.append(f.id()).append('(').append(f.source()).append("->").append(f.dest()).append(") ");
+        return sb.append("cost=").append(cost).toString();
+    }
+}
+
+/** Adjacency list: airport -> flights departing it, kept sorted by departure time. */
+class FlightGraph {
+    private final Map<String, CopyOnWriteArrayList<Flight>> outgoing = new ConcurrentHashMap<>();
+    private final Map<String, Flight> byId = new ConcurrentHashMap<>();
+
+    synchronized void add(Flight f) { // admin writes are rare, so a simple lock is fine
+        if (byId.putIfAbsent(f.id(), f) != null) throw new FlightException("Duplicate flight " + f.id());
+        CopyOnWriteArrayList<Flight> list = outgoing.computeIfAbsent(f.source(), k -> new CopyOnWriteArrayList<>());
+        list.add(f);
+        list.sort(Comparator.comparing(Flight::departs));
+    }
+
+    Flight get(String id) {
+        Flight f = byId.get(id);
+        if (f == null) throw new NotFoundException("flight " + id);
+        return f;
+    }
+
+    List<Flight> from(String airport) { return outgoing.getOrDefault(airport, new CopyOnWriteArrayList<>()); }
+}
+
+/**
+ * Route search over a graph whose NODES ARE FLIGHTS, not airports. A flight A connects to flight B when
+ * B leaves where A lands, at least minLayover after A arrives. Time lives inside the graph this way,
+ * so "arrive at 10:00, next flight 09:00" is simply not an edge.
+ */
+class RouteSearch {
+    private final FlightGraph graph;
+
+    RouteSearch(FlightGraph graph) { this.graph = graph; }
+
+    /** Dijkstra: minimum total price. Valid because every price is >= 0. */
+    Optional<Itinerary> cheapest(String src, String dst, FlightSpec spec, Duration minLayover) {
+        Map<String, Long> dist = new HashMap<>();
+        Map<String, Flight> prev = new HashMap<>();
+        PriorityQueue<Object[]> pq = new PriorityQueue<>(Comparator.comparingLong(a -> (Long) a[0]));
+        for (Flight f : graph.from(src)) {
+            if (!spec.test(f)) continue;
+            dist.put(f.id(), f.price());
+            pq.add(new Object[] {f.price(), f});
+        }
+        while (!pq.isEmpty()) {
+            Object[] top = pq.poll();
+            long d = (Long) top[0];
+            Flight cur = (Flight) top[1];
+            if (d > dist.get(cur.id())) continue; // stale queue entry
+            if (cur.dest().equals(dst)) return Optional.of(build(cur, prev, d)); // first pop is the cheapest
+            for (Flight next : graph.from(cur.dest())) {
+                if (!spec.test(next) || next.departs().isBefore(cur.arrives().plus(minLayover))) continue;
+                long nd = d + next.price();
+                if (nd < dist.getOrDefault(next.id(), Long.MAX_VALUE)) {
+                    dist.put(next.id(), nd);
+                    prev.put(next.id(), cur);
+                    pq.add(new Object[] {nd, next});
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** BFS: fewest flights. Every edge costs one hop, so a queue is enough and no priorities are needed. */
+    Optional<Itinerary> fewestHops(String src, String dst, FlightSpec spec, Duration minLayover) {
+        Map<String, Flight> prev = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        Deque<Flight> queue = new ArrayDeque<>();
+        for (Flight f : graph.from(src)) {
+            if (spec.test(f) && seen.add(f.id())) queue.add(f);
+        }
+        while (!queue.isEmpty()) {
+            Flight cur = queue.poll();
+            if (cur.dest().equals(dst)) return Optional.of(build(cur, prev, -1));
+            for (Flight next : graph.from(cur.dest())) {
+                if (!spec.test(next) || next.departs().isBefore(cur.arrives().plus(minLayover))) continue;
+                if (seen.add(next.id())) {
+                    prev.put(next.id(), cur);
+                    queue.add(next);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Itinerary build(Flight last, Map<String, Flight> prev, long knownCost) {
+        List<Flight> legs = new ArrayList<>();
+        for (Flight f = last; f != null; f = prev.get(f.id())) legs.add(f);
+        Collections.reverse(legs);
+        long cost = knownCost >= 0 ? knownCost : legs.stream().mapToLong(Flight::price).sum();
+        return new Itinerary(legs, cost);
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '2. Seat inventory, refund policy and the service',
+          code: `record Hold(String id, String flightId, String userId, int seats, LocalDateTime expiresAt) {}
+
+class Booking {
+    final String id;
+    final Hold hold;
+    final long paid;
+    boolean cancelled;   // guarded by the flight's SeatInventory lock
+    long refunded;
+
+    Booking(String id, Hold hold, long paid) { this.id = id; this.hold = hold; this.paid = paid; }
+}
+
+/** Strategy: refund rule. Swap for a fare-class-aware policy without touching the service. */
+interface RefundPolicy {
+    long refund(long paid, LocalDateTime departs, LocalDateTime now);
+}
+
+class TimeBasedRefundPolicy implements RefundPolicy {
+    public long refund(long paid, LocalDateTime departs, LocalDateTime now) {
+        Duration left = Duration.between(now, departs);
+        if (left.compareTo(Duration.ofHours(24)) >= 0) return paid;       // 24h or more: full refund
+        if (left.compareTo(Duration.ofHours(2)) >= 0) return paid / 2;    // 2h to 24h: half
+        return 0;                                                          // closer than 2h: nothing
+    }
+}
+
+/** Seat accounting for ONE flight. All state is behind one lock, so check-and-take is atomic. */
+class SeatInventory {
+    final ReentrantLock lock = new ReentrantLock();
+    private final int capacity;
+    private int booked;                                   // confirmed seats
+    private final Map<String, Hold> holds = new HashMap<>(); // active, unexpired holds
+
+    SeatInventory(int capacity) { this.capacity = capacity; }
+
+    /** Caller holds the lock. Drops expired holds lazily, so no timer thread is required. */
+    private void purge(LocalDateTime now) { holds.values().removeIf(h -> !h.expiresAt().isAfter(now)); }
+
+    int free(LocalDateTime now) {
+        lock.lock();
+        try {
+            purge(now);
+            return capacity - booked - holds.values().stream().mapToInt(Hold::seats).sum();
+        } finally { lock.unlock(); }
+    }
+
+    void hold(Hold h, LocalDateTime now) {
+        lock.lock();
+        try {
+            purge(now);
+            int free = capacity - booked - holds.values().stream().mapToInt(Hold::seats).sum();
+            if (free < h.seats()) throw new NoSeatsException(h.flightId(), h.seats(), free);
+            holds.put(h.id(), h);
+        } finally { lock.unlock(); }
+    }
+
+    void release(String holdId) {
+        lock.lock();
+        try { holds.remove(holdId); } finally { lock.unlock(); }
+    }
+
+    /** Turns a hold into confirmed seats. Fails if the hold already expired or was released. */
+    void confirm(Hold h, LocalDateTime now) {
+        lock.lock();
+        try {
+            purge(now);
+            if (holds.remove(h.id()) == null) throw new HoldExpiredException(h.id());
+            booked += h.seats();
+        } finally { lock.unlock(); }
+    }
+
+    /** Returns false if already cancelled, making cancel idempotent. */
+    boolean cancel(Booking b, long refund) {
+        lock.lock();
+        try {
+            if (b.cancelled) return false;
+            b.cancelled = true;
+            b.refunded = refund;
+            booked -= b.hold.seats();
+            return true;
+        } finally { lock.unlock(); }
+    }
+}
+
+class FlightService {
+    private final FlightGraph graph = new FlightGraph();
+    private final RouteSearch routes = new RouteSearch(graph);
+    private final Map<String, SeatInventory> inventories = new ConcurrentHashMap<>();
+    private final Map<String, Booking> bookings = new ConcurrentHashMap<>();
+    private final RefundPolicy refundPolicy;
+    private final Clock clock;
+    private final AtomicLong seq = new AtomicLong();
+
+    FlightService(RefundPolicy refundPolicy, Clock clock) {
+        this.refundPolicy = refundPolicy;
+        this.clock = clock;
+    }
+
+    private LocalDateTime now() { return LocalDateTime.now(clock); }
+
+    // ---- admin ----
+    void addFlight(Flight f) {
+        graph.add(f);
+        inventories.put(f.id(), new SeatInventory(f.seats()));
+    }
+
+    // ---- search ----
+    int freeSeats(String flightId) { return inventories.get(graph.get(flightId).id()).free(now()); }
+
+    /** Direct flights, optionally filtered, cheapest first. */
+    List<Flight> search(String src, String dst, FlightSpec spec, int seats) {
+        return graph.from(src).stream()
+                .filter(f -> f.dest().equals(dst) && withSeats(spec, seats).test(f))
+                .sorted(Comparator.comparingLong(Flight::price)).toList();
+    }
+
+    Optional<Itinerary> cheapest(String src, String dst, FlightSpec spec, int seats, Duration layover) {
+        return routes.cheapest(src, dst, withSeats(spec, seats), layover);
+    }
+
+    Optional<Itinerary> fewestHops(String src, String dst, FlightSpec spec, int seats, Duration layover) {
+        return routes.fewestHops(src, dst, withSeats(spec, seats), layover);
+    }
+
+    /** Seat availability is just one more specification, composed with the caller's filters. */
+    private FlightSpec withSeats(FlightSpec spec, int seats) {
+        return spec.and(f -> inventories.get(f.id()).free(now()) >= seats);
+    }
+
+    // ---- hold, confirm, cancel ----
+    Hold hold(String flightId, String userId, int seats, Duration ttl) {
+        Flight f = graph.get(flightId);
+        if (seats < 1) throw new IllegalArgumentException("seats must be >= 1");
+        Hold h = new Hold("H" + seq.incrementAndGet(), f.id(), userId, seats, now().plus(ttl));
+        inventories.get(f.id()).hold(h, now());
+        return h;
+    }
+
+    /** All-or-nothing hold for a multi-leg trip: if leg 3 is full, legs 1 and 2 are released. */
+    List<Hold> holdItinerary(Itinerary it, String userId, int seats, Duration ttl) {
+        List<Hold> taken = new ArrayList<>();
+        try {
+            for (Flight f : it.legs()) taken.add(hold(f.id(), userId, seats, ttl));
+            return taken;
+        } catch (FlightException e) {
+            for (Hold h : taken) inventories.get(h.flightId()).release(h.id());
+            throw e;
+        }
+    }
+
+    Booking confirm(Hold h) {
+        Flight f = graph.get(h.flightId());
+        inventories.get(f.id()).confirm(h, now());   // throws HoldExpiredException if too late
+        Booking b = new Booking("B" + seq.incrementAndGet(), h, Math.multiplyExact(f.price(), (long) h.seats()));
+        bookings.put(b.id, b);
+        return b;
+    }
+
+    /** Returns the refund amount; calling twice returns the same amount and frees seats once. */
+    long cancel(String bookingId) {
+        Booking b = bookings.get(bookingId);
+        if (b == null) throw new NotFoundException("booking " + bookingId);
+        Flight f = graph.get(b.hold.flightId());
+        long refund = refundPolicy.refund(b.paid, f.departs(), now());
+        return inventories.get(f.id()).cancel(b, refund) ? refund : b.refunded;
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '3. Demo: every flow plus the concurrent last-seat race',
+          code: `class MutableClock extends Clock {
+    private volatile java.time.Instant now;
+    MutableClock(java.time.Instant start) { now = start; }
+    void advance(Duration d) { now = now.plus(d); }
+    public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+    public Clock withZone(java.time.ZoneId zone) { return this; }
+    public java.time.Instant instant() { return now; }
+}
+
+public class Main {
+    static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError(msg);
+        System.out.println("ok   " + msg);
+    }
+
+    static LocalDateTime t(int day, int hour) { return LocalDateTime.of(2027, 3, day, hour, 0); }
+
+    static Flight flight(String id, String airline, String s, String d, LocalDateTime dep, int hours, long price, int seats, Meal... meals) {
+        return new Flight(id, airline, s, d, dep, dep.plusHours(hours), price, seats, Set.of(meals));
+    }
+
+    public static void main(String[] args) throws Exception {
+        MutableClock clock = new MutableClock(t(1, 0).toInstant(java.time.ZoneOffset.UTC));
+        FlightService svc = new FlightService(new TimeBasedRefundPolicy(), clock);
+        svc.addFlight(flight("F1", "Aero", "BLR", "DEL", t(10, 6), 3, 9000_00, 2, Meal.VEG));      // direct, dear
+        svc.addFlight(flight("F2", "Bird", "BLR", "BOM", t(10, 6), 2, 2000_00, 5, Meal.VEG));
+        svc.addFlight(flight("F3", "Bird", "BOM", "DEL", t(10, 9), 2, 2500_00, 5));                 // 1h layover after F2
+        svc.addFlight(flight("F4", "Aero", "BOM", "DEL", t(10, 11), 2, 3000_00, 5, Meal.NON_VEG)); // 3h layover
+        svc.addFlight(flight("F5", "Cloud", "BLR", "HYD", t(10, 6), 1, 1500_00, 5));
+        svc.addFlight(flight("F6", "Cloud", "HYD", "BOM", t(10, 9), 2, 1000_00, 5));
+
+        Duration none = Duration.ZERO, twoHours = Duration.ofHours(2);
+        // search: cheapest versus fewest hops
+        Itinerary cheap = svc.cheapest("BLR", "DEL", FlightSpec.any(), 1, none).orElseThrow();
+        System.out.println(cheap);
+        check(cheap.cost() == 4500_00 && cheap.hops() == 1, "cheapest is two cheap legs (F2,F3), not the direct flight");
+        Itinerary fewest = svc.fewestHops("BLR", "DEL", FlightSpec.any(), 1, none).orElseThrow();
+        check(fewest.hops() == 0 && fewest.legs().get(0).id().equals("F1"), "fewest hops is the direct flight");
+
+        // minimum layover removes F3 (only 1h), forcing F4
+        Itinerary withLayover = svc.cheapest("BLR", "DEL", FlightSpec.any(), 1, twoHours).orElseThrow();
+        check(withLayover.cost() == 5000_00 && withLayover.legs().get(1).id().equals("F4"), "2h minimum layover rejects F3 and picks F4");
+
+        // filters compose; a filter added later needs no change to existing classes
+        FlightSpec veg = FlightSpec.hasMeal(Meal.VEG);
+        check(svc.search("BLR", "DEL", veg, 1).size() == 1, "direct search with VEG meal filter");
+        Optional<Itinerary> vegTrip = svc.cheapest("BLR", "DEL", veg, 1, none);
+        check(vegTrip.isPresent() && vegTrip.get().legs().size() == 1, "VEG filter applies to every leg, so the F2+F3 trip disappears");
+        FlightSpec bird = FlightSpec.airline("Bird");   // the "filter added later"
+        check(svc.cheapest("BLR", "DEL", bird.and(FlightSpec.maxPrice(3000_00)), 1, none).get().cost() == 4500_00, "airline AND price composite");
+        check(svc.cheapest("BLR", "DEL", bird.and(FlightSpec.maxPrice(2000_00)), 1, none).isEmpty(), "no route when filters exclude everything");
+
+        // hold, expiry, confirm
+        Hold h1 = svc.hold("F1", "u1", 1, Duration.ofMinutes(10));
+        check(svc.freeSeats("F1") == 1, "hold reduces availability");
+        clock.advance(Duration.ofMinutes(11));
+        check(svc.freeSeats("F1") == 2, "expired hold frees the seat");
+        try { svc.confirm(h1); check(false, "should fail"); } catch (HoldExpiredException e) { check(true, "confirming an expired hold fails"); }
+
+        // all-or-nothing itinerary hold
+        for (int i = 0; i < 5; i++) svc.hold("F3", "filler" + i, 1, Duration.ofHours(1)); // F3 full
+        try { svc.holdItinerary(cheap, "u2", 1, Duration.ofMinutes(10)); check(false, "should fail"); }
+        catch (NoSeatsException e) { check(svc.freeSeats("F2") == 5, "failed itinerary hold released the F2 seat"); }
+
+        // booking, cancel, refund tiers
+        Booking b = svc.confirm(svc.hold("F1", "u3", 2, Duration.ofMinutes(10)));
+        check(svc.freeSeats("F1") == 0, "confirmed booking takes both seats");
+        long refund = svc.cancel(b.id);
+        check(refund == b.paid && svc.freeSeats("F1") == 2, "cancel 9 days out refunds in full and frees seats");
+        check(svc.cancel(b.id) == refund && svc.freeSeats("F1") == 2, "cancel is idempotent");
+        clock.advance(Duration.ofDays(8).plusHours(12)); // about 18h before F2 departs
+        Booking b2 = svc.confirm(svc.hold("F2", "u4", 1, Duration.ofMinutes(10)));
+        check(svc.cancel(b2.id) == b2.paid / 2, "cancel between 2h and 24h before departure refunds half");
+
+        // concurrency: 20 threads race for the last 2 seats of F1
+        int[] wins = new int[1];
+        List<Thread> ts = new ArrayList<>();
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        for (int i = 0; i < 20; i++) {
+            String user = "r" + i;
+            Thread th = new Thread(() -> {
+                try { go.await(); svc.confirm(svc.hold("F1", user, 1, Duration.ofMinutes(5))); synchronized (wins) { wins[0]++; } }
+                catch (NoSeatsException | HoldExpiredException e) { /* lost the race */ }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            });
+            ts.add(th);
+            th.start();
+        }
+        go.countDown();
+        for (Thread th : ts) th.join();
+        check(wins[0] == 2 && svc.freeSeats("F1") == 0, "20 threads, 2 seats: exactly 2 bookings, never oversold");
+        System.out.println("ALL OK");
+    }
+}` },
+        { t: 'callout', kind: 'note', title: 'What the run proves', text: "The demo prints one ok line per assertion and ends with ALL OK. Highlights: the cheapest BLR to DEL trip is two cheap legs while the fewest-hops trip is the direct flight; a two-hour minimum layover rejects a one-hour connection; a hold that expired cannot be confirmed; and 20 threads racing for 2 seats produce exactly 2 bookings." }
+      ]
+    },
+    {
+      id: 'data-structures',
+      title: 'Data structures and complexity',
+      blocks: [
+        { t: 'table', head: ['Structure', 'Used for', 'Cost'], rows: [
+          ['`Map<airport, List<Flight>>` sorted by departure', 'Neighbours of a flight: all flights leaving its destination', 'O(1) to find the list, O(d) to scan d departures. Insert is O(d) for the sorted add, acceptable because admin writes are rare.'],
+          ['`Map<flightId, Flight>`', 'Lookup by id', 'O(1) average.'],
+          ['`PriorityQueue` (binary heap)', 'Dijkstra frontier', 'O(log n) per add and poll, as the [PriorityQueue API](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/PriorityQueue.html) documents for enqueue and dequeue. The class is not synchronized, so each search uses its own.'],
+          ['`ArrayDeque` + `Set` visited', 'BFS frontier', 'O(1) per operation.'],
+          ['`HashMap<flightId, cost>` and `prev`', 'Best cost so far and path reconstruction', 'O(1) average per access.'],
+          ['`Map<holdId, Hold>` per flight', 'Active holds', 'O(1) insert and release; purge and free-count are O(h) over h active holds. A heap ordered by expiry would make purge amortised O(log h).']
+        ], caption: 'F is the number of flights, E is the number of valid connections between flights.' },
+        { t: 'list', ordered: false, items: [
+          "**Dijkstra over flight nodes:** O((F + E) log F). E can approach F squared in a dense hub (every arrival into the hub connects to every later departure); sorting departures and binary-searching the first one after arrival plus layover avoids scanning flights that already left.",
+          "**BFS over flight nodes:** O(F + E).",
+          "**Direct search:** filter then sort the matches: O(d log d) for d flights leaving the source.",
+          "**Memory:** O(F) for the graph plus O(F) for each search's maps."
+        ] },
+        { t: 'callout', kind: 'tip', title: 'A scale remark worth making', text: "On a real network you would not run Dijkstra per request over all flights. You would restrict to the flights on the requested date or the next day, which shrinks F, and cache popular routes. In an interview, say the pruning idea; do not build the cache unless asked." }
+      ]
+    },
+    {
+      id: 'flows',
+      title: 'Key flows',
+      blocks: [
+        { t: 'sequence', caption: 'Cheapest-route search with a filter.',
+          actors: [
+            { id: 'u', label: 'User' },
+            { id: 'svc', label: 'FlightService' },
+            { id: 'rs', label: 'RouteSearch' },
+            { id: 'g', label: 'FlightGraph' },
+            { id: 'inv', label: 'SeatInventory' }
+          ],
+          steps: [
+            { from: 'u', to: 'svc', text: 'cheapest(BLR, DEL, veg, 1 seat, layover 2h)' },
+            { from: 'svc', to: 'svc', text: 'spec = veg AND hasSeats(1)', note: 'seat check is one more specification' },
+            { from: 'svc', to: 'rs', text: 'cheapest(src, dst, spec, layover)' },
+            { from: 'rs', to: 'g', text: 'from(BLR): flights leaving the source' },
+            { from: 'rs', to: 'inv', text: 'spec.test(flight) -> free(now) >= 1', note: 'takes the flight lock briefly' },
+            { from: 'rs', to: 'g', text: 'from(dest of popped flight)', note: 'repeat until a flight reaching DEL is popped' },
+            { from: 'rs', to: 'svc', text: 'Itinerary(legs, cost)', dashed: true },
+            { from: 'svc', to: 'u', text: 'Itinerary', dashed: true }
+          ] },
+        { t: 'sequence', caption: 'Hold, confirm and expiry on one flight.',
+          actors: [
+            { id: 'u', label: 'User' },
+            { id: 'svc', label: 'FlightService' },
+            { id: 'inv', label: 'SeatInventory' }
+          ],
+          steps: [
+            { from: 'u', to: 'svc', text: 'hold(F1, u1, 2 seats, 10 min)' },
+            { from: 'svc', to: 'inv', text: 'hold(h, now)', note: 'lock; purge expired; free >= 2?; add hold; unlock' },
+            { from: 'svc', to: 'u', text: 'Hold(expiresAt = now + 10 min)', dashed: true },
+            { from: 'u', to: 'svc', text: 'confirm(hold)  (within 10 min)' },
+            { from: 'svc', to: 'inv', text: 'confirm(h, now)', note: 'lock; purge; remove hold; booked += 2' },
+            { from: 'svc', to: 'u', text: 'Booking', dashed: true },
+            { from: 'u', to: 'svc', text: 'confirm(hold)  (after 10 min, other user)' },
+            { from: 'svc', to: 'inv', text: 'confirm(h, now)', note: 'purge removes the hold, so confirm throws' },
+            { from: 'svc', to: 'u', text: 'HoldExpiredException', dashed: true }
+          ] }
+      ]
+    },
+    {
+      id: 'extensibility',
+      title: 'Extensibility: filters, cost functions, layovers, refunds',
+      blocks: [
+        { t: 'h', text: 'A filter added later' },
+        { t: 'p', text: "The demo adds `FlightSpec.airline(...)` after meals and price already exist. Nothing in `RouteSearch`, `FlightService` or the other specifications changed, because every filter is one method, `test(Flight)`. To add 'departs after 18:00', write a lambda or a static factory: `f -> f.departs().getHour() >= 18`. Combine with `and`, `or` and `not`." },
+        { t: 'p', text: "The Chain of Responsibility alternative also works for AND-only filtering: each link rejects or passes the flight on. It is a reasonable answer, but it is harder to express OR and NOT, and a chain's order is part of its behaviour. Mention it and explain why Specification fits better; interviewers listen for the trade-off more than the pattern name." },
+        { t: 'h', text: 'Different cost: shortest duration' },
+        { t: 'p', text: "Dijkstra needs only a non-negative cost per edge. Extract a `CostFunction` (flight and previous flight to a long): price, flight minutes, or minutes including layover waiting. The algorithm is unchanged. With a blend, such as price plus a value of time, keep each term non-negative." },
+        { t: 'h', text: 'Minimum layover and maximum layover' },
+        { t: 'p', text: "Minimum layover is one comparison in the edge test: the next departure must not be before the arrival plus the minimum. A maximum is a second comparison that stops the scan early when departures are sorted. A per-airport layover (international terminals need more time) becomes a `Function<String, Duration>` instead of a constant." },
+        { t: 'h', text: 'Refund rules' },
+        { t: 'p', text: "`RefundPolicy` takes the amount paid, departure and now. The demo's rule is full refund at 24 hours or more, half from 2 to 24 hours, none inside 2 hours. These thresholds are choices made for the example, not industry rules. A fare-class policy would take a `Booking` rather than a bare amount; change the interface parameter once, as a deliberate break, rather than adding flags." },
+        { t: 'h', text: 'Seat maps' },
+        { t: 'p', text: "Replace the count with a `Set<String>` of seat ids. A hold names seats, `free` becomes `all - booked - held`, and confirmation moves ids between sets, still under the flight lock. Everything outside `SeatInventory` is unchanged, which is the payoff of keeping seat state in one class." }
+      ]
+    },
+    {
+      id: 'concurrency',
+      title: 'Concurrency: the last seat, holds and expiry',
+      blocks: [
+        { t: 'p', text: "If any term here is new, read [[concurrency-basics]]. The shared mutable state is the seat count per flight. Everything else (flights, graph reads) is immutable or rarely written." },
+        { t: 'table', head: ['Race', 'What goes wrong without a fix', 'Fix'], rows: [
+          ['Two users hold the last seat', "Both compute free = 1, both add a hold, and the flight has two holders for one seat.", "`SeatInventory.hold` does purge, free computation and insertion under the flight's `ReentrantLock`. The second caller sees free = 0 and gets `NoSeatsException`."],
+          ['Confirm races with expiry', "A hold expires at the same moment the user confirms. Another user could hold the freed seat and then both confirm.", "Confirm removes the hold from the map under the lock, and fails if it is not there. A hold that has been purged cannot be confirmed; a hold that was confirmed is no longer in the map for anyone to purge."],
+          ['Cancel twice', "A retried cancel frees seats twice, so `booked` goes negative and later sales oversell.", "`cancel` checks the `cancelled` flag under the lock and returns the stored refund on the second call."],
+          ['Search while booking', "A search reads free seats while a hold is being added and sees a stale number.", "Accepted: search is advisory. The authoritative check is inside `hold`. A user may see a flight that fills a moment later and get `NoSeatsException` on hold."]
+        ], caption: 'The invariant is booked + held <= capacity, and every writer takes the same lock.' },
+        { t: 'h', text: 'Why expiry is lazy' },
+        { t: 'p', text: "The code never runs a timer. Every operation first calls `purge(now)`, which deletes holds whose expiry is not after now. This costs nothing when idle and cannot miss an expiry, because the next reader always cleans first. A `ScheduledExecutorService` ([API](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ScheduledExecutorService.html)) that releases holds on a timer is a reasonable addition for memory hygiene or to emit an event, but correctness must not depend on it: the timer can run late, and the confirm path still needs its own expiry check." },
+        { t: 'h', text: 'Multi-leg all-or-nothing' },
+        { t: 'p', text: "`holdItinerary` holds each leg in turn. Each hold takes and releases one flight lock, so no two flight locks are held together, and a cycle between locks cannot form. If leg three fails, the catch block releases legs one and two. In the gap between those steps another user may see the held seats as unavailable for a moment; that is acceptable. The demo proves the rollback by filling the last leg and checking the first leg's seats came back." },
+        { t: 'h', text: 'Lock granularity' },
+        { t: 'p', text: "A lock per flight means a booking on one flight never waits for a booking on another. The graph uses a `ConcurrentHashMap` and a `CopyOnWriteArrayList` per airport: reads, which dominate, never block, and the rare `addFlight` takes a simple lock and re-sorts. Search takes each flight's lock only for a short read of the free count." },
+        { t: 'callout', kind: 'warn', title: 'Search is not a reservation', text: "Do not make search lock seats. A search that shows 'available' and a booking that then fails is normal. What is unacceptable is a booking that succeeds when no seat exists." }
+      ]
+    },
+    {
+      id: 'followups',
+      title: 'Follow-up questions',
+      blocks: [
+        { t: 'h', text: '1. A filter is added later. How do you avoid touching existing code?' },
+        { t: 'p', text: "Specification. Every filter implements `test(Flight)`. A new filter is a new class or lambda, and `and`, `or`, `not` compose it with the others. `RouteSearch` and `FlightService` only know the interface, so they are closed for modification and open for extension. If asked for Chain of Responsibility, show it as a list of filter objects applied in sequence and note that it handles AND but needs extra design for OR." },
+        { t: 'h', text: '2. Why BFS for fewest hops and Dijkstra for cheapest?' },
+        { t: 'p', text: "BFS is optimal when every edge costs one, so the first arrival is the shortest. Prices differ per flight, so the first path found can be expensive; Dijkstra's priority queue always extends the cheapest frontier node first, which makes the first goal pop optimal as long as no cost is negative. BFS here also returns a trip with the fewest flights but says nothing about price; if you need fewest hops and then cheapest, run Dijkstra with a cost pair (hops, price) compared lexicographically." },
+        { t: 'h', text: '3. How do connecting flights with minimum layover work?' },
+        { t: 'p', text: "Nodes are flights and a connection edge exists only if the next flight leaves at least the layover after the previous one lands. The check is one comparison inside the neighbour loop. Both searches use the same test, so layover applies to cheapest and fewest-hops alike." },
+        { t: 'h', text: '4. How do seat holds expire?' },
+        { t: 'p', text: "Each hold carries an `expiresAt`. Every inventory operation first purges expired holds, so expiry is evaluated by the data itself rather than a thread. Confirm rechecks under the same lock, so a late confirm fails with `HoldExpiredException`. An optional scheduled sweeper can free memory early." },
+        { t: 'h', text: '5. Two users book the last seat at the same time.' },
+        { t: 'p', text: "The flight lock serialises them. The first adds a hold and the second sees free = 0. If the first user then fails to confirm in time, the seat returns and the second can retry. The demo's 20-thread test shows exactly two successes for two seats." },
+        { t: 'h', text: '6. Cancellation and refunds' },
+        { t: 'p', text: "Cancel marks the booking cancelled and decrements `booked` under the flight lock, computing the refund with the `RefundPolicy`. It is idempotent: a second call returns the same refund and frees no further seats. The real payment reversal would be an outbox event consumed by the payment service; see [[idempotency-exactly-once]]." },
+        { t: 'h', text: '7. What changes with a database?' },
+        { t: 'p', text: "Seat availability becomes a conditional update on a counter row, `UPDATE flight_seats SET held = held + ? WHERE flight_id = ? AND booked + held + ? <= capacity`, with a hold row carrying `expires_at`. Expired holds are excluded in the sum with `expires_at > now()` or removed by a sweeper job. The transaction replaces the lock; multi-leg holds become one transaction over several rows, locked in flight-id order." },
+        { t: 'h', text: '8. How would you test this?' },
+        { t: 'p', text: "Move the clock to test expiry and refund tiers. Property-test search against a brute-force enumerator on small random graphs. Run the concurrent test repeatedly and assert both booked count and final free seats." }
+      ]
+    },
+    {
+      id: 'sde2-bar',
+      title: 'What the SDE-2 bar looks like',
+      blocks: [
+        { t: 'compare', title: 'Adequate versus strong', items: [
+          { name: 'Adequate', pros: ['Flight, user and booking classes; direct search works.', 'Seat count is decremented on booking.'], cons: ['Runs Dijkstra on airports and ignores arrival times, or uses BFS for price.', 'A decrement without a lock; no holds; a filter parameter per attribute.'], useWhen: 'This passes junior screening only.' },
+          { name: 'Strong', pros: ['Explains why BFS handles hops and Dijkstra handles price, and models flights as nodes so time and layover are exact.', 'Specification for filters, applied to every leg.', 'Per-flight lock around purge, check and update; lazy expiry that cannot miss; confirm rechecks.', 'All-or-nothing multi-leg hold with compensation, idempotent cancel, a pluggable refund rule.', 'States complexity of each structure and how it would move to a database.'], cons: ['Takes longer; deliver direct search and booking first, then raise the graph and holds as depth.'], useWhen: 'This is the answer interviewers describe as a strong hire.' }
+        ] },
+        { t: 'callout', kind: 'sde2', title: 'Traps to avoid', text: "Reading free seats and then writing outside one lock. Using a background thread as the only expiry mechanism. Applying a filter only to the final itinerary rather than every leg. Running Dijkstra with negative or unvalidated prices. Locking two flights at once in arbitrary order when a rollback would do." }
+      ]
+    }
+  ],
+  takeaways: [
+    "Searching routes is shortest-path: BFS when each hop costs the same (fewest flights), Dijkstra when edges have different non-negative costs (price, duration).",
+    "Model flights, not airports, as graph nodes. An edge exists only if the next flight leaves after the previous arrival plus the minimum layover, so time is built into the graph.",
+    "Make filters Specification objects with test, and, or, not. A new filter is one new class and no existing code changes; apply it to every leg.",
+    "Seats are a scarce resource guarded by one lock per flight; check and update happen in the same critical section so `booked + held <= capacity` always holds.",
+    "A hold is a seat reservation with an expiry time. Evaluate expiry lazily on every operation and recheck on confirm; a timer is optional hygiene.",
+    "A multi-leg booking holds legs one at a time and releases the earlier ones on failure; no two flight locks are held together.",
+    "Cancel must be idempotent, and the refund rule is a Strategy so business rules change without editing the service.",
+    "Know the complexities: Dijkstra O((F + E) log F), BFS O(F + E), direct search O(d log d), hold operations O(1) plus the purge scan."
+  ],
+  interviewQuestions: [
+    { q: 'Find the cheapest and the fewest-hop route from A to B. Which algorithms and why?', level: 'SDE-2', hint: 'What does an edge cost?',
+      answer: ['Fewest hops: BFS, since every edge counts one and the first arrival is shortest.', 'Cheapest: Dijkstra with a priority queue, valid because prices are non-negative.', 'Model flights as nodes so arrival and departure times and layovers become edge conditions.', 'Complexity: BFS O(F + E); Dijkstra O((F + E) log F).'] },
+    { q: 'Design a filter system so a new filter can be added without changing existing code.', level: 'SDE-2', hint: 'One question per object.',
+      answer: ['Interface `FlightSpec` with `test(Flight)` and default `and`, `or`, `not`.', 'Each criterion is a class or lambda; composition builds complex queries.', 'Search code depends only on the interface, so it is closed to modification.', 'Compare with Chain of Responsibility: fine for AND, awkward for OR and NOT.'] },
+    { q: 'Implement seat holds that expire. How do you stop a seat from being sold twice?', level: 'SDE-2', hint: 'One lock, check and write together.',
+      answer: ['A hold has seats, a user and `expiresAt`; one lock per flight guards capacity, booked and holds.', 'Hold: purge expired, compute free, reject or add, all under the lock.', 'Confirm: remove the hold under the lock; if absent it expired, throw.', 'Lazy purge needs no timer; a sweeper is optional.'] },
+    { q: 'How do you book a two-leg itinerary all or nothing?', level: 'SDE-2', hint: 'Compensate and avoid holding two locks.',
+      answer: ['Hold each leg in order, one lock at a time.', 'On failure, release holds already taken in a catch block.', 'In a database, one transaction over the seat rows, locked in flight-id order.', 'Accept a brief window where seats appear held.'] },
+    { q: 'How do cancellations and refunds work, and what if cancel is called twice?', level: 'SDE-2', hint: 'Idempotent and policy-driven.',
+      answer: ['Under the flight lock: if already cancelled return the stored refund; else mark cancelled and decrement booked.', 'Refund amount from a `RefundPolicy` strategy taking paid amount, departure and now.', 'Real money movement goes through an idempotent payment call or an outbox event.', 'Test tiers by moving the injected clock.'] }
+  ],
+  quiz: [
+    { q: 'You need the itinerary with the fewest flights, and prices vary widely. Which algorithm returns it directly?',
+      options: ['Dijkstra on price', 'Depth-first search, returning the first path found', 'Sorting flights by price and taking the first', 'BFS over the flight graph'], answer: 3,
+      explain: 'Every edge counts as one hop, so BFS reaches the goal first along a path with the fewest edges. Dijkstra on price optimises the wrong thing, and DFS returns whichever path it finds first, which can be long.' },
+    { q: 'Why model each flight as a node instead of each airport?',
+      options: ['It uses less memory', 'Airport nodes cannot represent arrival time, so the search could pick a connection that departs before you land', 'Dijkstra only works on flight nodes', 'It lets BFS ignore prices'], answer: 1,
+      explain: 'A path arriving at an airport early or late changes which departures are reachable. With one best-cost per airport you may keep the wrong arrival. Flight nodes carry their own times, so impossible connections are simply not edges.' },
+    { q: 'A user requests a vegetarian-meal filter. Where should the filter apply?',
+      options: ['Only the first flight', 'Only the last flight', 'Every flight the search considers', 'After the route is found, discarding itineraries that fail'], answer: 2,
+      explain: 'Every leg must satisfy the filter, so prune flights during the search. Filtering after the search can discard the only route that does satisfy it, because the unfiltered search may have settled on a cheaper non-compliant route instead.' },
+    { q: 'Two users try to hold the last seat. Where must the free-seat check and the hold insertion happen?',
+      options: ['In separate steps, each synchronized', 'Under one lock for that flight, as one critical section', 'Anywhere, because holds are temporary', 'In the search method'], answer: 1,
+      explain: 'Two separately synchronized steps still leave a gap: both read free = 1, then both insert. The check and the write must share one critical section. Temporary holds still consume capacity while they exist.' },
+    { q: 'A hold expires at 10:00:00. A user calls confirm at 10:00:01 and the background sweeper has not run yet. What should happen?',
+      options: ['Confirm fails because it purges expired holds under the lock before checking', 'Confirm succeeds because the sweeper is late', 'Confirm succeeds and the sweeper later removes the booking', 'Confirm blocks until the sweeper runs'], answer: 0,
+      explain: 'Correctness must not depend on a timer. Confirm purges expired holds first and throws if its hold is gone. If it succeeded, the seat could already have been held and confirmed by someone else.' },
+    { q: 'Dijkstra is run with a price of -50 on a promotional flight. What is the risk?',
+      options: ['Nothing, it still works', 'The algorithm may finalise a node before a cheaper path through the negative edge is considered, giving a wrong answer', 'It becomes BFS', 'It runs slower but is correct'], answer: 1,
+      explain: 'Dijkstra assumes that once a node is popped no later path can improve it, which holds only for non-negative edges. A negative edge breaks that assumption. Model a discount as a reduced non-negative price or use an algorithm designed for negative weights.' },
+    { q: 'cancel(bookingId) is retried by a client after a timeout. What prevents seats being freed twice?',
+      options: ['A unique booking id', 'The refund policy', 'A scheduled sweeper', 'A cancelled flag checked and set under the flight lock, returning the stored refund on repeat'], answer: 3,
+      explain: 'A unique id identifies the booking but does not stop a second decrement. The flag, checked and set in the same critical section that adjusts the seat count, makes the operation idempotent.' }
+  ],
+  flashcards: [
+    { front: 'BFS versus Dijkstra for routes?', back: 'BFS finds the path with the fewest edges when every edge costs one. Dijkstra finds the minimum total cost when edges have different non-negative costs, using a priority queue.' },
+    { front: 'Why make flights the graph nodes?', back: 'A node that carries its own departure and arrival times lets the edge test enforce minimum layover exactly. Airport nodes forget when you arrived.' },
+    { front: 'What is the Specification pattern?', back: 'A filter as an object with a single `test(x)` method that can be combined with and, or, not. New criteria are new classes without editing existing ones.' },
+    { front: 'Specification versus Chain of Responsibility for filters?', back: 'Chain passes an item along handlers and is natural for AND. Specification also expresses OR and NOT and reads as a boolean expression, so it is the better default here.' },
+    { front: 'Complexity of Dijkstra with a binary heap?', back: 'O((V + E) log V). Here V is the number of flights and E the number of valid connections. BFS is O(V + E).' },
+    { front: 'How is "never oversell" enforced?', back: 'One lock per flight protects capacity, booked and holds. Hold and confirm do their check and update inside it so booked + held never exceeds capacity.' },
+    { front: 'Why lazy expiry?', back: 'Every operation purges holds past their expiry first, so expiry is decided by the data, cannot be missed, and needs no timer. A scheduled sweeper is optional cleanup.' },
+    { front: 'How do you hold a multi-flight itinerary all or nothing?', back: 'Hold legs one by one, taking one flight lock at a time, and release already-held legs in a catch block if a later leg fails.' },
+    { front: 'What makes cancel idempotent?', back: 'A cancelled flag checked and set under the same lock that adjusts the seat count; a repeat call returns the stored refund and changes nothing.' }
+  ],
+  checked: '2026-12-15',
+  sources: [
+    { title: 'PriorityQueue (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/PriorityQueue.html', supports: 'Enqueuing and dequeuing take O(log n) time, and the class is not synchronized.' },
+    { title: 'ReentrantLock (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/locks/ReentrantLock.html', supports: 'Documents the lock() then try/finally unlock() usage idiom.' },
+    { title: 'ScheduledExecutorService (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ScheduledExecutorService.html', supports: 'An executor that can schedule tasks to run after a delay, the optional timer-based sweeper.' }
+  ],
+  resources: [
+    { title: "Dijkstra's algorithm (Wikipedia)", url: 'https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm', type: 'article', author: 'Wikipedia', why: 'The selection rule, the min-priority queue and the non-negative edge condition, with a worked example to trace by hand.', free: true },
+    { title: 'Breadth-first search (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Breadth-first_search', type: 'article', author: 'Wikipedia', why: 'The layer-by-layer traversal that gives fewest-edge paths; compare its queue with Dijkstra\'s priority queue.', free: true },
+    { title: 'Specification pattern (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Specification_pattern', type: 'article', author: 'Wikipedia', why: 'The composable-rule pattern used for flight filters, with and, or, not combinators.', free: true },
+    { title: 'Chain of Responsibility (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/chain-of-responsibility', type: 'article', author: 'Refactoring Guru', why: 'The alternative filter design and where it fits better than Specification.', free: true },
+    { title: 'PriorityQueue (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/PriorityQueue.html', type: 'docs', author: 'Oracle', why: 'The heap used for the Dijkstra frontier, with its complexity and thread-safety notes.', free: true }
+  ],
+  viz: []
+});
+
+} catch (e) { console.error('[bundle] lld-flight-booking.js:', e); } })();
+
+/* content/lld/lld-file-system.js */
+;(function(){ try {
+SDH.addTopic({
+  id: 'lld-file-system',
+  track: 'lld',
+  kind: 'lld-problem',
+  title: 'LLD: In-Memory File System (mkdir, ls, search)',
+  subtitle: 'A folder tree, a pure path resolver, and search built from small composable filters, with a read-write lock around the shared tree.',
+  level: 2,
+  minutes: 45,
+  importance: 2,
+  tags: ['lld', 'file-system', 'composite', 'specification', 'n-ary-tree', 'read-write-lock', 'search', 'java'],
+  prereqs: ['oop-principles', 'lld-interview-framework'],
+  related: ['patterns-structural', 'patterns-behavioral', 'concurrency-basics', 'lld-lru-cache', 'lld-kv-store', 'search-engines', 'solid'],
+  summary: 'Design an in-memory file system with mkdir, cd, ls, pwd, create, write, read and delete, then add search by wildcard and by composable filters on name, extension, size and modified date. The tree is a Composite, paths are resolved by a pure function that handles dot, dot-dot and absolute versus relative forms, filters are Specifications combined with AND, OR and NOT, and a read-write lock makes the shared tree thread-safe.',
+  sections: [
+    {
+      id: 'problem',
+      title: 'The problem',
+      blocks: [
+        { t: 'p', text: "You are asked to **design an in-memory file system**: folders that contain files and other folders, a shell-like set of commands (`mkdir`, `cd`, `ls`, `pwd`, create, write, read, delete), and then a **search** feature: find files whose name matches a pattern such as `*.log`, or that satisfy a combination of conditions such as 'a `.txt` file larger than 1 KB that was modified in the last week and is not under `/tmp`'." },
+        { t: 'p', text: "Nothing touches a disk. The whole exercise is about structure: which classes represent the tree, how a path string becomes a node, how a search request is represented so that new conditions can be added without rewriting the search loop, and what has to change once many threads or millions of files are involved. It is a favourite because the first 15 minutes are easy and the follow-ups separate candidates." },
+        { t: 'callout', kind: 'interview', title: 'What is being scored', text: "Three things. First, whether you see that files and folders are one concept with two behaviours (the Composite pattern, see [[patterns-structural]]). Second, whether path handling is a small tested function and not string surgery scattered through every command. Third, whether search criteria are objects you can combine with AND, OR and NOT (a Specification) rather than a method with eight boolean parameters." }
+      ]
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements and clarifying questions',
+      blocks: [
+        { t: 'h', text: 'Clarifying questions to ask' },
+        { t: 'list', ordered: false, items: [
+          "Single user or many? (Many terminals share one tree, each with its own working directory. This decides where the current directory lives.)",
+          "Absolute and relative paths, with `.` and `..`? (Yes. `..` at the root stays at the root.)",
+          "What does wildcard mean? (Only `*`, matching any run of characters in a name. `?` and character classes are an extension.)",
+          "Does search match the name or the whole path? (Name, starting from a chosen folder, descending into subfolders.)",
+          "Which attributes can be filtered? (Name pattern, extension, size, last modified time. Combine with AND, OR and NOT.)",
+          "What happens on a duplicate name or a missing folder? (A clear error, never a silent overwrite.)",
+          "Delete a non-empty folder? (Refuse unless the caller asks for a recursive delete.)",
+          "Scale? (Thousands of files in memory for the main design; millions is a follow-up.)",
+          "Permissions and ownership? (Out of scope for the core; discuss as an extension.)"
+        ] },
+        { t: 'h', text: 'Functional requirements' },
+        { t: 'list', ordered: true, items: [
+          "`mkdir` creates a folder, optionally with missing parents; `cd`, `pwd` and `ls` work on absolute and relative paths.",
+          "Create a file, overwrite its content, read it back; delete a file or a folder.",
+          "Each node records a name, a size (files) and a last-modified time.",
+          "`find(start, filter)` returns the paths of all nodes under `start` that satisfy the filter.",
+          "Filters are built from name wildcard, extension, size range and modified date, and combine with AND, OR and NOT."
+        ] },
+        { t: 'h', text: 'Non-functional requirements' },
+        { t: 'list', ordered: false, items: [
+          "Path lookup costs one map lookup per path component; `ls` output is sorted and stable.",
+          "A new filter type is a new class; neither the tree nor the search loop changes.",
+          "The shared tree is safe under concurrent callers: many readers in parallel, one writer at a time.",
+          "Tests are deterministic: time comes from an injected `Clock`."
+        ] },
+        { t: 'h', text: 'Out of scope' },
+        { t: 'list', ordered: false, items: ["Persistence to disk, symbolic links, hard links, file contents as real bytes, quotas, and the permission model (discussed in follow-ups)."] }
+      ]
+    },
+    {
+      id: 'entities',
+      title: 'Entities: from nouns and verbs to classes',
+      blocks: [
+        { t: 'table', head: ['Noun / verb', 'Becomes', 'Why'], rows: [
+          ['file, folder', '`Node` (abstract), `FileNode`, `Dir`', 'Both have a name, a parent and a modified time. They differ in content versus children. This is the Composite shape: a folder holds nodes, and a node may be a folder.'],
+          ['folder contents', '`Map<String, Node>` (a sorted `TreeMap`) inside `Dir`', 'Looking up a child by name is the hot operation; a map gives it directly and keeps `ls` sorted for free.'],
+          ['path string', '`List<String>` from `normalize(cwd, path)`', 'A pure function turns any path into clean components. All commands share it.'],
+          ['current directory', '`Shell.cwd` as a path string', 'It is per user, not per tree. Storing a path rather than a `Dir` reference means a deleted folder is detected on the next command.'],
+          ['search criteria', '`Filter` interface; leaf filters; `And`, `Or`, `Not`', 'A Specification: one yes/no question about a node, composable.'],
+          ['search', '`FileSystem.search(start, filter)`', 'A depth-first walk that asks the filter about every node.'],
+          ['error', '`FsException`', 'One unchecked exception type with a message that names the offending path.'],
+          ['time', '`java.time.Clock`', 'Injected so tests control modified times.']
+        ], caption: 'Noun and verb extraction.' },
+        { t: 'callout', kind: 'tip', title: 'Directory is not a special case of file, or the other way round', text: "A common first draft makes `Directory extends File`, or gives `File` a nullable `children` field. Both leak: a file with a children map, or a folder with content. Put the shared fields (name, parent, modified) in a base class and let each subclass own what only it has. The base class stays small because the two kinds genuinely share very little." }
+      ]
+    },
+    {
+      id: 'class-diagram',
+      title: 'Class diagram',
+      blocks: [
+        { t: 'diagram', dir: 'LR', caption: 'The tree: a Composite. A Dir holds Nodes, and a Node may be another Dir.', nodes: [
+          { id: 'shell', label: 'Shell', kind: 'user', sub: 'cwd path string' },
+          { id: 'fs', label: 'FileSystem', kind: 'service', sub: 'root, lock, clock' },
+          { id: 'node', label: 'Node', kind: 'storage', sub: 'name, parent, modified' },
+          { id: 'dir', label: 'Dir', kind: 'storage', sub: 'TreeMap children' },
+          { id: 'file', label: 'FileNode', kind: 'storage', sub: 'content, size' },
+          { id: 'clock', label: 'Clock', kind: 'service', sub: 'injected' }
+        ], edges: [
+          { from: 'shell', to: 'fs', label: 'commands (cwd, path)' },
+          { from: 'fs', to: 'dir', label: 'root' },
+          { from: 'dir', to: 'node', label: 'contains many' },
+          { from: 'dir', to: 'node', label: 'is a', dashed: true },
+          { from: 'file', to: 'node', label: 'is a', dashed: true },
+          { from: 'fs', to: 'clock', label: 'timestamps' }
+        ] },
+        { t: 'diagram', dir: 'TB', caption: 'The filter side: leaf Specifications and the composites that combine them.', nodes: [
+          { id: 'f', label: 'Filter', kind: 'service', sub: 'test(Node)' },
+          { id: 'name', label: 'nameLike(glob)', kind: 'worker' },
+          { id: 'ext', label: 'extension', kind: 'worker' },
+          { id: 'size', label: 'sizeBetween', kind: 'worker' },
+          { id: 'mod', label: 'modifiedAfter', kind: 'worker' },
+          { id: 'and', label: 'And / Or', kind: 'queue', sub: 'two children' },
+          { id: 'not', label: 'Not', kind: 'queue', sub: 'one child' },
+          { id: 'search', label: 'search(start, filter)', kind: 'service' }
+        ], edges: [
+          { from: 'name', to: 'f', label: 'implements', dashed: true },
+          { from: 'ext', to: 'f', label: 'implements', dashed: true },
+          { from: 'size', to: 'f', label: 'implements', dashed: true },
+          { from: 'mod', to: 'f', label: 'implements', dashed: true },
+          { from: 'and', to: 'f', label: 'implements', dashed: true },
+          { from: 'not', to: 'f', label: 'implements', dashed: true },
+          { from: 'and', to: 'not', label: 'wraps any Filter' },
+          { from: 'search', to: 'f', label: 'asks test(node)' }
+        ] }
+      ]
+    },
+    {
+      id: 'design-patterns-used',
+      title: 'Design patterns used',
+      blocks: [
+        { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
+          ['Composite ([[patterns-structural]])', '`Node`, `Dir`, `FileNode`', 'A folder contains files and folders, and callers (search, path walk) treat both through one type. Recursion over arbitrary depth falls out.', 'Two unrelated classes and `instanceof` everywhere, or one class with a nullable children map.'],
+          ['Specification (a Composite of predicates)', '`Filter`, `And`, `Or`, `Not`', 'Search criteria become values. Any boolean combination is built at runtime from a few leaves, and the search loop never changes.', 'A `search(name, ext, minSize, maxSize, after, before, ...)` method: every new criterion changes the signature and every call site.'],
+          ['Strategy ([[patterns-behavioral]])', 'Each leaf `Filter` is an interchangeable matching rule', 'The search walk depends on the `Filter` interface, not on how a name or a size is compared.', 'A switch on a criterion enum inside the search.'],
+          ['Dependency injection', '`Clock` into `FileSystem`', 'Modified times are deterministic in tests.', '`Instant.now()` inside the tree: filters on dates become untestable.'],
+          ['Facade (light)', '`Shell`', 'One small object per user hides path normalisation and the shared tree.', 'Every caller passing the working directory to every call by hand.'],
+          ['Value object', '`And`, `Or`, `Not` as records', 'Immutable, printable, safe to share between threads.', 'Mutable builders that change a filter after it has been handed to a search.']
+        ], caption: 'Patterns, with the rejected alternative.' },
+        { t: 'p', text: "Composite appears twice in this design and it is worth saying so. The tree is a Composite of nodes, and the filter is a Composite of predicates: `And` and `Or` hold other filters exactly as `Dir` holds other nodes. Combined with the leaf filters this shape is usually called the Specification pattern. Do not name the pattern only; show the one-line payoff: `ext(\"txt\").and(modifiedAfter(t).not())` is a complete query." }
+      ]
+    },
+    {
+      id: 'code',
+      title: 'Reference implementation (Java 17)',
+      blocks: [
+        { t: 'p', text: "Four pieces in one file `Main.java` that compiles and runs as shown: the node model, the filters, the file system with its path resolver and lock, and a driver that exercises every flow. Imports appear once at the top of the first block." },
+        { t: 'code', lang: 'java', caption: '1. Node model: a Composite of files and folders.', code: `import java.time.*;
+import java.util.*;
+import java.util.concurrent.locks.*;
+import java.util.regex.Pattern;
+
+class FsException extends RuntimeException {
+    FsException(String message) { super(message); }
+}
+
+abstract class Node {
+    final String name;
+    Dir parent;
+    Instant modified;
+
+    Node(String name, Instant now) { this.name = name; this.modified = now; }
+    abstract long size();
+    abstract boolean isDir();
+
+    String path() {
+        if (parent == null) return "/";
+        String up = parent.path();
+        return (up.equals("/") ? "" : up) + "/" + name;
+    }
+}
+
+class FileNode extends Node {
+    private String content = "";
+
+    FileNode(String name, Instant now) { super(name, now); }
+    long size() { return content.length(); }      // characters stand in for bytes
+    boolean isDir() { return false; }
+    String read() { return content; }
+    void write(String text, Instant now) { content = text; modified = now; }
+}
+
+class Dir extends Node {
+    final Map<String, Node> children = new TreeMap<>();   // sorted: ls and search output are stable
+
+    Dir(String name, Instant now) { super(name, now); }
+    long size() { return 0; }
+    boolean isDir() { return true; }
+
+    void add(Node n, Instant now) { n.parent = this; children.put(n.name, n); modified = now; }
+    void remove(Node n, Instant now) { children.remove(n.name); n.parent = null; modified = now; }
+}
+` },
+        { t: 'p', text: "`Node.path()` rebuilds the absolute path from the parent chain, so nodes never store their own path (which would go stale when a parent is removed). `Dir.children` is a `TreeMap` so `ls` and search results come out sorted without extra work. The cost is O(log n) per lookup instead of O(1); a `HashMap` plus sorting inside `ls` is the alternative when folders are huge." },
+        { t: 'code', lang: 'java', caption: '2. Filters: a Specification with AND, OR and NOT.', code: `/** A filter is a Specification: one yes/no question about a node. */
+interface Filter {
+    boolean test(Node n);
+
+    default Filter and(Filter o) { return new And(this, o); }
+    default Filter or(Filter o) { return new Or(this, o); }
+    default Filter not() { return new Not(this); }
+}
+
+record And(Filter l, Filter r) implements Filter {
+    public boolean test(Node n) { return l.test(n) && r.test(n); }
+}
+record Or(Filter l, Filter r) implements Filter {
+    public boolean test(Node n) { return l.test(n) || r.test(n); }
+}
+record Not(Filter f) implements Filter {
+    public boolean test(Node n) { return !f.test(n); }
+}
+
+/** Leaf filters. Each is a tiny lambda; composites above combine them. */
+final class Filters {
+    private Filters() {}
+
+    static Filter nameLike(String glob) {
+        Pattern p = Pattern.compile(globToRegex(glob));
+        return n -> p.matcher(n.name).matches();
+    }
+    static Filter extension(String ext) {
+        return n -> !n.isDir() && n.name.endsWith("." + ext);
+    }
+    static Filter sizeBetween(long min, long max) {
+        return n -> !n.isDir() && n.size() >= min && n.size() <= max;
+    }
+    static Filter modifiedAfter(Instant t) { return n -> n.modified.isAfter(t); }
+    static Filter filesOnly() { return n -> !n.isDir(); }
+
+    /** '*' matches any run of characters; everything else is literal. */
+    static String globToRegex(String glob) {
+        StringBuilder sb = new StringBuilder();
+        String[] parts = glob.split("\\\\*", -1);
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append(".*");
+            if (!parts[i].isEmpty()) sb.append(Pattern.quote(parts[i]));
+        }
+        return sb.toString();
+    }
+}
+` },
+        { t: 'p', text: "The glob converter splits on `*` and quotes every literal part with `Pattern.quote`, so a name such as `a.b(1)` cannot be misread as a regular expression. A pattern like `d*t` becomes the regex `\\Qd\\E.*\\Qt\\E`, anchored by `matches()` so it must cover the whole name." },
+        { t: 'code', lang: 'java', caption: '3. File system (tree, path resolution, lock) and per-user Shell.', code: `/** The shared tree. Paths are resolved from the root, so no node pointer is held between calls. */
+class FileSystem {
+    private final Dir root;
+    private final Clock clock;
+    private final ReadWriteLock lock = new ReentrantReadWriteLock();
+
+    FileSystem(Clock clock) { this.clock = clock; this.root = new Dir("", clock.instant()); }
+
+    /** Pure, lexical path resolution: absolute or relative, with '.' and '..'. '..' at the root stays at the root. */
+    static List<String> normalize(String cwd, String path) {
+        Deque<String> out = new ArrayDeque<>();
+        String full = path.startsWith("/") ? path : cwd + "/" + path;
+        for (String part : full.split("/")) {
+            if (part.isEmpty() || part.equals(".")) continue;
+            if (part.equals("..")) { if (!out.isEmpty()) out.removeLast(); }
+            else out.addLast(part);
+        }
+        return new ArrayList<>(out);
+    }
+
+    private Node find(List<String> parts) {
+        Node cur = root;
+        for (String p : parts) {
+            if (!(cur instanceof Dir d)) throw new FsException("not a directory: " + cur.path());
+            cur = d.children.get(p);
+            if (cur == null) throw new FsException("no such file or directory: " + p);
+        }
+        return cur;
+    }
+
+    private Dir parentOf(List<String> parts) {
+        if (parts.isEmpty()) throw new FsException("path is the root");
+        Node p = find(parts.subList(0, parts.size() - 1));
+        if (!(p instanceof Dir d)) throw new FsException("not a directory: " + p.path());
+        return d;
+    }
+
+    void mkdir(String cwd, String path, boolean parents) {
+        List<String> parts = normalize(cwd, path);
+        lock.writeLock().lock();
+        try {
+            if (parts.isEmpty()) throw new FsException("already exists: /");
+            Dir cur = root;
+            for (int i = 0; i < parts.size(); i++) {
+                Node next = cur.children.get(parts.get(i));
+                boolean last = i == parts.size() - 1;
+                if (next == null) {
+                    if (!last && !parents) throw new FsException("no such directory: " + parts.get(i));
+                    next = new Dir(parts.get(i), clock.instant());
+                    cur.add(next, clock.instant());
+                } else if (last) {
+                    throw new FsException("already exists: " + next.path());
+                } else if (!(next instanceof Dir)) {
+                    throw new FsException("not a directory: " + next.path());
+                }
+                cur = (Dir) next;
+            }
+        } finally { lock.writeLock().unlock(); }
+    }
+
+    void create(String cwd, String path) {
+        List<String> parts = normalize(cwd, path);
+        lock.writeLock().lock();
+        try {
+            Dir parent = parentOf(parts);
+            String name = parts.get(parts.size() - 1);
+            if (parent.children.containsKey(name)) throw new FsException("already exists: " + parent.children.get(name).path());
+            parent.add(new FileNode(name, clock.instant()), clock.instant());
+        } finally { lock.writeLock().unlock(); }
+    }
+
+    void write(String cwd, String path, String text) {
+        List<String> parts = normalize(cwd, path);
+        lock.writeLock().lock();
+        try {
+            if (!(find(parts) instanceof FileNode f)) throw new FsException("is a directory: " + path);
+            f.write(text, clock.instant());
+        } finally { lock.writeLock().unlock(); }
+    }
+
+    String read(String cwd, String path) {
+        List<String> parts = normalize(cwd, path);
+        lock.readLock().lock();
+        try {
+            if (!(find(parts) instanceof FileNode f)) throw new FsException("is a directory: " + path);
+            return f.read();
+        } finally { lock.readLock().unlock(); }
+    }
+
+    List<String> ls(String cwd, String path) {
+        List<String> parts = normalize(cwd, path);
+        lock.readLock().lock();
+        try {
+            Node n = find(parts);
+            if (!(n instanceof Dir d)) return List.of(n.name);
+            List<String> names = new ArrayList<>();
+            for (Node c : d.children.values()) names.add(c.isDir() ? c.name + "/" : c.name);
+            return names;
+        } finally { lock.readLock().unlock(); }
+    }
+
+    boolean isDir(String cwd, String path) {
+        List<String> parts = normalize(cwd, path);
+        lock.readLock().lock();
+        try { return find(parts).isDir(); } finally { lock.readLock().unlock(); }
+    }
+
+    void delete(String cwd, String path, boolean recursive) {
+        List<String> parts = normalize(cwd, path);
+        lock.writeLock().lock();
+        try {
+            if (parts.isEmpty()) throw new FsException("cannot delete the root");
+            Node n = find(parts);
+            if (n instanceof Dir d && !d.children.isEmpty() && !recursive)
+                throw new FsException("directory not empty: " + n.path());
+            n.parent.remove(n, clock.instant());
+        } finally { lock.writeLock().unlock(); }
+    }
+
+    /** Depth-first walk under one read lock: the result is a consistent snapshot. */
+    List<String> search(String cwd, String startPath, Filter filter) {
+        List<String> parts = normalize(cwd, startPath);
+        lock.readLock().lock();
+        try {
+            List<String> hits = new ArrayList<>();
+            Deque<Node> stack = new ArrayDeque<>();
+            stack.push(find(parts));
+            while (!stack.isEmpty()) {
+                Node n = stack.pop();
+                if (filter.test(n)) hits.add(n.path());
+                if (n instanceof Dir d) {
+                    List<Node> kids = new ArrayList<>(d.children.values());
+                    for (int i = kids.size() - 1; i >= 0; i--) stack.push(kids.get(i));   // keep sorted order
+                }
+            }
+            return hits;
+        } finally { lock.readLock().unlock(); }
+    }
+}
+
+/** One per user or terminal: holds only the working directory, as a path string. */
+class Shell {
+    private final FileSystem fs;
+    private String cwd = "/";
+
+    Shell(FileSystem fs) { this.fs = fs; }
+
+    String pwd() { return cwd; }
+    void cd(String path) {
+        if (!fs.isDir(cwd, path)) throw new FsException("not a directory: " + path);
+        cwd = "/" + String.join("/", FileSystem.normalize(cwd, path));
+    }
+    void mkdir(String path) { fs.mkdir(cwd, path, false); }
+    void mkdirP(String path) { fs.mkdir(cwd, path, true); }
+    void create(String path) { fs.create(cwd, path); }
+    void write(String path, String text) { fs.write(cwd, path, text); }
+    String read(String path) { return fs.read(cwd, path); }
+    List<String> ls(String path) { return fs.ls(cwd, path); }
+    void rm(String path) { fs.delete(cwd, path, false); }
+    void rmRf(String path) { fs.delete(cwd, path, true); }
+    List<String> find(String start, Filter f) { return fs.search(cwd, start, f); }
+}
+` },
+        { t: 'code', lang: 'java', caption: '4. Driver: commands, errors, filters, a deleted working directory, and a concurrency smoke test. Output is in the trailing comment.', code: `public class Main {
+    static class TestClock extends Clock {
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        void advance(long days) { now = now.plus(Duration.ofDays(days)); }
+        public ZoneId getZone() { return ZoneOffset.UTC; }
+        public Clock withZone(ZoneId z) { return this; }
+        public Instant instant() { return now; }
+    }
+
+    static void attempt(String label, Runnable r) {
+        try { r.run(); System.out.println(label + " -> ok"); }
+        catch (FsException e) { System.out.println(label + " -> " + e.getMessage()); }
+    }
+
+    public static void main(String[] args) throws Exception {
+        TestClock clock = new TestClock();
+        FileSystem fs = new FileSystem(clock);
+        Shell sh = new Shell(fs);
+
+        sh.mkdirP("/home/asha/docs");
+        sh.cd("home/asha");
+        System.out.println("pwd: " + sh.pwd());
+        sh.create("notes.txt");
+        sh.write("notes.txt", "buy milk");
+        clock.advance(10);
+        sh.create("docs/report.pdf");
+        sh.write("docs/report.pdf", "x".repeat(5000));
+        sh.create("docs/draft.txt");
+        sh.write("docs/draft.txt", "hello world");
+        clock.advance(10);
+        sh.write("docs/draft.txt", "hello world, edited");
+        sh.mkdir("../ben");
+        sh.create("../ben/tasks.txt");
+        System.out.println("ls: " + sh.ls("."));
+        System.out.println("ls ..: " + sh.ls(".."));
+        sh.cd("docs/../docs/./..");
+        System.out.println("pwd after dots: " + sh.pwd());
+        System.out.println("read: " + sh.read("/home/asha/notes.txt"));
+        System.out.println("'..' at root: " + FileSystem.normalize("/", "../../a"));
+
+        attempt("mkdir existing", () -> sh.mkdir("docs"));
+        attempt("mkdir no parent", () -> sh.mkdir("a/b"));
+        attempt("create duplicate", () -> sh.create("notes.txt"));
+        attempt("read missing", () -> sh.read("nope.txt"));
+        attempt("read a directory", () -> sh.read("docs"));
+        attempt("cd into a file", () -> sh.cd("notes.txt"));
+        attempt("rm non-empty dir", () -> sh.rm("docs"));
+        attempt("rm root", () -> sh.rm("/"));
+
+        Instant cutoff = clock.now.minus(Duration.ofDays(5));
+        System.out.println("*.txt: " + sh.find("/", Filters.nameLike("*.txt")));
+        System.out.println("d*t: " + sh.find("/", Filters.nameLike("d*t")));
+        System.out.println("txt AND recent: " + sh.find("/",
+            Filters.extension("txt").and(Filters.modifiedAfter(cutoff))));
+        System.out.println("files over 100: " + sh.find("/", Filters.sizeBetween(100, Long.MAX_VALUE)));
+        System.out.println("pdf OR (txt AND NOT recent): " + sh.find("/", Filters.extension("pdf")
+            .or(Filters.extension("txt").and(Filters.modifiedAfter(cutoff).not()))));
+        System.out.println("files not txt: " + sh.find("/", Filters.filesOnly().and(Filters.extension("txt").not())));
+
+        Shell other = new Shell(fs);
+        other.cd("/home/ben");
+        other.rmRf("/home/ben");
+        attempt("cd after delete", () -> other.cd("."));
+
+        // concurrency smoke test: writers add files while searchers walk the tree
+        Shell s2 = new Shell(fs);
+        s2.mkdirP("/work");
+        Thread[] ts = new Thread[6];
+        for (int t = 0; t < 3; t++) {
+            final int id = t;
+            ts[t] = new Thread(() -> {
+                Shell mine = new Shell(fs);
+                for (int i = 0; i < 200; i++) {
+                    mine.create("/work/f" + id + "_" + i + ".log");
+                    if (i % 2 == 0) mine.rm("/work/f" + id + "_" + i + ".log");
+                }
+            });
+        }
+        for (int t = 3; t < 6; t++) {
+            ts[t] = new Thread(() -> {
+                Shell mine = new Shell(fs);
+                for (int i = 0; i < 200; i++)
+                    for (String hit : mine.find("/work", Filters.extension("log")))
+                        if (!hit.endsWith(".log")) throw new AssertionError(hit);
+            });
+        }
+        for (Thread t : ts) t.start();
+        for (Thread t : ts) t.join();
+        System.out.println("files left in /work: " + s2.ls("/work").size());
+    }
+}
+/* Output:
+pwd: /home/asha
+ls: [docs/, notes.txt]
+ls ..: [asha/, ben/]
+pwd after dots: /home/asha
+read: buy milk
+'..' at root: [a]
+mkdir existing -> already exists: /home/asha/docs
+mkdir no parent -> no such directory: a
+create duplicate -> already exists: /home/asha/notes.txt
+read missing -> no such file or directory: nope.txt
+read a directory -> is a directory: docs
+cd into a file -> not a directory: notes.txt
+rm non-empty dir -> directory not empty: /home/asha/docs
+rm root -> cannot delete the root
+*.txt: [/home/asha/docs/draft.txt, /home/asha/notes.txt, /home/ben/tasks.txt]
+d*t: [/home/asha/docs/draft.txt]
+txt AND recent: [/home/asha/docs/draft.txt, /home/ben/tasks.txt]
+files over 100: [/home/asha/docs/report.pdf]
+pdf OR (txt AND NOT recent): [/home/asha/docs/report.pdf, /home/asha/notes.txt]
+files not txt: [/home/asha/docs/report.pdf]
+cd after delete -> no such file or directory: ben
+files left in /work: 300
+*/
+` },
+        { t: 'h', text: 'Path resolution in one function' },
+        { t: 'p', text: "`normalize(cwd, path)` is the heart of the command layer. If the path starts with `/` it is absolute, otherwise it is appended to the working directory. Then each component is handled: empty parts (from `//` or a trailing slash) and `.` are skipped, `..` removes the last component if there is one, anything else is pushed. Because the root has no parent, `..` at the root does nothing, which matches a real shell. The function never touches the tree, so it is trivial to unit test: `normalize(\"/\", \"../../a\")` gives `[a]`." },
+        { t: 'callout', kind: 'note', title: 'Lexical resolution and symbolic links', text: "Resolving `..` by dropping a component is only correct when there are no symbolic links. With a link `/a/link -> /x/y`, the path `/a/link/..` means `/x`, not `/a`. Real systems resolve one component at a time against the tree. State this limit if the interviewer adds symlinks; the fix is to walk the nodes while resolving instead of normalising first." },
+        { t: 'h', text: 'Why the working directory is a string' },
+        { t: 'p', text: "If `Shell` held a `Dir` reference, deleting that folder from another terminal would leave a live pointer to a detached subtree: `pwd` would be computed from a parent chain that now ends in nothing, and `create` would silently add files that nobody can reach. Keeping the path string and resolving it from the root on every command turns that into an ordinary 'no such file or directory' error, as the driver shows with `cd after delete`." }
+      ]
+    },
+    {
+      id: 'flows',
+      title: 'Flows',
+      blocks: [
+        { t: 'sequence', caption: 'Creating a file with a relative path.', actors: [
+          { id: 'u', label: 'Caller' }, { id: 's', label: 'Shell' }, { id: 'f', label: 'FileSystem' }, { id: 'd', label: 'Dir' }
+        ], steps: [
+          { from: 'u', to: 's', text: 'create("docs/report.pdf")' },
+          { from: 's', to: 'f', text: 'create(cwd, path)' },
+          { from: 'f', to: 'f', text: 'normalize(cwd, path) gives [home, asha, docs, report.pdf]' },
+          { from: 'f', to: 'f', text: 'acquire write lock' },
+          { from: 'f', to: 'd', text: 'parentOf(parts): walk root, home, asha, docs' },
+          { from: 'f', to: 'd', text: 'name taken? throw already exists' },
+          { from: 'f', to: 'd', text: 'add(new FileNode, now)', note: 'folder modified time updates too' },
+          { from: 'f', to: 'u', text: 'release lock, return', dashed: true }
+        ] },
+        { t: 'sequence', caption: 'Search with a composed filter.', actors: [
+          { id: 'u', label: 'Caller' }, { id: 'f', label: 'FileSystem' }, { id: 'q', label: 'Filter tree' }, { id: 'n', label: 'Nodes' }
+        ], steps: [
+          { from: 'u', to: 'f', text: 'search("/", ext(txt).and(modifiedAfter(t)))' },
+          { from: 'f', to: 'f', text: 'acquire read lock; resolve start node' },
+          { from: 'f', to: 'n', text: 'pop node from stack' },
+          { from: 'f', to: 'q', text: 'test(node)', note: 'And asks both children, stopping at the first false' },
+          { from: 'q', to: 'f', text: 'true / false', dashed: true },
+          { from: 'f', to: 'n', text: 'if Dir: push children in reverse order' },
+          { from: 'f', to: 'u', text: 'sorted list of paths; release lock', dashed: true }
+        ] }
+      ]
+    },
+    {
+      id: 'extensibility',
+      title: 'Extensibility',
+      blocks: [
+        { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
+          ['Filter by owner, permission or content', 'A new `Filter` implementation (`ownedBy(user)`), after `Node` gains the field.', '`And`, `Or`, `Not`, the search loop.'],
+          ['`?` and `[a-z]` in wildcards', 'Change `globToRegex` only.', 'Everything else.'],
+          ['Case-insensitive name match', 'Compile the pattern with `Pattern.CASE_INSENSITIVE` in `nameLike`, or add `nameLikeIgnoreCase`.', 'Callers.'],
+          ['Sort results by size or date', 'A `Comparator<Node>` passed to search; search returns nodes, callers map to paths.', 'Filters.'],
+          ['Limit results or stop at the first match', 'A visitor or limit argument; the walk stops when it is satisfied.', 'Filters.'],
+          ['Text query language such as `ext:txt AND size>1k`', 'A parser that builds the same `Filter` objects.', 'Everything below the parser.'],
+          ['Copy, move, rename', 'New commands on `FileSystem`; a move is detach then attach under one write lock, and must reject moving a folder into its own subtree.', 'Node model.'],
+          ['Symbolic links', 'A `LinkNode` plus node-by-node resolution with a loop limit.', 'Filters, and the rest of the commands.'],
+          ['Change notifications', 'Observer on mutations ([[patterns-behavioral]]).', 'Commands.']
+        ], caption: 'Open/Closed in practice: most requests add a class.' },
+        { t: 'callout', kind: 'tip', title: 'Pushing evaluation order', text: "`And` and `Or` short-circuit, so put the cheapest and most selective test first. `extension(\"log\").and(sizeBetween(...))` rejects most nodes on a string suffix check before it looks at anything else. Name matching through a regex is the expensive leaf; keep it last." }
+      ]
+    },
+    {
+      id: 'concurrency',
+      title: 'Concurrency',
+      blocks: [
+        { t: 'p', text: "A file system is read far more often than it is changed: `ls`, `read` and `search` dominate. That points to a **read-write lock**: any number of readers at once, or exactly one writer ([[concurrency-basics]]). The reference code takes the write lock in `mkdir`, `create`, `write` and `delete`, and the read lock in `read`, `ls`, `isDir` and `search`." },
+        { t: 'list', ordered: false, items: [
+          "**Check-then-act on names.** Two threads create `/work/a.log`. Without a lock both see the name free and one silently replaces the other, or the `TreeMap` is corrupted by concurrent structural changes (`TreeMap` is not thread-safe). The existence check and the insert are one critical section under the write lock.",
+          "**Delete during a walk.** A search iterating a `Dir` while another thread removes a child can throw `ConcurrentModificationException`, or return a path that no longer exists. Holding the read lock for the whole search blocks writers, so the search sees one consistent snapshot of the tree.",
+          "**Half-moved subtrees.** A rename or move that detaches a node and then re-attaches it must be one write-locked step, otherwise a concurrent reader sees the file in neither place.",
+          "**Visibility.** The lock's release and acquire make writes visible to the next thread that takes the lock, so plain fields in nodes are enough; no `volatile` is needed because every access happens under the lock.",
+          "**Lock upgrade.** The Java read-write lock does not allow a thread that holds the read lock to take the write lock; it would deadlock waiting for itself. Decide the lock mode before you start. Downgrading, from write to read, is allowed."
+        ] },
+        { t: 'compare', title: 'Locking strategies', items: [
+          { name: 'One `synchronized` on the whole file system', pros: ['Simplest, obviously correct'], cons: ['Readers block each other: ten parallel `ls` run one after another'], useWhen: 'A prototype or a single-threaded tool.' },
+          { name: 'Read-write lock over the whole tree (ours)', pros: ['Many parallel readers', 'Snapshot-consistent search', 'Small, reviewable code'], cons: ['A long search holds off every writer', 'Writers wait for all current readers, and the default non-fair mode gives no preference to either side, so heavy read traffic can delay writers', 'One lock still serialises all writes, even to unrelated folders'], useWhen: 'Read-heavy workloads at the scale of this exercise. Default to this.' },
+          { name: 'Per-directory locks (hand over hand)', pros: ['Writes in different folders run in parallel'], cons: ['Lock ordering is subtle; a move between folders needs two locks acquired in a fixed order or it deadlocks', 'Search no longer sees a consistent snapshot'], useWhen: 'Large trees with heavy concurrent writes under different subtrees.' },
+          { name: 'Concurrent maps, no global lock', pros: ['Readers never block', 'Iterators do not throw ConcurrentModificationException'], cons: ['Iterators are weakly consistent: a search may or may not see concurrent changes', 'Multi-step operations (create if absent in a nested folder, move) still need care'], useWhen: 'Search can tolerate approximate results and writes are mostly independent.' }
+        ] },
+        { t: 'callout', kind: 'sde2', title: 'Say the trade-off aloud', text: "'I would put a read-write lock around the tree because the workload is read-heavy and search needs a consistent view. The price is that one long search delays writers. If that hurts, I would shorten the critical section by snapshotting the matching directory listing, or move to per-directory locks with a fixed ordering for moves.'" }
+      ]
+    },
+    {
+      id: 'followups',
+      title: 'Follow-up questions',
+      blocks: [
+        { t: 'list', ordered: false, items: [
+          "**Millions of files: how does search change?** A full walk is O(total nodes) per query. Build secondary structures that are updated on every mutation. For name search, an inverted index from name token to node ids; for suffix and prefix wildcards, a trie over names or over full paths, plus a reversed-name trie for `*.log`. For extension, a map from extension to a set of nodes. For size and date, a sorted structure (a `TreeMap` keyed by size, or a time-ordered index) so range filters become range scans. The planner picks the most selective indexed leaf, fetches candidates, and applies the remaining filters to those candidates only. This is the same idea a real search engine uses; see [[search-engines]]. The cost is write amplification: every create, delete and rename updates each index, under the same write lock.",
+          "**What would you cache?** Results of repeated identical queries, keyed by the filter's canonical form and the starting folder, with invalidation by a version counter that every write increments (a cached result is valid only if its version matches). Caching path-to-node resolution helps deep trees but needs invalidation on rename and delete. See [[cache-eviction]] for the policy question.",
+          "**Files deleted while a search runs?** With the read lock held, nothing is deleted mid-walk: writers wait. That is correct but blocks writers on long scans. If you cannot afford that, make the walk lock-free over concurrent maps; then the results are weakly consistent and the contract becomes 'every node that existed for the whole search is reported, nodes created or deleted during it may or may not be'. A hit can also be deleted a moment after it was returned; the caller must treat a result path as a hint and handle 'no such file' on use.",
+          "**Permissions?** Add `owner`, `group` and a mode (read, write, execute bits) to `Node`. Every command checks the caller's rights on each directory it traverses (execute) and on the target. Search must skip a subtree the caller cannot list, and must not reveal that hidden nodes exist. The check lives in one place (a `PermissionChecker` injected into `FileSystem`) so commands do not each reimplement it.",
+          "**How do you make it thread-safe?** The read-write lock described above: writes exclusive, reads shared. Mention the trade-off (writer starvation depends on the fairness setting, long reads delay writers) and the alternatives in the comparison table.",
+          "**Why a tree of maps and not a flat map from full path to node?** A flat `Map<String, Node>` makes lookup O(1) but makes `ls` and recursive search scan every key, and renaming a folder rewrites the key of every descendant. A tree makes `ls` proportional to the folder size and rename O(1). The best of both is the tree plus an optional path index when lookups dominate.",
+          "**How would you copy a folder?** Deep copy: recursively create the new subtree under one write lock, with fresh names and times. Reject copying a folder into itself, or the walk never ends.",
+          "**Large files?** Store content in chunks or a separate blob store and keep only metadata in the tree; the filters never look at content. This is the same split as in [[object-storage]]."
+        ] }
+      ]
+    },
+    {
+      id: 'sde2-bar',
+      title: 'The SDE-2 bar',
+      blocks: [
+        { t: 'table', head: ['Dimension', 'Adequate', 'Strong'], rows: [
+          ['Model', 'Separate `File` and `Folder` classes with copy-pasted fields, or one class with a nullable children map.', 'Base `Node` with the shared fields, `Dir` and `FileNode` own their specifics; says Composite and why.'],
+          ['Paths', 'String splitting inside each command; `..` forgotten.', 'One pure `normalize` function handling empty parts, dot, dot-dot, absolute versus relative; root dot-dot stays at root; tested directly.'],
+          ['Errors', 'Returns null or false.', 'Typed exception with the offending path; duplicate, missing, not-a-directory and non-empty delete each handled.'],
+          ['Search', 'Hard-coded `findByExtension`, `findBySize`.', 'Specification with And, Or, Not; a new filter is a new class; cheap tests first.'],
+          ['Concurrency', 'Says synchronized.', 'Read-write lock, names the check-then-act race, snapshot consistency for search, why upgrade deadlocks.'],
+          ['Scale', 'Says use a database.', 'Names which index serves which filter (trie, extension map, sorted size and time), the write amplification, and a version-keyed result cache.'],
+          ['Testing', 'Prints results.', 'Injected clock; asserts on sorted output; tests the resolver alone.']
+        ], caption: 'Strong versus adequate.' },
+        { t: 'callout', kind: 'sde2', title: 'One-minute close', text: "'A Composite tree where Dir holds a sorted map of Nodes. Commands share one pure path normaliser, and the working directory is a path string so a deleted folder becomes an ordinary error. Search takes a Filter, a Specification built from leaf predicates with And, Or and Not, so new criteria are new classes. The tree sits behind a read-write lock: many readers, one writer, and a search sees a consistent snapshot. At millions of files I would add name, extension, size and time indexes, kept in step under the write lock, and cache results by a version counter.'" }
+      ]
+    }
+  ],
+  takeaways: [
+    'Files and folders are a Composite: a base Node with name, parent and modified time, a Dir that owns a sorted map of children, and a FileNode that owns content.',
+    'Resolve every path through one pure normalize function: skip empty and dot parts, let dot-dot drop the last component (and do nothing at the root), and treat a leading slash as absolute.',
+    'Keep the working directory as a path string per user, so deleting that folder elsewhere becomes a normal not-found error instead of a dangling pointer.',
+    'Model search criteria as Specifications: small Filter leaves for name, extension, size and date, combined by And, Or and Not; a new criterion is a new class.',
+    'Convert wildcards to a regex by splitting on the star and quoting every literal part, and match the whole name.',
+    'Use a read-write lock for the shared tree: writes are check-then-act and exclusive, reads and search are shared and see a consistent snapshot; a read lock cannot be upgraded to a write lock.',
+    'At millions of files stop walking: maintain name, extension, size and time indexes under the write lock, evaluate the most selective indexed leaf first, and cache results keyed by a version counter.',
+    'A search returns a hint, not a promise: a hit can be deleted right after it is returned, so callers must handle not-found on use.'
+  ],
+  interviewQuestions: [
+    { q: 'Design an in-memory file system with mkdir, cd, ls and pwd that supports absolute and relative paths.', level: 'SDE-2', hint: 'Where does the string parsing live, and what holds the current directory?', answer: ['Composite: Node base class, Dir with a sorted child map, FileNode with content.', 'One pure normalize(cwd, path) that handles absolute versus relative, dot and dot-dot, empty parts, and keeps dot-dot at the root.', 'Per-user Shell holds the working directory as a path; the shared FileSystem resolves from the root on every call.', 'Typed errors for missing, duplicate, not-a-directory and non-empty delete.'] },
+    { q: 'Add search by name wildcard and by size, extension and modified date, combinable with AND, OR and NOT.', level: 'SDE-2', hint: 'What is the smallest object that can answer yes or no about a node?', answer: ['Filter interface with test(Node): a Specification.', 'Leaf filters for name glob, extension, size range and modified time; And, Or and Not composites hold other filters.', 'The search walk is a depth-first traversal that only calls test; new criteria never change it.', 'Short-circuit evaluation and ordering cheap tests first.'] },
+    { q: 'How do you make the file system thread-safe, and what does it cost?', level: 'SDE-2', hint: 'Which operations are the majority, and what must a search see?', answer: ['Read-write lock: write lock for mkdir, create, write, delete and move; read lock for ls, read and search.', 'Names the race: two creators of the same name, or a delete during iteration.', 'Cost: long searches delay writers, one lock serialises unrelated writes; alternatives are per-directory locks (ordering and deadlock risk) or concurrent maps (weakly consistent search).', 'A read lock cannot be upgraded to a write lock.'] },
+    { q: 'The system now holds ten million files. How do you keep search fast?', level: 'SDE-2', hint: 'Which filter can an index answer directly?', answer: ['A full walk is O(nodes); build indexes updated on each mutation.', 'Trie or inverted index for names and suffixes, extension map, sorted maps for size and modified time.', 'Query planner picks the most selective indexed leaf, then filters candidates by the rest.', 'Trade-off: write amplification and memory; add a result cache invalidated by a version counter.'] },
+    { q: 'What happens to a search when files are created or deleted while it runs?', level: 'SDE-2', hint: 'What guarantee do you want to give, and what does it cost?', answer: ['Under a read lock the answer is a consistent snapshot, at the cost of blocking writers for the duration.', 'Lock-free over concurrent maps gives weakly consistent results: nodes present throughout are reported, concurrent changes may or may not be.', 'Either way, a returned path may be stale by the time the caller uses it.'] }
+  ],
+  quiz: [
+    { q: "The working directory is /a/b. What does normalize produce for the path ../c/./d/../e?", options: ['[a, c, e]', '[a, b, c, d, e]', '[c, e]', '[a, b, c, e]'], answer: 0, explain: "Start from /a/b/../c/./d/../e. The first dot-dot removes b, giving a. Then c is added, dot is skipped, d is added and then removed by the next dot-dot, and e is added: [a, c, e]. Option [a, b, c, e] forgets the first dot-dot, and [c, e] wrongly resolves dot-dot against the wrong base." },
+    { q: 'Two terminals share one tree. Terminal 1 does cd /tmp/x. Terminal 2 deletes /tmp/x recursively. Terminal 1 now runs create a.txt. What is the best behaviour, and which design gives it?', options: ['The file is created inside the detached folder; Shell keeps a Dir reference', 'The file is created at the root', 'A not-found error; Shell keeps the cwd as a path string resolved on every command', 'The delete is refused because a terminal is inside the folder'], answer: 2, explain: "A stored Dir reference outlives the delete and silently accepts writes into an unreachable subtree. Resolving a path string from the root each time turns it into an ordinary error. Refusing the delete is what some systems do, but it needs the file system to track every shell's directory, which is not what this model has." },
+    { q: 'You want `*.txt AND size > 1 KB AND NOT modified in the last day`. Which structure represents this query so the search loop does not change when a new criterion appears?', options: ['A method findFiles(name, minSize, maxModified) with extra parameters', 'An And of the name filter, the size filter and a Not around the date filter', 'A switch on a Criterion enum inside the walk', 'Three separate searches and an intersection of the results in the caller'], answer: 1, explain: 'And, Or and Not wrap other filters, so any boolean combination is a tree of Filter objects and the walk just calls test. A parameter list or enum switch changes with every new criterion. Intersecting three walks works but costs three traversals and cannot express OR or NOT cleanly.' },
+    { q: 'A search thread holds the read lock and, on finding a stale entry, calls the code that takes the write lock to remove it. With a ReentrantReadWriteLock, what happens?', options: ['It upgrades automatically', 'The write lock request is granted after the reader count drops to one', 'It blocks forever, because the thread is waiting for its own read lock to be released', 'An exception is thrown immediately for every upgrade attempt'], answer: 2, explain: "The Java read-write lock does not support upgrading from read to write; the writer waits until all readers, including this thread, release. Release the read lock and then take the write lock (and re-check, since things may have changed), or decide the mode up front. Downgrading from write to read is the supported direction." },
+    { q: 'Millions of files and queries like *.log AND size > 1 MB. Which plan is best?', options: ['Walk the whole tree for every query, but in parallel threads', 'Look up the .log candidates in an extension or reversed-name index, then apply the size filter to just those', 'Cache every query result forever', 'Sort the whole tree by size on each query'], answer: 1, explain: 'Use the most selective indexed leaf to get a small candidate set and test the remaining filters on it. Parallel walking still reads every node, results cached forever go stale on the next write, and sorting on each query is more work than the walk.' },
+    { q: 'nameLike("a.b(1)*") is converted to a regex without quoting the literal part. What goes wrong?', options: ['Nothing; a dot and parentheses are literal in a regex', 'The dot matches any character and the parentheses become a group, so a name like aXb1 would match and the meaning changes', 'The star is rejected', 'The pattern always fails to compile'], answer: 1, explain: 'In a regex a dot matches any character and parentheses form a group, so the unquoted pattern matches names the user never meant. Quoting each literal piece makes only the star a wildcard.' }
+  ],
+  flashcards: [
+    { front: 'Which pattern models files and folders?', back: 'Composite: a Dir holds Nodes, and a Node can itself be a Dir, so callers treat both through one type.' },
+    { front: 'Which pattern models search criteria?', back: 'Specification: small Filter leaves (name, extension, size, date) combined by And, Or and Not objects that are themselves Filters.' },
+    { front: 'How does normalize treat dot, dot-dot and empty parts?', back: 'Skips empty and dot parts; dot-dot removes the last component if any (the root stays the root); other parts are appended; a leading slash means absolute.' },
+    { front: 'Why store the working directory as a path string?', back: 'If the folder is deleted elsewhere, resolving from the root yields a normal not-found error; a Dir reference would dangle and accept writes into an unreachable subtree.' },
+    { front: 'Why quote the literal parts of a glob?', back: 'Characters such as dot and parentheses are special in regex; split on the star, Pattern.quote each piece, join with the any-run regex, and match the whole name.' },
+    { front: 'Read-write lock: what does it give and cost?', back: 'Parallel readers and one exclusive writer. Cost: long reads delay writers, one lock serialises all writes, and a read lock cannot be upgraded to a write lock.' },
+    { front: 'Search while files are deleted: two guarantees?', back: 'Under a read lock: a consistent snapshot, at the cost of blocking writers. Lock-free over concurrent maps: weakly consistent results. Either way a returned path can be stale.' },
+    { front: 'Search at millions of files?', back: 'Maintain indexes under the write lock (trie for names, extension map, sorted size and time), start from the most selective indexed filter, then test the rest on the candidates; cache by a version counter.' },
+    { front: 'Why TreeMap for children?', back: 'Sorted ls and search order without extra sorting, at O(log n) per lookup; a HashMap is O(1) average but needs sorting on ls.' }
+  ],
+  checked: '2026-12-15',
+  sources: [
+    { title: 'ReentrantReadWriteLock (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/locks/ReentrantReadWriteLock.html', supports: 'Upgrading from a read lock to the write lock is not possible; downgrading from write to read is allowed; the default non-fair mode does not impose a reader or writer preference and can postpone readers or writers.' },
+    { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'Iterators reflect the table at some point at or since their creation and do not throw ConcurrentModificationException; views are weakly consistent.' },
+    { title: 'Pattern (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/regex/Pattern.html', supports: 'Pattern.quote returns a literal pattern string for the given string.' },
+  ],
+  resources: [
+    { title: 'Composite pattern', url: 'https://refactoring.guru/design-patterns/composite', type: 'article', author: 'Refactoring.Guru', why: 'The tree shape behind Node, Dir and FileNode, and behind And and Or in the filters.', free: true },
+    { title: 'ReentrantReadWriteLock', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/locks/ReentrantReadWriteLock.html', type: 'docs', author: 'Oracle', why: 'Exact rules for downgrading, the missing upgrade, and fair versus non-fair mode.', free: true },
+    { title: 'ConcurrentHashMap', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', type: 'docs', author: 'Oracle', why: 'What weakly consistent iteration promises, for the lock-free search variant.', free: true },
+    { title: 'Strategy pattern', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'Why each leaf filter is an interchangeable rule behind one interface.', free: true }
+  ]
+});
+
+} catch (e) { console.error('[bundle] lld-file-system.js:', e); } })();
+
+/* content/lld/lld-snake-game.js */
+;(function(){ try {
+SDH.addTopic({
+  id: 'lld-snake-game',
+  track: 'lld',
+  kind: 'lld-problem',
+  title: 'LLD: Snake Game',
+  subtitle: 'A deque for the body, a set for O(1) collision checks, food that never lands on the snake, and a game loop kept apart from the keyboard.',
+  level: 1,
+  minutes: 40,
+  importance: 2,
+  tags: ['lld', 'snake', 'game-design', 'deque', 'strategy-pattern', 'factory-pattern', 'java'],
+  prereqs: ['oop-principles', 'lld-interview-framework'],
+  related: ['lld-snake-ladder', 'patterns-behavioral', 'patterns-creational', 'concurrency-basics', 'lld-chess', 'solid', 'realtime-comms'],
+  summary: 'Design the classic Snake game: a board, a snake stored as a deque with a hash set beside it so collision checks are O(1), food placed only on free cells, direction changes that cannot reverse into the neck, and a tick-based loop. Walls versus wrap-around, food types and speed levels are strategies and a factory; a deterministic random source makes it testable.',
+  sections: [
+    {
+      id: 'problem',
+      title: 'The problem',
+      blocks: [
+        { t: 'p', text: "You are asked to **design the Snake game**. A snake moves one cell per tick on a grid. The player steers it up, down, left and right. Eating food makes it longer and raises the score. The game ends when the snake runs into a wall or into its own body. Everyone has played it, so the interview is purely about structure and edge cases." },
+        { t: 'p', text: "This is a different problem from [[lld-snake-ladder]], which is the dice board game with snakes and ladders as jumps on numbered cells. Here there is one snake, it is the player, and the interesting parts are the data structure for the body, the order of operations inside a tick, and keeping real-time input separate from game rules." },
+        { t: 'callout', kind: 'interview', title: 'What is being scored', text: "Whether the body is stored so that both 'advance one step' and 'did I hit myself' are O(1) (a deque plus a set, not a list scanned each tick), whether the order inside a tick is right (the tail leaves before the collision test), whether food can ever appear under the snake, and whether the game loop is separate from input so the rules are testable without a keyboard or a clock." }
+      ]
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements and clarifying questions',
+      blocks: [
+        { t: 'h', text: 'Clarifying questions to ask' },
+        { t: 'list', ordered: false, items: [
+          "Board size, fixed or configurable? (Configurable rows and columns.)",
+          "What happens at an edge? (Two modes: walls end the game, wrap-around re-enters on the opposite side. Make it a swappable rule.)",
+          "Starting snake? (Length 3, heading right, in the middle row.)",
+          "Can the player reverse? (No. Pressing the opposite direction is ignored, not fatal.)",
+          "Does eating always add one segment? (Not necessarily: food types may differ in points and growth.)",
+          "Does speed change? (Yes, with the score; keep it a policy.)",
+          "Real time or turn by turn? (The model advances by explicit `tick()`; a loop calls it on a timer.)",
+          "Obstacles? (Optional set of blocked cells.)",
+          "One player? (Yes; multiplayer is a follow-up.)",
+          "What if the snake fills the whole board? (The player wins.)"
+        ] },
+        { t: 'h', text: 'Functional requirements' },
+        { t: 'list', ordered: true, items: [
+          "Start a game on an R by C board with a snake, one piece of food and a score of zero.",
+          "`turn(direction)` records the player's wish; `tick()` applies it, moves the snake one cell, and reports the status.",
+          "Eating food adds points, grows the snake and places new food on a free cell.",
+          "Hitting a wall (in wall mode), an obstacle or the snake's own body ends the game; once over, further ticks do nothing.",
+          "Filling every free cell is a win."
+        ] },
+        { t: 'h', text: 'Non-functional requirements' },
+        { t: 'list', ordered: false, items: [
+          "Each tick costs O(1) expected time, independent of snake length (apart from the rare crowded-board food scan).",
+          "Rules for boundary, food and speed are replaceable without editing the tick.",
+          "Deterministic tests: all randomness comes through one injected interface.",
+          "Input from another thread is safe and cannot corrupt state."
+        ] },
+        { t: 'h', text: 'Out of scope' },
+        { t: 'list', ordered: false, items: ["Graphics, sound, high-score persistence, network play (follow-ups), AI players."] }
+      ]
+    },
+    {
+      id: 'entities',
+      title: 'Entities: from nouns and verbs to classes',
+      blocks: [
+        { t: 'table', head: ['Noun / verb', 'Becomes', 'Why'], rows: [
+          ['cell, position', '`Point(row, col)` record', 'Immutable value with correct `equals` and `hashCode`, so it works as a set element and map key.'],
+          ['direction, turn', '`Direction` enum with row and column deltas and `opposite()`', 'Closed set of four; the reverse check is one method call.'],
+          ['snake body', '`Deque<Point>` (head first) plus `Set<Point>`', 'Deque: add at the head and remove at the tail in O(1). Set: is this cell on the snake, in O(1).'],
+          ['food', '`Food(at, kind)`, `FoodKind` enum with points and growth', 'Food types differ only by data, so an enum with fields is enough.'],
+          ['spawn food', '`FoodFactory`', 'A Factory decides which kind appears at a chosen cell.'],
+          ['wall or wrap', '`Boundary` interface: `Walls`, `Wrap`', 'The edge rule is the first thing a product owner will vary.'],
+          ['speed up', '`SpeedPolicy` interface', 'Tick length as a function of score.'],
+          ['randomness', '`IntSource` interface', 'A seam so tests can script every random choice.'],
+          ['tick, game over', '`SnakeGame.tick()`, `Status` enum', 'One method that advances the world; explicit RUNNING, GAME_OVER and WON states.'],
+          ['loop', '`GameLoop` (separate class)', 'Reads input, ticks, renders, sleeps. It knows no game rules.']
+        ], caption: 'Noun and verb extraction.' },
+        { t: 'callout', kind: 'tip', title: 'No Board class', text: "A `Board` object that holds a 2D array of cell states looks natural, but it duplicates what the snake set already knows and costs O(rows x cols) memory. The board here is just two integers, `rows` and `cols`, plus the set of blocked cells. The 2D grid exists only in `render()`, where it is built on the fly for display." }
+      ]
+    },
+    {
+      id: 'class-diagram',
+      title: 'Class diagram',
+      blocks: [
+        { t: 'diagram', dir: 'LR', caption: 'SnakeGame owns the state; every rule that changes sits behind an interface.', nodes: [
+          { id: 'loop', label: 'GameLoop', kind: 'worker', sub: 'input, tick, render, sleep' },
+          { id: 'game', label: 'SnakeGame', kind: 'service', sub: 'body deque, set, food, score' },
+          { id: 'bound', label: 'Boundary', kind: 'service', sub: 'Walls / Wrap' },
+          { id: 'ff', label: 'FoodFactory', kind: 'service', sub: 'kind per spawn' },
+          { id: 'rng', label: 'IntSource', kind: 'service', sub: 'random seam' },
+          { id: 'speed', label: 'SpeedPolicy', kind: 'service', sub: 'tick length' },
+          { id: 'dir', label: 'Direction', kind: 'storage', sub: 'enum' },
+          { id: 'food', label: 'Food / FoodKind', kind: 'storage', sub: 'points, growth' }
+        ], edges: [
+          { from: 'loop', to: 'game', label: 'turn(), tick()' },
+          { from: 'loop', to: 'speed', label: 'tickMillis(score)' },
+          { from: 'game', to: 'bound', label: 'step(head, dir)' },
+          { from: 'game', to: 'ff', label: 'create(point)' },
+          { from: 'game', to: 'rng', label: 'next(bound)' },
+          { from: 'ff', to: 'rng', label: 'next(bound)' },
+          { from: 'game', to: 'dir', label: 'heading' },
+          { from: 'ff', to: 'food', label: 'builds' }
+        ] },
+        { t: 'diagram', dir: 'LR', caption: 'The two views of the snake body, kept in step on every move.', nodes: [
+          { id: 'tick', label: 'tick()', kind: 'service' },
+          { id: 'dq', label: 'Deque of Points', kind: 'queue', sub: 'head first; ordered' },
+          { id: 'hs', label: 'HashSet of Points', kind: 'cache', sub: 'same cells; membership' },
+          { id: 'col', label: 'Collision test', kind: 'service', sub: 'contains(next)' }
+        ], edges: [
+          { from: 'tick', to: 'dq', label: 'addFirst, removeLast' },
+          { from: 'tick', to: 'hs', label: 'add, remove' },
+          { from: 'tick', to: 'col', label: 'asks' },
+          { from: 'col', to: 'hs', label: 'O(1) lookup' }
+        ] }
+      ]
+    },
+    {
+      id: 'design-patterns-used',
+      title: 'Design patterns used',
+      blocks: [
+        { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
+          ['Strategy ([[patterns-behavioral]])', '`Boundary`, `SpeedPolicy`', 'Walls versus wrap, and the speed curve, are chosen at construction and can change without touching `tick()`.', 'A boolean `wrap` flag and speed `if` ladders inside the tick; every new mode adds a branch.'],
+          ['Factory ([[patterns-creational]])', '`FoodFactory`', 'Which kind of food appears at a given cell is a policy; the game only asks for a `Food` and gets one.', '`new Food(...)` in the game, with a kind switch.'],
+          ['Dependency injection', '`IntSource`, `Boundary`, `FoodFactory`', 'The game never calls `new Random()`; tests pass a script.', 'Global random: nothing is reproducible.'],
+          ['Value objects', '`Point`, `Food`', 'Immutable, correct `equals` and `hashCode`; safe as hash keys.', 'A mutable `Cell` class with coordinates.'],
+          ['Status enum', '`Status`', 'RUNNING, GAME_OVER and WON make illegal combinations unrepresentable.', 'A `gameOver` boolean plus a separate `won` boolean.'],
+          ['Separation of loop and model', '`GameLoop` calls `SnakeGame`', 'Timing and input live outside; the model advances only when told.', 'A thread inside the game that sleeps and reads the keyboard.']
+        ], caption: 'Patterns, with the rejected alternative.' },
+        { t: 'p', text: "No Singleton and no inheritance tree of snake types. Obstacles are data (a set of points), not a class hierarchy. If the interviewer asks for power-ups with behaviour such as a temporary speed boost, that is the moment to introduce a small `Effect` interface; adding it now would be speculative." }
+      ]
+    },
+    {
+      id: 'code',
+      title: 'Reference implementation (Java 17)',
+      blocks: [
+        { t: 'p', text: "One file `Main.java`, compiled and run exactly as shown. Block 1 is the vocabulary (points, directions, food, strategies), block 2 is the game, block 3 is the loop and a driver that exercises scripted food, a reverse key press, speed levels, a wall hit, wrap-around, growth, self-collision and the tail rule." },
+        { t: 'code', lang: 'java', caption: '1. Vocabulary: Point, Direction, food, boundary and speed strategies.', code: `import java.util.*;
+import java.util.function.*;
+
+enum Direction {
+    UP(-1, 0), DOWN(1, 0), LEFT(0, -1), RIGHT(0, 1);
+
+    final int dr, dc;
+    Direction(int dr, int dc) { this.dr = dr; this.dc = dc; }
+
+    Direction opposite() {
+        return switch (this) { case UP -> DOWN; case DOWN -> UP; case LEFT -> RIGHT; case RIGHT -> LEFT; };
+    }
+}
+
+record Point(int row, int col) {}
+
+/** The only source of randomness; tests script it. */
+interface IntSource { int next(int bound); }
+
+enum FoodKind {
+    APPLE(1, 1), GOLDEN(3, 2);
+    final int points, growth;
+    FoodKind(int points, int growth) { this.points = points; this.growth = growth; }
+}
+
+record Food(Point at, FoodKind kind) {}
+
+/** Factory: decides which kind of food appears at a cell. */
+interface FoodFactory { Food create(Point at); }
+
+class WeightedFoodFactory implements FoodFactory {
+    private final IntSource rng;
+    WeightedFoodFactory(IntSource rng) { this.rng = rng; }
+    public Food create(Point at) {
+        return new Food(at, rng.next(5) == 0 ? FoodKind.GOLDEN : FoodKind.APPLE);   // one in five is golden
+    }
+}
+
+/** Strategy: what happens at the edge of the board. Empty means the snake hit something fatal. */
+interface Boundary { Optional<Point> step(Point from, Direction d, int rows, int cols); }
+
+class Walls implements Boundary {
+    public Optional<Point> step(Point from, Direction d, int rows, int cols) {
+        int r = from.row() + d.dr, c = from.col() + d.dc;
+        return (r < 0 || r >= rows || c < 0 || c >= cols) ? Optional.empty() : Optional.of(new Point(r, c));
+    }
+}
+
+class Wrap implements Boundary {
+    public Optional<Point> step(Point from, Direction d, int rows, int cols) {
+        return Optional.of(new Point(Math.floorMod(from.row() + d.dr, rows), Math.floorMod(from.col() + d.dc, cols)));
+    }
+}
+
+/** Strategy: how long a tick lasts, given the score. */
+interface SpeedPolicy { long tickMillis(int score); }
+
+class LevelSpeed implements SpeedPolicy {
+    private final long base, step, floor; private final int pointsPerLevel;
+    LevelSpeed(long base, long step, long floor, int pointsPerLevel) {
+        this.base = base; this.step = step; this.floor = floor; this.pointsPerLevel = pointsPerLevel;
+    }
+    public long tickMillis(int score) { return Math.max(floor, base - step * (score / pointsPerLevel)); }
+}
+` },
+        { t: 'p', text: "`Wrap` uses `Math.floorMod`: Java's `%` keeps the sign of the dividend, so `-1 % 5` is `-1`, an invalid index, while `floorMod(-1, 5)` is `4`. The documentation defines the floor modulus as having the sign of the divisor." },
+        { t: 'code', lang: 'java', caption: '2. The game: deque plus set, tick order, food placement.', code: `enum Status { RUNNING, GAME_OVER, WON }
+
+class SnakeGame {
+    private final int rows, cols;
+    private final Boundary boundary;
+    private final Set<Point> obstacles;
+    private final IntSource rng;
+    private final FoodFactory foods;
+
+    private final Deque<Point> body = new ArrayDeque<>();   // head first
+    private final Set<Point> occupied = new HashSet<>();    // same cells as body, for O(1) lookup
+    private final Deque<Direction> inputs = new ArrayDeque<>();
+    private Direction heading = Direction.RIGHT;
+    private int pendingGrowth, score;
+    private Food food;
+    private Status status = Status.RUNNING;
+
+    SnakeGame(int rows, int cols, Boundary boundary, Set<Point> obstacles, IntSource rng, FoodFactory foods) {
+        this.rows = rows; this.cols = cols; this.boundary = boundary;
+        this.obstacles = Set.copyOf(obstacles); this.rng = rng; this.foods = foods;
+        int r = rows / 2;
+        for (int c = 2; c >= 0; c--) { Point p = new Point(r, c); body.addLast(p); occupied.add(p); }
+        this.food = placeFood();
+    }
+
+    /** Called from the input thread: only records the wish. At most two are buffered. */
+    synchronized void turn(Direction d) { if (inputs.size() < 2) inputs.addLast(d); }
+
+    synchronized Status tick() {
+        if (status != Status.RUNNING) return status;
+        Direction wanted = inputs.pollFirst();
+        if (wanted != null && wanted != heading.opposite()) heading = wanted;   // a reverse is ignored, not fatal
+
+        Optional<Point> step = boundary.step(body.peekFirst(), heading, rows, cols);
+        if (step.isEmpty()) return status = Status.GAME_OVER;                   // hit a wall
+        Point next = step.get();
+        if (obstacles.contains(next)) return status = Status.GAME_OVER;
+
+        boolean eating = food != null && next.equals(food.at());
+        if (eating) { pendingGrowth += food.kind().growth; score += food.kind().points; }
+        if (pendingGrowth > 0) pendingGrowth--;                                 // keep the tail: the snake grows
+        else occupied.remove(body.removeLast());                                // tail leaves BEFORE the collision test
+        if (occupied.contains(next)) return status = Status.GAME_OVER;          // bit itself
+
+        body.addFirst(next);
+        occupied.add(next);
+        if (eating) {
+            food = placeFood();
+            if (food == null) status = Status.WON;                              // no free cell left
+        }
+        return status;
+    }
+
+    /** Never returns a cell on the snake or an obstacle; null when the board is full. */
+    private Point freeCell() {
+        int total = rows * cols, blocked = occupied.size() + obstacles.size();
+        if (blocked >= total) return null;
+        if (blocked * 2 < total) {                    // mostly empty: pick at random, expected under 2 tries
+            while (true) {
+                Point p = new Point(rng.next(rows), rng.next(cols));
+                if (!occupied.contains(p) && !obstacles.contains(p)) return p;
+            }
+        }
+        int k = rng.next(total - blocked);            // crowded: choose the k-th free cell by scanning
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++) {
+                Point p = new Point(r, c);
+                if (!occupied.contains(p) && !obstacles.contains(p) && k-- == 0) return p;
+            }
+        throw new IllegalStateException("unreachable");
+    }
+
+    private Food placeFood() {
+        Point p = freeCell();
+        return p == null ? null : foods.create(p);
+    }
+
+    synchronized int score() { return score; }
+    synchronized Status status() { return status; }
+    synchronized int length() { return body.size(); }
+    synchronized Direction heading() { return heading; }
+
+    synchronized String render() {
+        StringBuilder sb = new StringBuilder();
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                Point p = new Point(r, c);
+                sb.append(p.equals(body.peekFirst()) ? 'H' : occupied.contains(p) ? 'o' : obstacles.contains(p) ? '#'
+                    : food != null && p.equals(food.at()) ? (food.kind() == FoodKind.GOLDEN ? '$' : '*') : '.');
+            }
+            sb.append('\\n');
+        }
+        return sb.toString();
+    }
+}
+` },
+        { t: 'code', lang: 'java', caption: '3. Game loop and driver. Output is in the trailing comment.', code: `/** The loop: read input, advance, render, wait. It knows nothing about keyboards or screens. */
+class GameLoop {
+    static void run(SnakeGame game, SpeedPolicy speed, Supplier<Direction> input,
+                    Consumer<SnakeGame> renderer, LongConsumer sleeper) {
+        while (game.status() == Status.RUNNING) {
+            Direction d = input.get();                 // non-blocking: null when no key was pressed
+            if (d != null) game.turn(d);
+            game.tick();
+            renderer.accept(game);
+            sleeper.accept(speed.tickMillis(game.score()));
+        }
+    }
+}
+
+public class Main {
+    /** Returns scripted values in order, and fails loudly if a value is outside the bound or the script runs out. */
+    static IntSource script(int... values) {
+        Iterator<Integer> it = Arrays.stream(values).boxed().iterator();
+        return bound -> { int v = it.next(); if (v >= bound) throw new AssertionError(v + " >= " + bound); return v; };
+    }
+
+    public static void main(String[] args) {
+        // Food: (2,4) apple, then (0,4) golden. Each spawn consumes row, col, kind.
+        IntSource rng = script(2, 4, 1,  0, 4, 0,  4, 0, 1);
+        SnakeGame g = new SnakeGame(5, 6, new Walls(), Set.of(), rng, new WeightedFoodFactory(rng));
+        System.out.print(g.render());
+
+        Queue<Direction> keys = new LinkedList<>();
+        Collections.addAll(keys, null, null, Direction.UP, Direction.DOWN, Direction.LEFT, null, null, null);
+        List<Long> waits = new ArrayList<>();
+        int[] tick = {0};
+        GameLoop.run(g, new LevelSpeed(300, 50, 100, 2), keys::poll,
+            game -> {
+                tick[0]++;
+                System.out.println("tick " + tick[0] + " score=" + game.score() + " len=" + game.length()
+                    + " heading=" + game.heading() + " " + game.status());
+                if (tick[0] == 2 || tick[0] == 4) System.out.print(game.render());
+            }, waits::add);
+        System.out.println("tick waits: " + waits);
+
+        // Wrap-around: moving right from the last column re-enters at column 0.
+        SnakeGame w = new SnakeGame(3, 4, new Wrap(), Set.of(), script(0, 0, 1), new FoodFactory() {
+            public Food create(Point at) { return new Food(at, FoodKind.APPLE); }
+        });
+        for (int i = 0; i < 6; i++) w.tick();
+        System.out.println("wrap: " + w.status() + " length " + w.length() + " after 6 ticks");
+
+        // Self collision: eat three golden items to get long, then curl into the body.
+        IntSource r2 = script(2, 3, 0,  2, 4, 0,  2, 5, 0,  0, 0, 1);
+        SnakeGame s = new SnakeGame(5, 8, new Walls(), Set.of(), r2, new WeightedFoodFactory(r2));
+        for (int i = 0; i < 3; i++) s.tick();
+        System.out.println("grown: score " + s.score() + " pending growth makes length " + s.length());
+        for (int i = 0; i < 3; i++) s.tick();
+        System.out.println("length after growth finished: " + s.length());
+        s.turn(Direction.DOWN); s.tick();
+        s.turn(Direction.LEFT); s.tick();
+        s.turn(Direction.UP); s.tick();
+        System.out.println("curled into itself: " + s.status());
+
+        // Moving into the cell the tail is leaving this tick is legal: 3 columns, wrap, length 3.
+        SnakeGame t = new SnakeGame(3, 3, new Wrap(), Set.of(), script(0, 0, 1), new WeightedFoodFactory(script(1)));
+        System.out.println("head enters the vacated tail cell: " + t.tick() + ", length " + t.length());
+    }
+}
+` },
+        { t: 'h', text: 'The order inside a tick matters' },
+        { t: 'steps', title: 'tick(), step by step', items: [
+          { title: 'Apply input', text: "Take at most one buffered direction. If it is the opposite of the current heading, drop it; otherwise it becomes the heading." },
+          { title: 'Compute the next head', text: "Ask the `Boundary`. Walls return empty for an off-board cell and the game ends; Wrap always returns a cell. An obstacle also ends the game." },
+          { title: 'Did we eat?', text: "If the next cell holds food, add its points and add its growth to `pendingGrowth`." },
+          { title: 'Move the tail, or keep it', text: "If growth is pending, consume one unit and keep the tail; otherwise remove the tail from both the deque and the set." },
+          { title: 'Collision test', text: "Now test `occupied.contains(next)`. The tail is already gone, so stepping into the cell it just left is legal, which is exactly what real Snake allows when chasing your own tail." },
+          { title: 'Add the new head', text: "`addFirst` on the deque, `add` on the set." },
+          { title: 'Replace food', text: "If food was eaten, place new food; if no free cell remains the status becomes WON." }
+        ] },
+        { t: 'callout', kind: 'warn', title: 'The classic bug', text: "Testing collision before removing the tail makes the snake die when it moves into the cell its own tail is about to vacate. The reverse mistake, removing the tail even when you are eating, makes growth silently do nothing. The driver's last line checks the first; the 'grown' lines in the output check the second." },
+        { t: 'h', text: 'Why food placement has two branches' },
+        { t: 'p', text: "Picking a random cell and retrying if it is taken is simple and uniform over free cells. Its expected number of tries is total cells divided by free cells. While at most half the board is blocked that is under 2. On a 20 by 20 board with a snake of 380 cells it is 20 tries on average, and at 399 cells it is 400. So when the board is more than half full, the code picks a random index k among the free cells and scans to the k-th one: O(rows x cols), but only on a crowded board where it is rare and the answer is still uniform. Both branches can never return a cell on the snake, because both consult the set." }
+      ]
+    },
+    {
+      id: 'flows',
+      title: 'Flows',
+      blocks: [
+        { t: 'sequence', caption: 'One tick that eats food.', actors: [
+          { id: 'l', label: 'GameLoop' }, { id: 'g', label: 'SnakeGame' }, { id: 'b', label: 'Boundary' }, { id: 'd', label: 'Deque + Set' }, { id: 'f', label: 'FoodFactory' }
+        ], steps: [
+          { from: 'l', to: 'g', text: 'turn(UP) if a key was read' },
+          { from: 'l', to: 'g', text: 'tick()' },
+          { from: 'g', to: 'g', text: 'take one buffered direction; ignore it if it is a reverse' },
+          { from: 'g', to: 'b', text: 'step(head, heading, rows, cols)' },
+          { from: 'b', to: 'g', text: 'next point, or empty = hit wall', dashed: true },
+          { from: 'g', to: 'g', text: 'next equals food? score += points, pendingGrowth += growth' },
+          { from: 'g', to: 'd', text: 'pendingGrowth > 0 ? keep tail : remove tail from deque and set' },
+          { from: 'g', to: 'd', text: 'contains(next)? then GAME_OVER' },
+          { from: 'g', to: 'd', text: 'addFirst(next), add(next)' },
+          { from: 'g', to: 'f', text: 'create(freeCell())', note: 'free cell comes from the injected IntSource' },
+          { from: 'g', to: 'l', text: 'Status', dashed: true }
+        ] },
+        { t: 'sequence', caption: 'Input thread and game thread meet only at the buffered direction.', actors: [
+          { id: 'k', label: 'Input thread' }, { id: 'g', label: 'SnakeGame' }, { id: 'l', label: 'Loop thread' }
+        ], steps: [
+          { from: 'k', to: 'g', text: 'turn(UP)', note: 'appends to the input buffer (max 2), returns at once' },
+          { from: 'k', to: 'g', text: 'turn(LEFT)' },
+          { from: 'l', to: 'g', text: 'tick() #1', note: 'applies UP' },
+          { from: 'l', to: 'g', text: 'tick() #2', note: 'applies LEFT, valid against UP' }
+        ] }
+      ]
+    },
+    {
+      id: 'extensibility',
+      title: 'Extensibility',
+      blocks: [
+        { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
+          ['Wrap-around mode', 'Pass `new Wrap()` instead of `new Walls()`.', '`tick()`.'],
+          ['A new food type (poison that shrinks, bonus that vanishes)', 'A `FoodKind` entry (data) or, for behaviour, an `Effect` the kind carries; a new `FoodFactory` if the mix changes.', 'Collision logic.'],
+          ['Speed levels', 'A different `SpeedPolicy` (by score, by length, by time). The loop reads it each tick.', 'The model, which never sees time.'],
+          ['Obstacles', 'Pass a set of points; a generator class can build random mazes with the injected random source.', 'The tick; obstacles already end the game and are avoided by food.'],
+          ['Teleport portals', 'A `Boundary` or `CellRule` that maps an entered cell to another.', 'Snake storage.'],
+          ['Score board or sound', 'Observer on tick results ([[patterns-behavioral]]).', 'Rules.'],
+          ['Two-player mode', 'A map from player to snake in one game; see follow-ups.', 'Direction, boundary, factory.'],
+          ['Replays', 'Record the sequence of accepted directions plus the random script; the game is deterministic, so replaying them reproduces it.', 'Everything.']
+        ], caption: 'Open/Closed: new rules are new classes or new data.' },
+        { t: 'compare', title: 'Where to put food behaviour', items: [
+          { name: 'Enum with data (ours)', pros: ['Tiny, easy to test', 'Points and growth are the only differences today'], cons: ['Cannot express arbitrary behaviour such as shrink or slow'], useWhen: 'All food types differ only by numbers.' },
+          { name: 'Food class hierarchy with `onEat(game)`', pros: ['Any behaviour per type'], cons: ['The food now reaches into game internals; more coupling and harder tests'], useWhen: 'Behaviours differ and cannot be expressed as data. Give `onEat` a narrow interface, not the whole game.' }
+        ] }
+      ]
+    },
+    {
+      id: 'concurrency',
+      title: 'Concurrency',
+      blocks: [
+        { t: 'p', text: "A real Snake has at least two threads: one reads the keyboard (or network) and one runs the loop. They must not share mutable game state carelessly ([[concurrency-basics]])." },
+        { t: 'list', ordered: false, items: [
+          "**Input versus tick.** If the input thread wrote `heading` directly while `tick()` was reading it, the tick could see half-updated state, and the reverse check could be done against a stale value. Here `turn` only appends to a small buffer, and every public method is `synchronized`, so a tick sees either all of a change or none of it.",
+          "**The fast double press.** The player is heading right and presses up then left within one tick. If the second press were validated against the *buffered* up, left would be accepted, and applied in the same tick it would reverse the snake into its own neck. Buffering both and validating each against the direction that is actually in force when it is applied is correct: up applies this tick, left next tick.",
+          "**A bounded buffer.** Held keys and key repeat can flood the input thread. A buffer of two means a burst cannot queue up seconds of turns that make the snake seem to act on its own.",
+          "**Render during tick.** `render()` and the status getters are synchronized too, so the display never reads a snake whose deque and set disagree for an instant.",
+          "**Two collections, one invariant.** The deque and the set must always hold the same cells. They change together inside one synchronized method; there is no moment visible from outside where one has been updated and the other has not.",
+          "**Not thread-safe data structures.** `ArrayDeque` and `HashSet` are not thread-safe; the lock is what protects them."
+        ] },
+        { t: 'callout', kind: 'sde2', text: "One game is a single-writer state machine. A single lock per game, short critical sections, and a buffered input queue are the whole story. Do not reach for lock-free structures here; call out that a server hosting many games locks per game, never globally." }
+      ]
+    },
+    {
+      id: 'followups',
+      title: 'Follow-up questions',
+      blocks: [
+        { t: 'list', ordered: false, items: [
+          "**Different food types, obstacles and speed levels?** Food kinds carry points and growth as data, and a `FoodFactory` chooses the kind (Factory). The edge rule and speed curve are interfaces (Strategy). Obstacles are a set of blocked cells; both the collision test and food placement consult it. None of these change `tick()`'s shape; see the extensibility table.",
+          "**Keep the game loop separate from input handling?** The model has no clock and no keyboard: it advances only on `tick()` and receives intent only through `turn()`. `GameLoop` supplies both: it polls a non-blocking input source, ticks, renders through a callback and sleeps for the length the `SpeedPolicy` gives. In a UI the input source is an event queue fed by the UI thread; in tests it is a list of scripted keys and the sleeper is a recorder, so a whole game runs in microseconds.",
+          "**How do you test it deterministically?** All randomness comes through `IntSource`. A scripted source returns exact values (for example a row, a column and a kind for each spawn), so tests place food precisely where they want. `java.util.Random` also repeats the same sequence for the same seed, which suits a seeded end-to-end run, but a script is better for asserting a specific scenario. Test: eating grows by the food's growth, a reverse press is ignored, wall hit ends the game, head into the vacated tail is legal, head into the body is fatal, wrap re-enters the opposite side, food never spawns on the snake, and a full board is a win.",
+          "**Multiplayer?** Put several snakes in one game. Replace the single set with a map from point to snake id. Each tick, compute every snake's next head first, remove all tails that are leaving, then resolve collisions: a head on any occupied cell dies, and two heads on the same cell both die. Run it as an authoritative server that ticks in lockstep and receives each player's direction intent; clients render the state it broadcasts ([[realtime-comms]]). Latency, ordering of inputs and a fixed tick rate become the real problems. A single writer per game keeps the logic simple.",
+          "**Huge board?** The body structures already scale with snake length, not board area. What breaks is anything that touches every cell: a 2D array, `render()` of the whole board, and the crowded-board food scan. Keep the sparse representation (set of snake cells, set or function of obstacles), place food by rejection sampling (the board is never crowded), render only a viewport around the head, and use a long coordinate or a hash-based obstacle function if the world is effectively infinite. Wrap-around with `floorMod` still works for any size.",
+          "**How would you add undo or replay?** Record each accepted direction and the random script. Because `tick()` is deterministic given those, replaying from the start reproduces every state. Undo for a single step needs the removed tail and the previous food; storing them per tick is cheap.",
+          "**Why not a 2D array of cell states?** It costs O(rows x cols) memory, needs a full clear on each frame or careful incremental updates, and still needs the deque for order. It is acceptable for a small fixed grid, but the set gives the same O(1) answers without the area cost.",
+          "**Why a deque and not a linked list or an array list?** The two operations are add at one end and remove at the other. `ArrayDeque` does both in amortized constant time and is documented to be faster than `LinkedList` as a queue; `ArrayList.remove(0)` is O(n)."
+        ] }
+      ]
+    },
+    {
+      id: 'sde2-bar',
+      title: 'The SDE-2 bar',
+      blocks: [
+        { t: 'table', head: ['Dimension', 'Adequate', 'Strong'], rows: [
+          ['Body storage', 'List of points; scans it for collision each tick.', 'Deque for order, hash set for membership; keeps both in step; O(1) per tick.'],
+          ['Tick order', 'Checks collision before moving the tail.', 'Removes the tail first unless growing, then tests; explains the tail-chase case.'],
+          ['Food', 'Random cell, no check.', 'Never on snake or obstacle; rejection sampling with a fallback scan when crowded; WON when full.'],
+          ['Input', 'Overwrites the heading directly; can reverse on a double press.', 'Buffered intents validated against the heading in force; reverse ignored.'],
+          ['Rules', 'Boolean flags.', 'Boundary, SpeedPolicy and FoodFactory as strategies and factory.'],
+          ['Testing', 'Plays it by eye.', 'Injected random source and loop pieces; scripted scenarios with exact assertions.'],
+          ['Scale', 'Allocates the whole grid.', 'Sparse; says which operations depend on board area and which do not.']
+        ], caption: 'Strong versus adequate.' },
+        { t: 'callout', kind: 'sde2', title: 'One-minute close', text: "'SnakeGame owns a deque of points for the body and a hash set of the same points for O(1) collision. Each tick: apply one buffered turn unless it reverses, ask the Boundary strategy for the next head, remove the tail unless growing, test collision, add the head, and replace food on a free cell chosen through an injected random source. The loop, timing and input are outside the model, so tests are scripted. For a huge board everything stays proportional to snake length except rendering, which I would limit to a viewport.'" }
+      ]
+    }
+  ],
+  takeaways: [
+    'Store the snake as a deque (head first) for O(1) advance and a hash set of the same cells for O(1) collision checks, and update both together.',
+    'Within a tick, remove the tail (unless growing) before the collision test, so stepping into the cell the tail is leaving is legal and growth works.',
+    'Food must come from free cells only: rejection sampling while the board is under half full, then pick the k-th free cell by scanning; a full board is a win.',
+    'Buffer a few direction wishes and validate each against the heading actually in force when it is applied; a reverse is ignored, which also stops a fast double press from turning the snake into its neck.',
+    'Walls versus wrap, speed levels and food mix are strategies and a factory, not flags; use Math.floorMod for wrap so negative indexes land correctly.',
+    'Keep the model clockless: it advances on tick() and takes intent through turn(); the loop owns input, rendering and sleeping, so tests drive it without time or a keyboard.',
+    'Route every random choice through one small interface so tests can script food positions exactly.',
+    'For huge boards keep a sparse set of occupied cells, sample food by rejection, and render only a viewport; only whole-board scans depend on area.'
+  ],
+  interviewQuestions: [
+    { q: 'Design the Snake game: how do you represent the snake so that moving and collision detection are cheap?', level: 'SDE-1/SDE-2', hint: 'Which two operations happen every tick?', answer: ['Deque of points with the head at the front: addFirst for the new head, removeLast for the tail, both O(1).', 'A HashSet of the same points for O(1) self-collision; update both on every move.', 'Tail leaves before the collision test unless the snake is growing.', 'Point is an immutable record so hashing is correct.'] },
+    { q: 'How do you place food so it never lands on the snake, and what is the cost?', level: 'SDE-2', hint: 'What does the expected number of retries depend on?', answer: ['Pick a random cell and retry if it is in the snake set; expected tries are total over free cells.', 'Fine while the board is mostly empty; when it is more than half full, choose the k-th free cell by scanning for guaranteed termination.', 'If no free cell remains, the player has won.', 'Obstacles are excluded the same way.'] },
+    { q: 'The player is heading right and taps up then left quickly. What can go wrong and how do you prevent it?', level: 'SDE-2', hint: 'Against which direction should each press be validated?', answer: ['Validating only against the latest press lets left through, and the snake reverses into its neck on the next tick.', 'Buffer a small number of turns and validate each against the heading in force when it is applied, one per tick.', 'Ignore a direct reversal rather than ending the game.', 'Keep the buffer bounded so key repeat cannot queue up many turns.'] },
+    { q: 'How do you separate the game loop from input handling, and how do you test the game?', level: 'SDE-2', hint: 'What does the model need to know about time?', answer: ['The model has tick() and turn(direction) only; no clock, no keyboard, no rendering.', 'The loop polls a non-blocking input source, ticks, renders through a callback and sleeps for the length a SpeedPolicy returns.', 'A scripted random source and scripted keys make a deterministic test; the sleeper is a recorder.', 'Cover reverse, wall, self hit, tail-chase, wrap, growth and win.'] },
+    { q: 'What changes for a multiplayer Snake, or for a very large board?', level: 'SDE-2', hint: 'Which structures scale with the snake, and which with the board?', answer: ['Multiplayer: map from cell to snake id; compute all next heads, remove all leaving tails, then resolve collisions simultaneously (head-to-head kills both); server ticks in lockstep and broadcasts state.', 'Huge board: sparse sets, rejection-sampled food, viewport rendering; only whole-board scans depend on area.', 'Single authoritative writer per game; per-game locking.'] }
+  ],
+  quiz: [
+    { q: 'A snake of length 4 is heading right and its head is directly left of its own tail cell (it is curled into a ring). It is not eating. What should the next tick do?', options: ['Game over, the head touches the body', 'Move into the tail cell, because the tail leaves in the same tick', 'Ignore the tick', 'Grow by one segment'], answer: 1, explain: 'The tail is removed from the set before the collision test, so the cell it occupied is free. Testing first would wrongly end the game. If the snake were eating on this tick the tail would stay, and the move would be fatal.' },
+    { q: 'The board is 20 by 20 and the snake has 380 cells. Food placement by random retry needs about how many tries, and what should you do?', options: ['About 20 tries on average; switch to choosing the k-th free cell when the board is crowded', 'About 2 tries; keep retrying', 'About 380 tries; use a larger board', 'Exactly 1 try because the random source is uniform'], answer: 0, explain: 'Expected tries are total over free cells: 400 / 20 = 20, and it grows to 400 at 399 cells with no bound on the worst case. Selecting the k-th free cell by scanning is O(area) once but always terminates and is still uniform.' },
+    { q: 'You implement wrap-around with (col + dc) % cols. The snake at column 0 moves left on a 6 column board. What happens?', options: ['It re-enters at column 5', 'It re-enters at column 6', 'Index -1 is used and the game fails or misbehaves, because Java keeps the dividend sign in %', 'It stops'], answer: 2, explain: 'In Java -1 % 6 is -1, not 5. Math.floorMod(-1, 6) is 5 because the floor modulus takes the sign of the divisor. Using it makes the left edge wrap correctly.' },
+    { q: 'To test that eating grows the snake by exactly two cells for the golden food, which design lets you write a precise unit test?', options: ['Seed the global Random in a static block', 'Run 1000 games and check the average length', 'Inject a scripted IntSource and food factory so the food appears at a known cell with a known kind', 'Add a debug method that forces growth'], answer: 2, explain: 'A scripted source gives full control over where and which food appears, so the test asserts the exact length after the eating tick. Averages over random runs prove nothing about a specific case, and a debug method skips the code under test.' },
+    { q: 'Heading right, the player presses up and left almost together. The game keeps one pending direction, validated against the pending value. What goes wrong?', options: ['Nothing; left is rejected as a reverse', 'Up is lost, so the snake continues right', 'The snake teleports', 'Left is accepted because it is not opposite to the pending up, and applied against the real heading right it reverses the snake into its neck'], answer: 3, explain: 'Validating against the buffered value instead of the heading in force lets an illegal reverse slip through. Buffer the presses and validate each at the moment it is applied against the current heading, one per tick.' },
+    { q: 'Which part of this design does not scale with a huge, mostly empty board?', options: ['The body deque and set', 'Collision checking', 'Rendering the entire board each frame', 'Boundary strategy with wrap'], answer: 2, explain: 'Body storage and collision depend on snake length, and floorMod wrap is constant time. Drawing every cell is proportional to board area, so render only a viewport around the head.' }
+  ],
+  flashcards: [
+    { front: 'Snake body data structure?', back: 'A Deque of points, head first (addFirst, removeLast in O(1)) plus a HashSet of the same points for O(1) collision checks, updated together.' },
+    { front: 'Order inside a tick', back: 'Apply input, compute next head, handle eating, remove the tail unless growing, test collision, add the head, replace food.' },
+    { front: 'Why remove the tail before the collision test?', back: 'The head may legally enter the cell the tail is leaving this tick; testing first would end the game wrongly.' },
+    { front: 'How is food kept off the snake?', back: 'Rejection sampling against the occupied set while under half full (expected tries under 2), else pick the k-th free cell by scanning; no free cell means a win.' },
+    { front: 'How do you stop a reverse?', back: 'Compare the requested direction with the opposite of the heading in force when it is applied; ignore it if it matches. Validate buffered presses at apply time, one per tick.' },
+    { front: 'Walls versus wrap', back: 'A Boundary strategy: Walls returns empty for an off-board cell (game over); Wrap uses Math.floorMod so negative indexes wrap correctly.' },
+    { front: 'How is the loop separated from the model?', back: 'The model has only tick() and turn(); GameLoop polls input, ticks, renders and sleeps for the SpeedPolicy length. Tests supply scripted keys and a recording sleeper.' },
+    { front: 'Deterministic testing seam', back: 'Route all randomness through an IntSource interface; tests pass a script giving exact rows, columns and food kinds.' },
+    { front: 'Huge board', back: 'Sparse sets for snake and obstacles, rejection-sampled food, viewport rendering; only whole-board scans depend on area.' }
+  ],
+  checked: '2026-12-15',
+  sources: [
+    { title: 'ArrayDeque (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/ArrayDeque.html', supports: 'ArrayDeque is not thread-safe, prohibits null elements, runs most operations in amortized constant time and is likely faster than LinkedList as a queue.' },
+    { title: 'HashSet (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/HashSet.html', supports: 'Constant-time add, remove and contains, assuming the hash function disperses elements properly.' },
+    { title: 'Math (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Math.html', supports: 'floorMod returns a result with the same sign as the divisor and differs from the % operator.' },
+    { title: 'Random (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Random.html', supports: 'Two Random instances created with the same seed and given the same calls produce identical sequences.' }
+  ],
+  resources: [
+    { title: 'ArrayDeque', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/ArrayDeque.html', type: 'docs', author: 'Oracle', why: 'Why a deque suits head-in, tail-out storage and what it does not promise about threads.', free: true },
+    { title: 'Strategy pattern', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'The pattern behind Boundary and SpeedPolicy.', free: true },
+    { title: 'Factory Method pattern', url: 'https://refactoring.guru/design-patterns/factory-method', type: 'article', author: 'Refactoring.Guru', why: 'The idea behind FoodFactory choosing a food kind without the game knowing the details.', free: true },
+    { title: 'Math.floorMod', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Math.html', type: 'docs', author: 'Oracle', why: 'The exact definition that makes wrap-around indexes correct for negatives.', free: true }
+  ]
+});
+
+} catch (e) { console.error('[bundle] lld-snake-game.js:', e); } })();
+
+/* content/lld/lld-circuit-breaker.js */
+;(function(){ try {
+SDH.addTopic({
+  id: 'lld-circuit-breaker',
+  track: 'lld',
+  kind: 'lld-problem',
+  title: 'LLD: Circuit Breaker',
+  subtitle: 'Three states, one atomic reference, an injectable clock: a library that stops calling a sick dependency, probes it gently, and publishes every decision.',
+  level: 2,
+  minutes: 45,
+  importance: 2,
+  tags: ['lld', 'circuit-breaker', 'resilience', 'state-pattern', 'observer', 'strategy-pattern', 'bulkhead', 'thread-safety', 'java'],
+  prereqs: ['oop-principles', 'lld-interview-framework', 'circuit-breaker-bulkhead'],
+  related: ['patterns-behavioral', 'concurrency-basics', 'retries-backoff-jitter', 'timeouts-load-shedding', 'lld-rate-limiter', 'observability', 'failure-modes-spof', 'api-gateway'],
+  summary: 'Design an in-process circuit breaker library that wraps a remote call, opens after a run of failures or a high failure rate, stays open for a cool-down, then lets a few trial calls decide whether to close. Transitions use the State pattern with a single compare-and-set, listeners (Observer) publish events and metrics, a Clock abstraction lets tests run without sleeping, and a per-dependency registry adds a bulkhead.',
+  sections: [
+    {
+      id: 'problem',
+      title: 'The problem',
+      blocks: [
+        { t: 'p', text: "You are asked: **design a circuit breaker** as a reusable library. A service wraps each remote call, for example `breaker.call(() -> paymentClient.charge(order))`. When the payment service is down or crawling, the breaker notices, stops sending traffic for a while, and answers callers immediately (an error or a fallback value) instead of letting every thread sit in a timeout. After a cool-down it lets a few real calls through to find out whether the dependency recovered." },
+        { t: 'p', text: "The reason the pattern exists is described in [[circuit-breaker-bulkhead]]: a slow dependency holds threads, connections and memory in every caller, and the damage spreads upstream until a failure in one corner becomes an outage everywhere. [Martin Fowler's write-up](https://martinfowler.com/bliki/CircuitBreaker.html) gives the essential mechanism: the breaker wraps the protected call, counts failures, and once they reach a threshold it trips so that further calls fail without the protected call being made. This topic is the **class design**: how the three states are modelled, how a failure threshold is turned into a decision, how the library stays correct when hundreds of threads hit it at once, and how tests avoid sleeping." },
+        { t: 'callout', kind: 'interview', title: 'What is being scored', text: "Can you model the three states cleanly (State pattern, not a pile of ifs), keep the transition atomic under contention, and separate what varies: the trip rule, the failure definition, the time source and the observers? The concurrency follow-up (many threads trip it at the same moment) is where most candidates lose the round." }
+      ]
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements and clarifying questions',
+      blocks: [
+        { t: 'h', text: 'Clarifying questions to ask' },
+        { t: 'list', ordered: false, items: [
+          "What opens the circuit: a number of failures in a row, or a failure percentage over recent calls? (Support both behind one interface.)",
+          "What is a failure: any exception, only timeouts and connection errors, or also HTTP 5xx? Do business errors such as 'insufficient funds' count? (Make it a pluggable classifier; default to counting only infrastructure-type errors.)",
+          "What happens to a rejected call: throw, or return a fallback? (Both: a `call` that throws and an `execute` that takes a fallback.)",
+          "How long does it stay open, and how many trial calls in HALF_OPEN? (Both configurable; every trial must succeed to close.)",
+          "One breaker or many? (One per dependency, held in a registry, so a sick payments service does not block search.)",
+          "Is state shared across service instances? (No: each process keeps its own view. Discuss sharing at the end.)",
+          "How do operators see it? (Listeners for transitions, rejections and call outcomes, plus counters.)",
+          "How are tests written? (An injected clock; no `Thread.sleep` anywhere in tests.)"
+        ] },
+        { t: 'h', text: 'Functional requirements' },
+        { t: 'list', ordered: true, items: [
+          "States `CLOSED` (calls flow, outcomes are recorded), `OPEN` (calls rejected immediately) and `HALF_OPEN` (a limited number of trial calls).",
+          "CLOSED to OPEN when the trip policy says so: N consecutive failures, or failure percentage over a count-based sliding window with a minimum number of calls.",
+          "OPEN to HALF_OPEN after a configurable cool-down. HALF_OPEN to CLOSED when all trial calls succeed; HALF_OPEN to OPEN as soon as one fails.",
+          "Optional fallback invoked when the call is rejected or fails.",
+          "Listeners are told about transitions, call outcomes and rejections; a metrics listener keeps counters.",
+          "Per-dependency breakers and a concurrency cap (bulkhead) per dependency."
+        ] },
+        { t: 'h', text: 'Non-functional requirements' },
+        { t: 'list', ordered: false, items: [
+          "The check sits on the hot path of every outbound call: no global lock, no allocation beyond what is needed, and the lock is never held while the protected call runs.",
+          "Exactly one thread performs and announces each transition, however many race.",
+          "Deterministic tests through an injected `Clock`.",
+          "A broken listener or a slow listener must not break the call path (note in follow-ups)."
+        ] },
+        { t: 'h', text: 'Out of scope' },
+        { t: 'list', ordered: false, items: ["Cross-process shared state, slow-call-rate tripping, time-based windows, manual force-open and a background timer thread. All are extensions discussed below."] }
+      ]
+    },
+    {
+      id: 'entities',
+      title: 'Entities: from nouns and verbs to classes',
+      blocks: [
+        { t: 'table', head: ['Noun / verb', 'Becomes', 'Why'], rows: [
+          ['circuit breaker', '`CircuitBreaker`', 'The facade callers use: `call`, `execute`, `state`. Owns the current phase.'],
+          ['closed / open / half-open', '`State` enum plus `Phase` objects', 'The enum is the public vocabulary; each phase object holds the counters and rules of one state (State pattern).'],
+          ['"open after 5 in a row" or "50 percent of the last 20"', '`TripPolicy` and `Window`', 'Strategy: how CLOSED turns outcomes into a trip decision. A fresh `Window` per CLOSED period so old data cannot leak in.'],
+          ['what counts as failure', '`Function<Throwable, Outcome>`', 'Classifier returning SUCCESS, FAILURE or IGNORE.'],
+          ['configuration', '`Config` record', 'Policy, cool-down, trial-call count, classifier. Immutable, so safe to share.'],
+          ['notify operators', '`BreakerListener`, `Metrics`', 'Observer. Metrics is one listener among others.'],
+          ['time', '`Clock`, `ManualClock`', 'Injected, so a test advances five seconds in one line.'],
+          ['rejected call', '`CircuitOpenException`', 'Unchecked, distinct type so callers and retry logic can recognise it.'],
+          ['one breaker per dependency', '`DependencyGuard`', 'Registry with `computeIfAbsent`, plus a bulkhead per dependency.'],
+          ['cap concurrent calls', '`Bulkhead`', 'A semaphore; rejection throws `BulkheadFullException`.']
+        ], caption: 'Entities and the reason each exists.' },
+        { t: 'p', text: "A relationship worth saying aloud: the breaker **has-a** current phase, and a phase **creates** the next phase on a transition. The breaker never inspects the enum to decide behaviour; it asks the phase." }
+      ]
+    },
+    {
+      id: 'class-diagram',
+      title: 'Class diagram',
+      blocks: [
+        { t: 'diagram', dir: 'LR', caption: 'Callers see the breaker. The breaker holds one phase in an AtomicReference; the trip rule, classifier, clock and listeners are all injected.', nodes: [
+          { id: 'app', label: 'Caller', kind: 'client' },
+          { id: 'guard', label: 'DependencyGuard', kind: 'service', sub: 'registry + bulkhead' },
+          { id: 'cb', label: 'CircuitBreaker', kind: 'service', sub: 'AtomicReference<Phase>' },
+          { id: 'ph', label: 'Phase', kind: 'service', sub: 'Closed / Open / HalfOpen' },
+          { id: 'tp', label: 'TripPolicy', kind: 'service', sub: 'creates Window' },
+          { id: 'cfg', label: 'Config', kind: 'storage', sub: 'policy, cool-down, trials' },
+          { id: 'clk', label: 'Clock', kind: 'external' },
+          { id: 'lis', label: 'BreakerListener', kind: 'queue', sub: 'Metrics, logs, alerts' },
+          { id: 'bh', label: 'Bulkhead', kind: 'worker', sub: 'Semaphore' }
+        ], edges: [
+          { from: 'app', to: 'guard', label: 'call(dep, action)' },
+          { from: 'guard', to: 'cb', label: 'one per dependency' },
+          { from: 'guard', to: 'bh', label: 'one per dependency' },
+          { from: 'cb', to: 'ph', label: 'delegates, CAS to switch' },
+          { from: 'ph', to: 'tp', label: 'Closed asks for a Window', dashed: true },
+          { from: 'cb', to: 'cfg', label: 'reads' },
+          { from: 'cb', to: 'clk', label: 'now()', dashed: true },
+          { from: 'cb', to: 'lis', label: 'publishes events' }
+        ] },
+        { t: 'diagram', dir: 'LR', caption: 'The transitions. Every arrow is a single compare-and-set on the breaker reference.', nodes: [
+          { id: 'c', label: 'CLOSED', kind: 'service', sub: 'record outcomes' },
+          { id: 'o', label: 'OPEN', kind: 'cache', sub: 'reject, wait for cool-down' },
+          { id: 'h', label: 'HALF_OPEN', kind: 'worker', sub: 'n trial calls' }
+        ], edges: [
+          { from: 'c', to: 'o', label: 'policy says trip' },
+          { from: 'o', to: 'h', label: 'cool-down elapsed' },
+          { from: 'h', to: 'c', label: 'all trials succeed' },
+          { from: 'h', to: 'o', label: 'any trial fails' }
+        ] },
+        { t: 'viz', id: 'circuit-breaker', caption: 'Drive failures into the dependency and watch the breaker open, wait, probe and close.' },
+        { t: 'p', text: "Dependencies point inward. `CircuitBreaker` knows the `Window` interface, not `ConsecutiveFailures`; it knows `Clock`, not `System.nanoTime`. The three phase classes are private inner classes: callers cannot construct a phase or move the breaker into a state the rules forbid." }
+      ]
+    },
+    {
+      id: 'design-patterns-used',
+      title: 'Design patterns used',
+      blocks: [
+        { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
+          ['State ([[patterns-behavioral]])', '`Closed`, `Open`, `HalfOpen` phases', 'Each state has different rules for admitting a call and reacting to a result, and owns different data (a window, a cool-down start, a permit counter). Transitions are creating the next phase object.', 'One class with an enum field and `switch` in every method, with every counter always present and half of them meaningless.'],
+          ['Strategy', '`TripPolicy` / `Window`', 'Consecutive failures and failure rate differ only in how outcomes become a trip decision.', 'A boolean flag `useRate` and two code paths inside CLOSED.'],
+          ['Observer', '`BreakerListener`, `Metrics`', 'Logging, metrics and alerting should not be wired into the breaker. New consumers need no breaker change.', 'The breaker calling a logger and a metrics client directly.'],
+          ['Dependency injection', '`Clock`, `Config`, listeners', 'Tests advance time instantly and swap policies per dependency.', 'Static `System.currentTimeMillis()` and constants.'],
+          ['Registry', '`DependencyGuard`', 'One breaker and one bulkhead per dependency, created lazily and atomically.', 'One global breaker: a sick dependency would block healthy ones.'],
+          ['Decorator-like wrapping', '`breaker.call(() -> bulkhead.call(action))`', 'Cross-cutting protections compose around the real call.', 'Baking the bulkhead into the breaker.']
+        ], caption: 'Patterns, with the rejected alternative.' },
+        { t: 'callout', kind: 'tip', title: 'The detail that makes State work under threads', text: "Each phase instance carries its **own** counters. A transition does not reset shared fields; it installs a brand-new phase object. A thread that still holds the old phase can finish and report its late result, and that report lands on an object no longer installed, so it changes nothing. This removes a whole class of reset-versus-update races." }
+      ]
+    },
+    {
+      id: 'code',
+      title: 'Reference implementation (Java 17)',
+      blocks: [
+        { t: 'p', text: "Single file `Main.java`, compiled with `javac` and run; the blocks below are concatenated in order. There is no global lock: CLOSED uses one atomic counter or a tiny private ring buffer, HALF_OPEN uses a CAS loop on a permit counter, and the state itself is one `AtomicReference`." },
+        { t: 'code', lang: 'java', caption: '1. Vocabulary: states, outcomes, clock, exceptions, listeners and metrics.', code: `import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Function;
+
+enum State { CLOSED, OPEN, HALF_OPEN }
+
+enum Outcome { SUCCESS, FAILURE, IGNORE }
+
+/** Time source. Tests inject ManualClock so nothing ever sleeps. */
+interface Clock { long millis(); }
+
+final class ManualClock implements Clock {
+    private final AtomicLong now = new AtomicLong();
+    public long millis() { return now.get(); }
+    void advance(long ms) { now.addAndGet(ms); }
+}
+
+final class CircuitOpenException extends RuntimeException {
+    CircuitOpenException(String name, State state) { super("circuit '" + name + "' is " + state); }
+}
+
+final class BulkheadFullException extends RuntimeException {
+    BulkheadFullException(String name) { super("bulkhead '" + name + "' is full"); }
+}
+
+/** A caller mistake or business rule, not evidence that the dependency is sick. */
+final class BusinessException extends Exception {
+    BusinessException(String m) { super(m); }
+}
+
+/** Observer: the breaker publishes events, listeners decide what to do with them. */
+interface BreakerListener {
+    default void onTransition(String name, State from, State to) {}
+    default void onCall(String name, Outcome outcome) {}
+    default void onRejected(String name) {}
+}
+
+/** Metrics are just one more listener. LongAdder keeps hot counters cheap under contention. */
+final class Metrics implements BreakerListener {
+    final LongAdder success = new LongAdder(), failure = new LongAdder(),
+                    ignored = new LongAdder(), rejected = new LongAdder(), transitions = new LongAdder();
+    public void onCall(String n, Outcome o) {
+        (o == Outcome.SUCCESS ? success : o == Outcome.FAILURE ? failure : ignored).increment();
+    }
+    public void onRejected(String n) { rejected.increment(); }
+    public void onTransition(String n, State f, State t) { transitions.increment(); }
+    public String toString() {
+        return "ok=" + success + " fail=" + failure + " ignored=" + ignored
+             + " rejected=" + rejected + " transitions=" + transitions;
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '2. Trip policies (Strategy) and configuration.', code: `/** One CLOSED period's bookkeeping. record() returns true when the circuit should open. */
+interface Window { boolean record(boolean success); }
+
+/** Strategy: how a CLOSED breaker decides to trip. A fresh Window is made for each CLOSED period. */
+interface TripPolicy { Window newWindow(); }
+
+/** Variant 1: open after N failures in a row. Lock-free, one atomic counter. */
+final class ConsecutiveFailures implements TripPolicy {
+    private final int threshold;
+    ConsecutiveFailures(int threshold) { this.threshold = threshold; }
+    public Window newWindow() {
+        AtomicInteger streak = new AtomicInteger();
+        return success -> {
+            if (success) { streak.set(0); return false; }
+            return streak.incrementAndGet() >= threshold;
+        };
+    }
+}
+
+/** Variant 2: open when failures reach a percentage of the last size calls (count-based sliding window). */
+final class FailureRate implements TripPolicy {
+    private final int size, minCalls, percent;
+    FailureRate(int size, int minCalls, int percent) {
+        this.size = size; this.minCalls = minCalls; this.percent = percent;
+    }
+    public Window newWindow() {
+        return new Window() {
+            private final boolean[] failed = new boolean[size];   // ring buffer of the last size outcomes
+            private int next, filled, failures;
+            public synchronized boolean record(boolean success) {  // short lock, private to one CLOSED period
+                if (filled == size && failed[next]) failures--;    // the oldest outcome falls out of the window
+                failed[next] = !success;
+                if (!success) failures++;
+                next = (next + 1) % size;
+                if (filled < size) filled++;
+                return filled >= minCalls && failures * 100 >= percent * filled;
+            }
+        };
+    }
+}
+
+record Config(TripPolicy policy, long openMillis, int halfOpenCalls, Function<Throwable, Outcome> classifier) {
+    /** Business errors and bulkhead rejections say nothing about the dependency's health. */
+    static Outcome byType(Throwable t) {
+        return (t instanceof BusinessException || t instanceof BulkheadFullException)
+                ? Outcome.IGNORE : Outcome.FAILURE;
+    }
+    static Config of(TripPolicy policy, long openMillis, int halfOpenCalls) {
+        return new Config(policy, openMillis, halfOpenCalls, Config::byType);
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '3. The breaker and its three phases (State pattern).', code: `final class CircuitBreaker {
+    /** State pattern: each phase object is one state, with its own counters. */
+    private abstract class Phase {
+        abstract State kind();
+        boolean tryAcquire() { return true; }
+        void release() {}                                   // give back an admission that produced no verdict
+        abstract Phase onResult(boolean success);           // the next phase, or null to stay put
+    }
+
+    private final class Closed extends Phase {
+        private final Window window = config.policy().newWindow();
+        State kind() { return State.CLOSED; }
+        Phase onResult(boolean success) { return window.record(success) ? new Open(clock.millis()) : null; }
+    }
+
+    private final class Open extends Phase {
+        private final long openedAt;
+        Open(long openedAt) { this.openedAt = openedAt; }
+        State kind() { return State.OPEN; }
+        boolean tryAcquire() { return false; }
+        Phase onResult(boolean success) { return null; }    // late results of calls admitted earlier are stale
+        boolean cooledDown() { return clock.millis() - openedAt >= config.openMillis(); }
+    }
+
+    private final class HalfOpen extends Phase {
+        private final AtomicInteger permits = new AtomicInteger(config.halfOpenCalls());
+        private final AtomicInteger successes = new AtomicInteger();
+        State kind() { return State.HALF_OPEN; }
+        boolean tryAcquire() {                               // take a permit without ever going below zero
+            for (;;) {
+                int p = permits.get();
+                if (p == 0) return false;
+                if (permits.compareAndSet(p, p - 1)) return true;
+            }
+        }
+        void release() { permits.incrementAndGet(); }
+        Phase onResult(boolean success) {
+            if (!success) return new Open(clock.millis());   // one bad trial call re-opens at once
+            return successes.incrementAndGet() == config.halfOpenCalls() ? new Closed() : null;
+        }
+    }
+
+    private final String name;
+    private final Config config;
+    private final Clock clock;
+    private final List<BreakerListener> listeners = new CopyOnWriteArrayList<>();
+    private final AtomicReference<Phase> phase;
+
+    CircuitBreaker(String name, Config config, Clock clock, List<BreakerListener> shared) {
+        this.name = name; this.config = config; this.clock = clock;
+        this.listeners.addAll(shared);
+        this.phase = new AtomicReference<>(new Closed());
+    }
+
+    void addListener(BreakerListener l) { listeners.add(l); }
+    State state() { return current().kind(); }
+
+    <T> T call(Callable<T> action) throws Exception {
+        Phase p = current();
+        if (!p.tryAcquire()) {
+            for (BreakerListener l : listeners) l.onRejected(name);
+            throw new CircuitOpenException(name, p.kind());
+        }
+        T result;
+        try {
+            result = action.call();
+        } catch (Exception e) {
+            settle(p, config.classifier().apply(e));
+            throw e;
+        } catch (Error e) {
+            p.release();                                     // do not leak a trial permit on OutOfMemoryError etc.
+            throw e;
+        }
+        settle(p, Outcome.SUCCESS);
+        return result;
+    }
+
+    /** Fallback receives the cause: CircuitOpenException when short-circuited, else what the call threw. */
+    <T> T execute(Callable<T> action, Function<Throwable, T> fallback) {
+        try { return call(action); } catch (Exception e) { return fallback.apply(e); }
+    }
+
+    private Phase current() {
+        Phase p = phase.get();
+        if (p instanceof CircuitBreaker.Open o && o.cooledDown()) {   // lazy OPEN -> HALF_OPEN, no timer thread
+            transition(o, new HalfOpen());
+            p = phase.get();
+        }
+        return p;
+    }
+
+    private void settle(Phase p, Outcome outcome) {
+        for (BreakerListener l : listeners) l.onCall(name, outcome);
+        if (outcome == Outcome.IGNORE) { p.release(); return; }
+        Phase next = p.onResult(outcome == Outcome.SUCCESS);
+        if (next != null) transition(p, next);
+    }
+
+    /** The only place state changes. Exactly one racing thread wins the CAS and publishes the event. */
+    private boolean transition(Phase from, Phase to) {
+        if (!phase.compareAndSet(from, to)) return false;
+        for (BreakerListener l : listeners) l.onTransition(name, from.kind(), to.kind());
+        return true;
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '4. Bulkhead and the per-dependency registry.', code: `/** Bulkhead: a fixed number of concurrent slots per dependency. */
+final class Bulkhead {
+    private final String name;
+    private final Semaphore slots;
+    Bulkhead(String name, int maxConcurrent) { this.name = name; this.slots = new Semaphore(maxConcurrent); }
+    <T> T call(Callable<T> action) throws Exception {
+        if (!slots.tryAcquire()) throw new BulkheadFullException(name);
+        try { return action.call(); } finally { slots.release(); }
+    }
+}
+
+/** One breaker and one bulkhead per dependency, created lazily and atomically. */
+final class DependencyGuard {
+    private final ConcurrentHashMap<String, CircuitBreaker> breakers = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Bulkhead> bulkheads = new ConcurrentHashMap<>();
+    private final Function<String, Config> configFor;
+    private final Clock clock;
+    private final List<BreakerListener> shared;
+    private final int bulkheadSize;
+
+    DependencyGuard(Function<String, Config> configFor, Clock clock, int bulkheadSize, List<BreakerListener> shared) {
+        this.configFor = configFor; this.clock = clock; this.bulkheadSize = bulkheadSize; this.shared = shared;
+    }
+    CircuitBreaker breaker(String dep) {
+        return breakers.computeIfAbsent(dep, d -> new CircuitBreaker(d, configFor.apply(d), clock, shared));
+    }
+    <T> T call(String dep, Callable<T> action) throws Exception {
+        Bulkhead b = bulkheads.computeIfAbsent(dep, d -> new Bulkhead(d, bulkheadSize));
+        return breaker(dep).call(() -> b.call(action));      // breaker outside, bulkhead inside
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '5. Driver: every flow, with a ManualClock, and the multithreaded cases.', code: `public class Main {
+    static void check(boolean ok, String what) {
+        if (!ok) throw new AssertionError(what);
+        System.out.println("ok   " + what);
+    }
+    static String boom() throws Exception { throw new TimeoutException("slow"); }
+
+    public static void main(String[] args) throws Exception {
+        // 1. Consecutive failures trip, fallback serves, cool-down, trial calls close it.
+        ManualClock clock = new ManualClock();
+        Metrics metrics = new Metrics();
+        List<String> events = new CopyOnWriteArrayList<>();
+        BreakerListener log = new BreakerListener() {
+            public void onTransition(String n, State f, State t) { events.add(f + "->" + t); }
+        };
+        CircuitBreaker cb = new CircuitBreaker("pay", Config.of(new ConsecutiveFailures(3), 5_000, 2),
+                clock, List.of(metrics, log));
+        for (int i = 0; i < 3; i++) cb.execute(Main::boom, t -> "cached");
+        check(cb.state() == State.OPEN, "3 consecutive failures open the circuit");
+        check("cached".equals(cb.execute(() -> "live", t -> "cached")), "open circuit serves the fallback");
+        check(metrics.rejected.sum() == 1, "rejected call counted, remote never invoked");
+        clock.advance(4_999);
+        check(cb.state() == State.OPEN, "still open 1 ms before the cool-down ends");
+        clock.advance(1);
+        check(cb.state() == State.HALF_OPEN, "cool-down over: HALF_OPEN without any sleep");
+        cb.call(() -> "t1");
+        check(cb.state() == State.HALF_OPEN, "one of two trial successes is not enough");
+        cb.call(() -> "t2");
+        check(cb.state() == State.CLOSED, "two trial successes close the circuit");
+
+        // 2. A failed trial call re-opens immediately and restarts the cool-down.
+        for (int i = 0; i < 3; i++) cb.execute(Main::boom, t -> "x");
+        clock.advance(5_000);
+        cb.execute(Main::boom, t -> "x");
+        check(cb.state() == State.OPEN, "failed trial re-opens");
+        check(events.toString().equals("[CLOSED->OPEN, OPEN->HALF_OPEN, HALF_OPEN->CLOSED, CLOSED->OPEN, OPEN->HALF_OPEN, HALF_OPEN->OPEN]"),
+                "listener saw every transition: " + events);
+
+        // 3. Failure-rate window: 50 percent of the last 4 calls, at least 4 calls.
+        CircuitBreaker rate = new CircuitBreaker("search", Config.of(new FailureRate(4, 4, 50), 1_000, 1),
+                clock, List.of());
+        rate.execute(() -> "a", t -> "x");
+        rate.execute(Main::boom, t -> "x");
+        rate.execute(() -> "b", t -> "x");
+        check(rate.state() == State.CLOSED, "below minimum calls the rate is not evaluated");
+        rate.execute(Main::boom, t -> "x");
+        check(rate.state() == State.OPEN, "2 of 4 failed = 50 percent, opens");
+
+        // 4. Business errors neither trip the breaker nor count as health.
+        CircuitBreaker biz = new CircuitBreaker("users", Config.of(new ConsecutiveFailures(2), 1_000, 1),
+                clock, List.of(metrics));
+        for (int i = 0; i < 5; i++) {
+            try { biz.call(() -> { throw new BusinessException("insufficient funds"); }); } catch (BusinessException ignored) { }
+        }
+        check(biz.state() == State.CLOSED, "five business errors leave the circuit closed");
+
+        // 5. Race: 64 threads all fail at once; exactly one wins the CLOSED -> OPEN transition.
+        Metrics raceMetrics = new Metrics();
+        CircuitBreaker race = new CircuitBreaker("race", Config.of(new ConsecutiveFailures(5), 60_000, 1),
+                clock, List.of(raceMetrics));
+        ExecutorService pool = Executors.newFixedThreadPool(64);
+        CountDownLatch go = new CountDownLatch(1), done = new CountDownLatch(64);
+        for (int i = 0; i < 64; i++) pool.submit(() -> {
+            try { go.await(); race.call(() -> { throw new IOException("down"); }); }
+            catch (Exception expected) { } finally { done.countDown(); }
+        });
+        go.countDown(); done.await();
+        check(race.state() == State.OPEN && raceMetrics.transitions.sum() == 1, "64 racing failures, one transition: " + raceMetrics);
+        check(raceMetrics.failure.sum() + raceMetrics.rejected.sum() == 64, "every call is either a failure or a rejection");
+
+        // 6. HALF_OPEN admits exactly halfOpenCalls concurrent trials; the rest are rejected.
+        CountDownLatch rejected = new CountDownLatch(17), release = new CountDownLatch(1);
+        AtomicInteger admitted = new AtomicInteger();
+        BreakerListener countRejects = new BreakerListener() { public void onRejected(String n) { rejected.countDown(); } };
+        CircuitBreaker half = new CircuitBreaker("half", Config.of(new ConsecutiveFailures(1), 1_000, 3),
+                clock, List.of(countRejects));
+        half.execute(Main::boom, t -> "x");
+        clock.advance(1_000);
+        CountDownLatch finished = new CountDownLatch(20);
+        for (int i = 0; i < 20; i++) pool.submit(() -> {
+            try { half.call(() -> { admitted.incrementAndGet(); release.await(); return "ok"; }); }
+            catch (Exception expected) { } finally { finished.countDown(); }
+        });
+        rejected.await();
+        check(admitted.get() == 3, "3 of 20 concurrent callers got a trial slot");
+        release.countDown(); finished.await();
+        check(half.state() == State.CLOSED, "the 3 trial successes closed it");
+
+        // 7. Per-dependency isolation and the bulkhead.
+        DependencyGuard guard = new DependencyGuard(d -> Config.of(new ConsecutiveFailures(2), 1_000, 1), clock, 2, List.of());
+        for (int i = 0; i < 2; i++) guard.breaker("payments").execute(Main::boom, t -> "x");
+        check(guard.breaker("payments").state() == State.OPEN && guard.breaker("search").state() == State.CLOSED,
+                "payments open, search unaffected");
+        CountDownLatch full = new CountDownLatch(4), hold = new CountDownLatch(1), fin = new CountDownLatch(6);
+        AtomicInteger inside = new AtomicInteger(), turnedAway = new AtomicInteger();
+        for (int i = 0; i < 6; i++) pool.submit(() -> {
+            try { guard.call("search", () -> { inside.incrementAndGet(); hold.await(); return 1; }); }
+            catch (BulkheadFullException e) { turnedAway.incrementAndGet(); full.countDown(); }
+            catch (Exception e) { } finally { fin.countDown(); }
+        });
+        full.await();
+        check(inside.get() == 2 && turnedAway.get() == 4, "bulkhead of 2: 2 inside, 4 turned away");
+        hold.countDown(); fin.await();
+        check(guard.breaker("search").state() == State.CLOSED, "bulkhead rejections did not trip the breaker");
+        pool.shutdown();
+        check(pool.awaitTermination(5, TimeUnit.SECONDS), "pool drained");
+        System.out.println("metrics: " + metrics);
+    }
+}` },
+        { t: 'p', text: "Output of the run (abridged): the race case prints `64 racing failures, one transition: ok=0 fail=6 ignored=0 rejected=58 transitions=1`. Six calls failed rather than five because a few threads had already been admitted before the fifth failure tripped the circuit; their late results hit the old phase and were harmlessly counted. The count of failures plus rejections is always 64, and the transition count is always exactly one." },
+        { t: 'callout', kind: 'note', title: 'Why OPEN to HALF_OPEN happens lazily', text: "`current()` checks the cool-down whenever a call arrives, so no timer thread exists and tests need no scheduler. The cost: a breaker nobody calls stays OPEN in a status page until the next call. [Resilience4j](https://resilience4j.readme.io/docs/circuitbreaker) exposes the same choice as a setting: automatic transition uses a background thread, otherwise the transition happens only when a call is made." }
+      ]
+    },
+    {
+      id: 'flows',
+      title: 'Flows',
+      blocks: [
+        { t: 'sequence', caption: 'Tripping, rejecting, and recovering through HALF_OPEN (threshold 3, cool-down 5 s, 2 trial calls).', actors: [
+          { id: 'a', label: 'Caller' }, { id: 'cb', label: 'CircuitBreaker' }, { id: 'p', label: 'Phase' }, { id: 'd', label: 'Dependency' }, { id: 'l', label: 'Listeners' }
+        ], steps: [
+          { from: 'a', to: 'cb', text: 'call() x3, each fails' },
+          { from: 'cb', to: 'd', text: 'invoke action', note: 'CLOSED admits everything' },
+          { from: 'd', to: 'cb', text: 'TimeoutException', dashed: true },
+          { from: 'cb', to: 'p', text: 'onResult(false)', note: 'third failure: policy says trip' },
+          { from: 'cb', to: 'cb', text: 'CAS Closed to Open', note: 'one winner' },
+          { from: 'cb', to: 'l', text: 'onTransition(CLOSED, OPEN)' },
+          { from: 'a', to: 'cb', text: 'call()' },
+          { from: 'cb', to: 'a', text: 'CircuitOpenException or fallback', dashed: true, note: 'dependency never touched' },
+          { from: 'a', to: 'cb', text: 'call() after 5 s', note: 'clock.advance(5000) in tests' },
+          { from: 'cb', to: 'cb', text: 'CAS Open to HalfOpen', note: 'lazy, inside current()' },
+          { from: 'cb', to: 'd', text: 'trial call 1 and 2' },
+          { from: 'd', to: 'cb', text: 'success', dashed: true },
+          { from: 'cb', to: 'cb', text: 'CAS HalfOpen to Closed', note: 'second success completes the trial' },
+          { from: 'cb', to: 'l', text: 'onTransition(HALF_OPEN, CLOSED)' }
+        ] },
+        { t: 'sequence', caption: 'A trial call fails: the breaker re-opens at once and the cool-down restarts from now.', actors: [
+          { id: 'a', label: 'Caller' }, { id: 'cb', label: 'CircuitBreaker' }, { id: 'h', label: 'HalfOpen' }, { id: 'd', label: 'Dependency' }
+        ], steps: [
+          { from: 'a', to: 'cb', text: 'call()' },
+          { from: 'cb', to: 'h', text: 'tryAcquire()', note: 'permit taken by CAS loop' },
+          { from: 'cb', to: 'd', text: 'trial call' },
+          { from: 'd', to: 'cb', text: 'IOException', dashed: true },
+          { from: 'cb', to: 'h', text: 'onResult(false)' },
+          { from: 'h', to: 'cb', text: 'new Open(now)', dashed: true },
+          { from: 'cb', to: 'cb', text: 'CAS HalfOpen to Open' },
+          { from: 'cb', to: 'a', text: 'rethrow or fallback', dashed: true }
+        ] }
+      ]
+    },
+    {
+      id: 'extensibility',
+      title: 'Extensibility',
+      blocks: [
+        { t: 'table', head: ['Change', 'What you touch', 'What stays closed to modification'], rows: [
+          ['Time-based sliding window (last 10 seconds)', 'A new `TripPolicy` whose `Window` buckets outcomes by `clock` time', '`CircuitBreaker`, the phases, listeners'],
+          ['Trip on slow calls, not only errors', 'Measure duration in `call`, classify a call over a threshold as FAILURE or a new SLOW outcome', 'Phases and policies that only see success or failure'],
+          ['Forced open or disabled mode for operators', 'Two new phase classes (`ForcedOpen`, `Disabled`) and two public methods that CAS into them', 'Existing phases'],
+          ['Exponential cool-down for flapping dependencies', 'A cool-down computed from a count held in the previous `Open` phase', 'Callers'],
+          ['Alerting', 'A new `BreakerListener`', 'The breaker; the listener list is already open for extension'],
+          ['Different failure rules per dependency', 'A different `Config` from the `configFor` function', 'The registry']
+        ], caption: 'Open/closed in practice.' },
+        { t: 'p', text: "The extension that most often shows up in interviews is the time-based window. It is a pure addition: implement `Window.record` with time buckets, return a different `TripPolicy` from the config function, and nothing else changes. That is the payoff of making the trip rule a strategy created fresh for each CLOSED period." }
+      ]
+    },
+    {
+      id: 'concurrency',
+      title: 'Concurrency: the races and the fixes',
+      blocks: [
+        { t: 'p', text: "The breaker is called from many request threads and must stay cheap. The rule that guides every decision below: **never hold a lock while the protected call runs**, and keep each shared structure as small as possible. For general background see [[concurrency-basics]]." },
+        { t: 'table', head: ['Race', 'What goes wrong', 'Fix in this design'], rows: [
+          ['Many threads trip at once', "64 threads see the fifth failure. Each 'switches to OPEN', so the open timestamp is overwritten repeatedly, OPEN events are published 64 times, and a naive counter reset can wipe the next period's data.", "Transitions are `AtomicReference.compareAndSet(oldPhase, newPhase)`. Only the thread whose expected value still matches wins, and only the winner publishes the event. The rest see `false` and move on."],
+          ['Check-then-act on OPEN to HALF_OPEN', "Two threads both notice the cool-down has passed and both start a half-open period; the trial budget is doubled or counters are reset twice.", "Same CAS: `transition(o, new HalfOpen())`. The loser re-reads `phase.get()` and uses the winner's phase."],
+          ['HALF_OPEN admits too many trial calls', "Read permits (1), two threads both see 1, both proceed. The recovering dependency receives a burst, which is exactly what the trial phase exists to prevent.", "CAS loop on `permits`: decrement only if the value read is still current and above zero."],
+          ['Stale results', "A call admitted while CLOSED finishes after the circuit is already OPEN. Its failure is counted into the new period or its success closes a circuit that should stay open.", "Results are reported to the phase object the call was admitted under. After a transition that object is no longer installed; its `onResult` returns a transition that fails the CAS. State per phase, not shared mutable fields."],
+          ['Lost updates in the failure-rate window', "Two threads write the same ring slot, or the failure count and the filled count disagree.", "The ring buffer methods are `synchronized` on the window object. The critical section is a few array operations, held only by calls of one dependency's current CLOSED period; it is not a global lock and never spans the call."],
+          ['Listener cost on the hot path', "A slow listener (network, logging) runs on the caller's thread.", "Listeners are called inline in this code to keep it simple. Production rule: listeners must be non-blocking, or hand events to a queue. `CopyOnWriteArrayList` gives lock-free iteration over a snapshot, which suits a list read constantly and changed rarely."]
+        ], caption: 'Race conditions and their fixes.' },
+        { t: 'h', text: 'Why a CAS on a phase object and not a lock' },
+        { t: 'p', text: "A `synchronized` method around `onResult` would be correct and shorter. It would also serialise every outcome report of a dependency and make the 'who announces the transition' question depend on lock order. The CAS version has no waiting, gives a clear winner, and falls out of the State pattern for free because the next state is already a value. The trade-off is that you must reason about stale phase objects, which the table above covers. Say this out loud in the interview: it shows you considered the simpler option." },
+        { t: 'p', text: "The [AtomicReference](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicReference.html) class provides the atomic conditional update used here. [ConcurrentHashMap.computeIfAbsent](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html) is how the registry guarantees one breaker per dependency name, so keep the mapping function cheap and free of calls back into the map." },
+        { t: 'callout', kind: 'warn', title: 'Make the close decision unique', text: "The close decision relies on `successes.incrementAndGet() == halfOpenCalls`. With several threads, exactly one sees the final value, so exactly one builds the `Closed` phase. Using `>=` instead of `==` would let several threads each attempt a transition; the CAS would still protect state, but it is cleaner to make the decision unique at its source." }
+      ]
+    },
+    {
+      id: 'followups',
+      title: 'Follow-up questions',
+      blocks: [
+        { t: 'h', text: 'What counts as a failure?' },
+        { t: 'p', text: "The breaker measures **the health of the dependency**, not whether the caller got what it wanted. Counting rules, in the order I would defend them:" },
+        { t: 'list', ordered: false, items: [
+          "**Timeouts, connection refused, connection reset, 5xx, 503/429 from the dependency**: failures. They say the dependency or the path to it is unhealthy.",
+          "**Business errors** (validation failed, insufficient funds, item not found, 4xx caused by the caller): not failures. The dependency answered correctly. Counting them would let a burst of bad user input open the circuit for everyone. In the code they are classified IGNORE, which neither adds to the failure count nor to the success count, so a stream of them cannot also reset a consecutive-failure streak by looking like success. [Resilience4j documents the same three-way split](https://resilience4j.readme.io/docs/circuitbreaker): recorded exceptions count as failures, ignored exceptions count as neither.",
+          "**Timeouts are the subtle one.** A call that exceeds your deadline is a failure for the breaker even though the dependency may eventually answer; the deadline belongs to the caller and is the thing that frees your threads (see [[timeouts-load-shedding]]). Without a timeout, a hung call never reports an outcome and the breaker is blind. Set the call timeout first, then the breaker.",
+          "**Slow-but-successful calls** do not trip a plain error-based breaker even though they exhaust threads. Add a slow-call classification (duration above a threshold counts as a failure) when latency, not errors, is the dependency's usual way of dying.",
+          "**Bulkhead rejections** are local and must not count against the dependency: IGNORE, as in `Config.byType`."
+        ] },
+        { t: 'h', text: 'One breaker per dependency, and the bulkhead' },
+        { t: 'p', text: "A single shared breaker means a failing recommendations call can open the circuit for checkout. Key the breaker by the thing that fails together: a service, or a service plus an operation if one endpoint is far slower than the rest. Too fine a grain (per URL, per user) leaves each breaker with too few calls to judge, which is why the failure-rate policy has a minimum number of calls." },
+        { t: 'p', text: "The **bulkhead** answers a different question. The breaker reacts after failures have been observed; the bulkhead limits damage while they are still unobserved. A semaphore of N permits caps how many threads can be inside one dependency, so a slow payments call can take at most N threads and the rest of the pool keeps serving search. The [Azure architecture guide on the Bulkhead pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead) describes the same isolation idea: partition resources so one failing part does not take the rest down. The semaphore flavour is cheap and runs on the caller's thread; a dedicated thread pool per dependency adds a queue and true timeout control at the price of context switches. In the code the breaker wraps the bulkhead, so the breaker sees a bulkhead rejection as an IGNORE outcome and a full bulkhead does not open the circuit." },
+        { t: 'h', text: 'How does this combine with retries?' },
+        { t: 'p', text: "Retries sit outside the breaker so that every attempt asks the breaker for permission, and a `CircuitOpenException` must be classified as non-retryable. Otherwise the retry loop hammers an open circuit and burns the backoff budget for nothing. Backoff and jitter details are in [[retries-backoff-jitter]]; the retry count also multiplies load on a struggling dependency, which is exactly the load the breaker is meant to withdraw." },
+        { t: 'h', text: 'What should the fallback do?' },
+        { t: 'list', ordered: false, items: [
+          "Serve a cached or default value (recommendations: a generic list), queue the work for later (email), or fail fast with a clear message (payment).",
+          "A fallback must not call another unreliable dependency without its own breaker, or the failure just moves.",
+          "A fallback that returns stale data is a product decision; say so, and expose it in metrics so it is visible."
+        ] },
+        { t: 'h', text: 'Should breaker state be shared across instances?' },
+        { t: 'p', text: "Usually no. Each instance learns from its own traffic within seconds, local state costs nothing on the call path, and a shared store adds a network hop to a mechanism whose purpose is to avoid slow network hops. The downside is that N instances each spend their own trial calls. If you need a fleet-wide view, publish transitions through the listener to the monitoring system (see [[observability]]) rather than reading shared state on every call." },
+        { t: 'h', text: 'How do I test it without sleeping?' },
+        { t: 'p', text: "Inject a clock. The driver advances `ManualClock` by 4,999 ms and asserts OPEN, then by 1 ms and asserts HALF_OPEN. For concurrency, use latches rather than sleeps: the driver waits on a `CountDownLatch` that the listener counts down once per rejection, so the assertion runs as soon as the 17 rejected callers are known to be done." },
+        { t: 'h', text: 'Circuit breaker vs rate limiter' },
+        { t: 'p', text: "A rate limiter ([[lld-rate-limiter]]) protects **your** service from too many callers and decides from request volume. A circuit breaker protects **your callers' threads** from a failing dependency and decides from outcomes. They compose: limit inbound traffic, break on outbound failures." }
+      ]
+    },
+    {
+      id: 'sde2-bar',
+      title: 'The SDE-2 bar',
+      blocks: [
+        { t: 'compare', title: 'Adequate vs strong answer', items: [
+          { name: 'Adequate', pros: ['Three states with correct transitions', 'Failure counter and a timestamp', 'Works in a single-threaded demo'], cons: ['State as an enum with shared mutable fields', 'Counter resets race with in-flight calls', 'Uses `Thread.sleep` in tests', 'Every exception counts as a failure'], useWhen: 'A first pass at the whiteboard.' },
+          { name: 'Strong', pros: ['State pattern with per-phase data and one CAS per transition', 'Names the trip race and explains why exactly one thread publishes the event', 'Bounded trial calls in HALF_OPEN via a CAS loop', 'Clock injection and latch-based concurrent tests', 'Failure classification, per-dependency breakers, bulkhead and retry interplay'], cons: ['Spends time on extensions before the core is solid (avoid)'], useWhen: 'The target for an SDE-2 round.' }
+        ] },
+        { t: 'callout', kind: 'sde2', title: 'Sixty-second spoken version', text: "A breaker has three states. CLOSED lets calls through and records outcomes; when the trip policy fires, it moves to OPEN, where calls are rejected instantly. After a cool-down it moves to HALF_OPEN and admits a few trial calls: all succeed and it closes, one fails and it reopens. I model each state as an object with its own counters and keep the current one in an AtomicReference, so a transition is one compare-and-set and only one thread announces it. The trip rule is a strategy, time is an injected clock, observers get events, and each dependency gets its own breaker plus a bulkhead." },
+        { t: 'list', ordered: false, items: [
+          "Say what you count as a failure before anyone asks.",
+          "Say which part is lock-free and which part has a tiny lock, and why.",
+          "Mention that the breaker is half of a pair: timeouts bound a call, the breaker stops starting new ones, retries must respect it.",
+          "Offer the extension (time-based window, slow calls) only after the core compiles in your head."
+        ] }
+      ]
+    }
+  ],
+  takeaways: [
+    "A circuit breaker has three states: CLOSED (record outcomes), OPEN (reject instantly, wait out a cool-down), HALF_OPEN (admit a few trial calls; all succeed to close, one failure re-opens).",
+    "Model each state as its own object with its own counters. A transition installs a new object, so late results from earlier calls land on an object that is no longer current and cannot corrupt the new period.",
+    "Keep the current state in an AtomicReference and move it with compareAndSet. Many threads can trip it at once, but only one wins and only the winner publishes the transition.",
+    "Make the trip rule a Strategy (consecutive failures, or failure rate over a count-based window with a minimum number of calls) and create a fresh window for every CLOSED period.",
+    "Count dependency health, not user mistakes: timeouts and server errors are failures; validation and business errors are ignored. A call without a timeout never reports, so set the timeout first.",
+    "Inject a Clock so tests advance time instantly, and use latches instead of sleeps for concurrent tests.",
+    "One breaker per dependency, plus a bulkhead (semaphore) to cap concurrent calls. Bulkhead rejections must not trip the breaker.",
+    "Retries go outside the breaker and must treat the open-circuit exception as non-retryable."
+  ],
+  interviewQuestions: [
+    { q: 'Hundreds of threads fail at the same instant. What race exists in your circuit breaker and how do you prevent it?', level: 'SDE-2', hint: 'Think about who changes the state and who announces it.', answer: [
+      'Without protection every thread that sees the threshold crossed performs the CLOSED to OPEN switch: repeated writes of the open timestamp, duplicate events, counter resets that corrupt a new period.',
+      'Fix: the state is one AtomicReference to a phase object; a transition is compareAndSet(old, new). Exactly one thread wins and publishes the event.',
+      'Calls already admitted still finish and report. They report to the old phase object, which is no longer installed, so they cannot affect the new period.',
+      'Test it: 64 threads, all failing, assert transition count is exactly one.'
+    ] },
+    { q: 'How do you limit HALF_OPEN to N trial calls under concurrency?', level: 'SDE-2', hint: 'Check-then-decrement is not atomic.', answer: [
+      'Keep a permit counter in the HalfOpen phase. A plain read followed by a decrement lets several threads read the same value.',
+      'Use a CAS loop: read p, return false if zero, otherwise compareAndSet(p, p-1) and retry on failure; or use a Semaphore.tryAcquire.',
+      'If a trial call produces no verdict (ignored exception), give the permit back so the phase cannot stall.',
+      'Close only when the Nth success arrives; use an atomic counter so exactly one thread builds the Closed phase.'
+    ] },
+    { q: 'What should count as a failure? Should a timeout? A 404? An IllegalArgumentException?', level: 'SDE-2', hint: 'The breaker measures the dependency, not the user.', answer: [
+      'Count what indicates the dependency or network is unhealthy: timeouts, connection errors, 5xx, explicit overload responses.',
+      'Do not count caller mistakes or business outcomes: 404 for a missing item, validation failures, insufficient funds. Otherwise bad input opens the circuit for everyone.',
+      'Make the classification a pluggable function returning success, failure or ignore; ignore means neither counter moves.',
+      'A timeout counts as a failure, and the timeout itself is what lets the breaker see anything at all.'
+    ] },
+    { q: 'Failure-count threshold or failure-rate threshold: which would you ship, and what are the traps?', level: 'SDE-2', hint: 'Low traffic and high traffic behave differently.', answer: [
+      'Consecutive-failure counting is simple and fast to react, but a single success resets it, so a dependency failing 80 percent of the time may never trip it.',
+      'A rate over a sliding window catches partial failure, but needs a minimum number of calls; otherwise 1 failure out of 1 call is a 100 percent rate and opens the circuit on noise.',
+      'Count-based windows are easy to make deterministic in tests; time-based windows handle uneven traffic better and cost more to implement.',
+      'Default to the rate policy for high-traffic dependencies and consecutive failures for low-traffic ones.'
+    ] },
+    { q: 'How do circuit breaker, bulkhead, timeout and retry fit together?', level: 'SDE-2', hint: 'Each one bounds a different resource.', answer: [
+      'Timeout bounds how long one call may hold a thread. Without it the breaker receives no outcomes.',
+      'Bulkhead bounds how many threads one dependency may hold at once, before any failure has been observed.',
+      'Breaker stops new calls after enough failures, and re-tests with a few trial calls.',
+      'Retry wraps the breaker so each attempt is checked; the open-circuit exception is not retried; backoff with jitter spreads the load.'
+    ] }
+  ],
+  quiz: [
+    {
+      q: 'The payments dependency starts timing out. 200 request threads each fail within a few milliseconds, with a consecutive-failure threshold of 5. Which design guarantees the circuit opens once, with one OPEN event?',
+      options: [
+        'Mark the state field volatile and have each failing thread set it to OPEN',
+        'Hold the current phase in an AtomicReference and switch it with compareAndSet(oldPhase, newPhase), publishing the event only if the CAS succeeds',
+        'Use a synchronized block around the whole protected call so failures arrive one at a time',
+        'Reset the failure counter to zero after each thread sets OPEN'
+      ],
+      answer: 1,
+      explain: "A volatile write is visible but not exclusive: all 200 threads would write OPEN and announce it. Synchronizing the call itself serialises the dependency and destroys concurrency, the opposite of what you want while it is failing. Resetting the counter is part of the race, not the cure. Only a CAS tells exactly one thread it won."
+    },
+    {
+      q: 'The cool-down has elapsed and 20 threads call at once. The config says 3 trial calls. In a version that reads the permit count into a local, checks it is above zero, then decrements, how many calls can reach the recovering dependency?',
+      options: [
+        'Exactly 3, because the check enforces the limit',
+        'Exactly 1, because HALF_OPEN is single-flight by definition',
+        'Zero, because a transition to HALF_OPEN rejects the calls that triggered it',
+        'Possibly more than 3, because several threads can read the same value before any decrement lands'
+      ],
+      answer: 3,
+      explain: "Check-then-act is not atomic. Two threads can both read 1, both pass the check and both proceed. The fix is a CAS loop (or Semaphore.tryAcquire) so the decrement and the check are one step. The trial limit exists to protect a fragile dependency, so over-admitting defeats its purpose."
+    },
+    {
+      q: 'Users submit a burst of orders with invalid coupon codes; the downstream service answers each quickly with a validation error. What should the breaker do?',
+      options: [
+        'Count them as failures: an error is an error',
+        'Count them as successes so they reset any failure streak',
+        'Classify them as ignored: the dependency is healthy, so neither failure nor success is recorded',
+        'Open the circuit for a short time to protect the service from bad input'
+      ],
+      answer: 2,
+      explain: "The dependency did its job. Counting the errors as failures lets user input open the circuit for everyone. Counting them as successes is subtler but still wrong: a stream of fast validation errors could keep resetting a real failure streak and hide an outage. Ignore means neither counter moves. Protection from abusive input is a rate limiter's job."
+    },
+    {
+      q: 'Your test suite sleeps 5 seconds to wait for the cool-down. Builds are slow and sometimes flaky on loaded CI machines. What is the right fix?',
+      options: [
+        'Reduce the cool-down to 50 ms in tests and keep sleeping',
+        'Run the tests in parallel so the sleeps overlap',
+        'Inject a Clock interface; tests use a ManualClock and call advance(5000)',
+        'Mock the breaker so the state is set directly by the test'
+      ],
+      answer: 2,
+      explain: "A shorter sleep is still timing-dependent and still flaky. Parallel tests overlap the waiting but do not remove it. Mocking the breaker stops testing the breaker. An injected clock makes time an input, so the test is exact and instant."
+    },
+    {
+      q: 'The breaker for the product-search dependency is configured with failure-rate 50 percent over the last 10 calls and no minimum call count. The service has just restarted and the first call fails. What happens?',
+      options: [
+        'The circuit opens, because 1 of 1 calls is a 100 percent failure rate',
+        'Nothing: a rate cannot be computed from one call',
+        'The circuit moves to HALF_OPEN to confirm the failure',
+        'The call is retried automatically by the breaker'
+      ],
+      answer: 0,
+      explain: "With no minimum, one early failure is a 100 percent rate and trips the circuit on noise. That is why the failure-rate policy takes a minimum number of calls before evaluating, and why the demo shows a rate of 50 percent with only 3 calls staying CLOSED."
+    },
+    {
+      q: 'Your retry loop sits inside the breaker call and retries on any exception, 3 times, with backoff. The circuit is OPEN. What does a caller experience?',
+      options: [
+        'One fast failure, because OPEN is checked once',
+        'The retry loop closes the circuit by trying',
+        'The breaker queues the three attempts for later',
+        'Three rejected attempts plus the backoff delays: the retry loop keeps knocking on a door the breaker already shut'
+      ],
+      answer: 3,
+      explain: "Retries should wrap the breaker so each attempt consults it, and the open-circuit exception must be non-retryable. Otherwise callers pay backoff delay to learn nothing new. Retry attempts also add load that the breaker is trying to remove from the dependency."
+    }
+  ],
+  flashcards: [
+    { front: 'Three states of a circuit breaker', back: 'CLOSED: calls pass and outcomes are recorded. OPEN: calls are rejected immediately for a cool-down. HALF_OPEN: a limited number of trial calls decide whether to close or re-open.' },
+    { front: 'Why make each state a separate object?', back: 'Each state has different rules and different data. A transition installs a new object, so late results from earlier calls hit a stale object and cannot corrupt the new period.' },
+    { front: 'How is a transition made atomic?', back: 'The breaker holds one AtomicReference to the current phase. A transition is compareAndSet(old, new); only the winner publishes the event.' },
+    { front: 'What happens when a HALF_OPEN trial call fails?', back: 'The breaker goes straight back to OPEN and restarts the cool-down. One bad probe is enough evidence.' },
+    { front: 'Why does a failure-rate policy need a minimum number of calls?', back: 'Otherwise one failure out of one call is 100 percent and trips the circuit on noise.' },
+    { front: 'Business error vs failure', back: 'A business error (validation, not found) means the dependency answered correctly. Classify it as ignored: neither a failure nor a success.' },
+    { front: 'Why inject a Clock?', back: 'Time becomes an input: tests advance it by calling advance(ms), with no sleeping and no flakiness.' },
+    { front: 'Bulkhead vs circuit breaker', back: 'The bulkhead caps concurrent calls to a dependency before failures are seen. The breaker stops new calls after failures have been seen. Use both.' },
+    { front: 'Where do retries go relative to the breaker?', back: 'Outside it, so each attempt asks permission. The open-circuit exception must be non-retryable.' },
+    { front: 'Why not one global breaker?', back: 'A failure in one dependency would block calls to healthy ones. Key breakers by dependency (or dependency plus operation).' }
+  ],
+  resources: [
+    { title: 'CircuitBreaker (bliki)', url: 'https://martinfowler.com/bliki/CircuitBreaker.html', type: 'article', author: 'Martin Fowler', why: 'The shortest clear explanation of the pattern, with a small worked implementation that grows from a counter to a self-resetting breaker.', free: true },
+    { title: 'Circuit Breaker pattern', url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker', type: 'docs', author: 'Microsoft Azure Architecture Center', why: 'States, the time-out that moves OPEN to HALF_OPEN, and the limited trial requests.', free: true },
+    { title: 'Bulkhead pattern', url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead', type: 'docs', author: 'Microsoft Azure Architecture Center', why: 'Resource isolation per consumer or dependency, the companion to the breaker.', free: true },
+    { title: 'Resilience4j CircuitBreaker', url: 'https://resilience4j.readme.io/docs/circuitbreaker', type: 'docs', author: 'Resilience4j', why: 'A production library to compare your design with: count-based and time-based windows, minimum calls, trial calls, ignored exceptions.', free: true }
+  ],
+  viz: ['circuit-breaker'],
+  checked: '2026-12-15',
+  sources: [
+    { title: 'CircuitBreaker (Martin Fowler)', url: 'https://martinfowler.com/bliki/CircuitBreaker.html', supports: 'The breaker wraps the protected call, trips when failures reach a threshold so further calls fail without the call being made, and can self-reset by trying a call after an interval.' },
+    { title: 'Circuit Breaker pattern (Azure Architecture Center)', url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker', supports: 'Open state moves to half-open when a time-out expires, and half-open lets a limited number of requests through.' },
+    { title: 'Bulkhead pattern (Azure Architecture Center)', url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead', supports: 'Isolating elements into pools so one failing part does not cascade.' },
+    { title: 'Resilience4j CircuitBreaker', url: 'https://resilience4j.readme.io/docs/circuitbreaker', supports: 'Count-based and time-based sliding windows, minimum number of calls, permitted calls in half-open, ignored exceptions counting as neither failure nor success, and automatic versus on-call transition to half-open.' },
+    { title: 'AtomicReference (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicReference.html', supports: 'Atomic conditional update (compareAndSet) of a reference.' },
+    { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'computeIfAbsent for one value per key; LongAdder suited to concurrent counters.' },
+    { title: 'CopyOnWriteArrayList (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/CopyOnWriteArrayList.html', supports: 'Snapshot-style iterators never throw ConcurrentModificationException, suited to traversal-heavy, mutation-light lists.' },
+    { title: 'Semaphore (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/Semaphore.html', supports: 'tryAcquire() takes a permit if available and returns false immediately otherwise.' }
+  ]
+});
+
+} catch (e) { console.error('[bundle] lld-circuit-breaker.js:', e); } })();
+
+/* content/lld/lld-music-player.js */
+;(function(){ try {
+SDH.addTopic({
+  id: 'lld-music-player',
+  track: 'lld',
+  kind: 'lld-problem',
+  title: 'LLD: Music Player (Spotify-style)',
+  subtitle: 'A queue that holds a play order, a shuffle that visits every song once, a player modelled as states, and an offline store with two kinds of storage.',
+  level: 2,
+  minutes: 50,
+  importance: 2,
+  tags: ['lld', 'music-player', 'state-pattern', 'strategy-pattern', 'observer', 'shuffle', 'fisher-yates', 'lru', 'thread-safety', 'java'],
+  prereqs: ['oop-principles', 'lld-interview-framework', 'patterns-behavioral'],
+  related: ['lld-lru-cache', 'lld-notification', 'concurrency-basics', 'solid', 'cdn', 'search-engines', 'cs-youtube-netflix', 'lld-rate-limiter'],
+  summary: 'Design the class model of a music player: catalogue (songs, albums, artists, playlists), a play queue with sequential and shuffled orders, repeat modes, play/pause/next/previous as a state machine, search, a per-user library with recently played, and offline downloads with cache eviction. Shuffle is a Fisher-Yates permutation walked with a cursor, state is the State pattern, order is a Strategy, and the UI is fed by an Observer.',
+  sections: [
+    {
+      id: 'problem',
+      title: 'The problem',
+      blocks: [
+        { t: 'p', text: "You are asked: **design a music player** in the style of a streaming app. Users browse and search songs, build playlists, press play, skip forward and back, shuffle, repeat, and keep listening on a train with no signal. The prompt is deliberately wide. The interview is about choosing a small core and building it cleanly: a player that is correct under every combination of shuffle, repeat and skip, a design where adding a new playback behaviour does not mean rewriting the player, and a clear line between what the client class model owns and what a server owns." },
+        { t: 'p', text: "There are two prompts in this family. The **LLD** version, this topic, asks for classes, interfaces, patterns and a thread-safe core. The **HLD** version ([[cs-youtube-netflix]] for the streaming side, [[cdn]] for delivering audio, [[search-engines]] for catalogue search) asks how millions of users stream from a catalogue of tens of millions of tracks. A strong LLD answer says where the seam is, which the last follow-up below makes explicit." },
+        { t: 'callout', kind: 'interview', title: 'What is being scored', text: "Three things. First, the shuffle: do you know why picking a random song each time repeats songs, and can you write a Fisher-Yates permutation? Second, whether the player's behaviour is a small state machine rather than a pile of booleans (`isPlaying`, `isPaused`, `isStopped`). Third, whether new behaviour (a new shuffle, a new notification, offline mode) is added by writing a new class instead of editing `Player`." }
+      ]
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements and clarifying questions',
+      blocks: [
+        { t: 'h', text: 'Clarifying questions to ask' },
+        { t: 'list', ordered: false, items: [
+          "What is the unit of playback: a single song, an album, a playlist, search results? (Anything that can become a list of songs; the queue holds a snapshot of songs.)",
+          "Shuffle: truly random, or never repeat a song until every song has played once? (Assume the second: a pass visits every song exactly once.)",
+          "Repeat modes? (Off, repeat one, repeat all.) Does 'next' skip a repeat-one song? (Yes; repeat one applies only when a track ends by itself.)",
+          "What does 'previous' do in the middle of a song? (Restarting the song is common behaviour; the audio position belongs to the audio engine, so we model it as an extension.)",
+          "Search: by title, artist, album? Prefix matching? Ranking? (Title, artist and album with prefix matching; ranking and typo tolerance belong to the search service.)",
+          "Per user: library of liked songs, playlists, recently played? (Yes.)",
+          "Offline: which songs, how much space, who decides what to evict? (Explicit downloads are kept until the user removes them; streamed songs are cached and evicted least-recently-used.)",
+          "One device or several? Is the catalogue local or on a server? (One client with a pluggable catalogue service; multi-device sync is the HLD.)"
+        ] },
+        { t: 'h', text: 'Functional requirements' },
+        { t: 'list', ordered: true, items: [
+          "Model songs, albums, artists, playlists, and a per-user library (likes, playlists, recently played).",
+          "Search the catalogue by title, artist and album.",
+          "Player operations: play a list from a position, play, pause, stop, next, previous, add to queue, play next.",
+          "Shuffle on and off at any time without interrupting the current song; during a shuffled pass no song repeats.",
+          "Repeat off, repeat one, repeat all.",
+          "Notify interested parties (UI, library, analytics) when the track, state or queue changes.",
+          "Offline: download songs explicitly, cache streamed ones, play only what is available when offline."
+        ] },
+        { t: 'h', text: 'Non-functional requirements' },
+        { t: 'list', ordered: false, items: [
+          "Responsive: skip must feel instant; no work proportional to the catalogue size on the hot path.",
+          "Thread-safe: the UI thread, the audio callback thread and background download threads all touch the player.",
+          "Extensible: new playback orders and new subscribers must not modify existing classes.",
+          "Testable: the audio device is an interface with a fake; shuffle takes an injected random source."
+        ] },
+        { t: 'h', text: 'Out of scope' },
+        { t: 'list', ordered: false, items: ["Audio decoding and buffering, crossfade and gapless playback, DRM, lyrics, social features, recommendations, and multi-device handoff. Mentioned only where the boundary matters."] }
+      ]
+    },
+    {
+      id: 'entities',
+      title: 'Entities: from nouns and verbs to classes',
+      blocks: [
+        { t: 'table', head: ['Noun / verb', 'Becomes', 'Why'], rows: [
+          ['song, artist', '`Song`, `Artist` records', 'Immutable values with identity by id. Safe to share between threads and to keep in queues, caches and sets.'],
+          ['album', '`Album` record', 'A titled group of tracks by one artist. Mostly a browsing unit; playback only needs its songs.'],
+          ['playlist', '`Playlist`', 'Mutable, user-owned ordered list. Starting playback takes a **snapshot** so later edits do not change a running queue.'],
+          ['queue', '`PlayQueue`', 'The songs to play, a play order (a permutation of indexes) and a cursor. Next and previous are cursor moves.'],
+          ['shuffle, in order', '`PlaybackOrder` with `SequentialOrder`, `ShuffleOrder`', 'Strategy: how to turn n songs into an order.'],
+          ['repeat off/one/all', '`RepeatMode` enum', 'Small closed set of behaviours handled in one place, `PlayQueue.next`.'],
+          ['play, pause, stop', '`Player` and `PlayerState`', 'State pattern: what a command does depends on the current state.'],
+          ['speaker', '`AudioEngine`', 'Interface to the platform audio; a fake records calls in tests.'],
+          ['notify the UI', '`PlayerListener`', 'Observer for track, state and queue changes.'],
+          ['library, recently played', '`UserLibrary`', 'Likes, playlists, bounded recently-played list; it listens to the player.'],
+          ['search', '`CatalogService`, `InMemoryCatalog`', 'The interface is the seam to the server; the in-memory index is one implementation.'],
+          ['downloads, cache', '`OfflineStore`', 'Pinned downloads plus an LRU cache within one byte budget.']
+        ], caption: 'Entities and the reason each exists.' },
+        { t: 'p', text: "Two decisions worth stating early. First, **the queue is a snapshot, not a view of the playlist**: users expect edits to a playlist not to shuffle the song under their ears. Second, **the queue stores the play order separately from the songs**: that is what makes shuffle on and off, previous, and play-next all simple cursor and list operations." }
+      ]
+    },
+    {
+      id: 'class-diagram',
+      title: 'Class diagram',
+      blocks: [
+        { t: 'diagram', dir: 'LR', caption: 'The player owns a queue and a state; everything else is injected behind an interface.', nodes: [
+          { id: 'ui', label: 'UI / app', kind: 'client' },
+          { id: 'pl', label: 'Player', kind: 'service', sub: 'state + commands' },
+          { id: 'st', label: 'PlayerState', kind: 'service', sub: 'STOPPED / PLAYING / PAUSED' },
+          { id: 'q', label: 'PlayQueue', kind: 'service', sub: 'items + order + cursor' },
+          { id: 'po', label: 'PlaybackOrder', kind: 'service', sub: 'Sequential / Shuffle' },
+          { id: 'ae', label: 'AudioEngine', kind: 'external' },
+          { id: 'ls', label: 'PlayerListener', kind: 'queue', sub: 'UI, library, analytics' },
+          { id: 'cat', label: 'CatalogService', kind: 'search', sub: 'local index or server' },
+          { id: 'off', label: 'OfflineStore', kind: 'storage', sub: 'pinned + LRU cache' }
+        ], edges: [
+          { from: 'ui', to: 'pl', label: 'commands' },
+          { from: 'pl', to: 'st', label: 'delegates play/pause/stop' },
+          { from: 'pl', to: 'q', label: 'next / previous' },
+          { from: 'q', to: 'po', label: 'builds order' },
+          { from: 'pl', to: 'ae', label: 'play(song)' },
+          { from: 'pl', to: 'ls', label: 'publishes events' },
+          { from: 'ui', to: 'cat', label: 'search(query)' },
+          { from: 'pl', to: 'off', label: 'playable? (offline)', dashed: true }
+        ] },
+        { t: 'diagram', dir: 'LR', caption: 'The user-data side: a library listens to the player and owns playlists and recents.', nodes: [
+          { id: 'u', label: 'User', kind: 'user' },
+          { id: 'lib', label: 'UserLibrary', kind: 'service', sub: 'likes, recents' },
+          { id: 'pls', label: 'Playlist', kind: 'storage', sub: 'songs, snapshot()' },
+          { id: 'sg', label: 'Song', kind: 'storage', sub: 'record' },
+          { id: 'pl2', label: 'Player', kind: 'service' }
+        ], edges: [
+          { from: 'u', to: 'lib', label: 'owns' },
+          { from: 'lib', to: 'pls', label: 'has many' },
+          { from: 'pls', to: 'sg', label: 'contains' },
+          { from: 'pl2', to: 'lib', label: 'onTrackChanged', dashed: true }
+        ] },
+        { t: 'p', text: "`Player` depends on three abstractions (`AudioEngine`, `PlaybackOrder`, `PlayerListener`) and on the concrete `PlayQueue` it owns. It does not know how search works, where songs live, or who is listening. `UserLibrary` implements `PlayerListener`, so recently played is maintained without a single line about it in `Player`." }
+      ]
+    },
+    {
+      id: 'design-patterns-used',
+      title: 'Design patterns used',
+      blocks: [
+        { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
+          ['State ([[patterns-behavioral]])', '`PlayerState` with `STOPPED`, `PLAYING`, `PAUSED`', 'The same command (`play`, `pause`) does different things per state: pause while paused is a no-op, play while stopped starts the current song, play while paused resumes. [The State pattern](https://refactoring.guru/design-patterns/state) lets an object change behaviour as its internal state changes.', 'Booleans `isPlaying`, `isPaused` with nested ifs; they admit impossible combinations such as playing and paused.'],
+          ['Strategy', '`PlaybackOrder`: `SequentialOrder`, `ShuffleOrder`', 'The way an order is built varies; the queue only needs a permutation. New orders (weighted, artist-spread, by popularity) are new classes.', 'A `shuffle` flag with the shuffle code inside the queue.'],
+          ['Observer', '`PlayerListener`', 'UI, recently-played, analytics and a lock-screen widget all react to the same events and none of them belongs in the player.', 'The player calling `ui.refresh()`, `library.record()` and `analytics.log()` directly.'],
+          ['Adapter / boundary interface', '`AudioEngine`, `CatalogService`', 'Hide the platform and the network behind interfaces so the model runs in a unit test.', 'Calling the platform audio API from `Player`.'],
+          ['Value objects', '`Song`, `Artist`, `Album` records', 'Immutable and hashable, so safe in sets, caches and across threads.', 'Mutable entities with setters shared by every list.']
+        ], caption: 'Patterns, with the rejected alternative.' },
+        { t: 'callout', kind: 'tip', title: 'State here versus state in a circuit breaker', text: "These states hold no data of their own: the song, queue and engine live in `Player`, so three enum constants with an abstract method each are enough. In [[lld-circuit-breaker]] each state owns counters and is a separate object created per transition. Choose per problem: stateless states are enum constants, stateful states are objects." },
+        { t: 'callout', kind: 'note', title: 'Where State stops', text: "Only the commands whose meaning depends on state (`play`, `pause`, `stop`) go through `PlayerState`. `next` and `previous` behave the same in every state (move the cursor and start that song), so they are plain methods. Forcing every method through the state objects is a common over-application of the pattern." }
+      ]
+    },
+    {
+      id: 'shuffle',
+      title: 'Shuffle: Fisher-Yates and why a random pick repeats',
+      blocks: [
+        { t: 'p', text: "The first idea most people write is `songs.get(random.nextInt(songs.size()))` on every next. It is random and it repeats. With 5 songs, the chance that 5 consecutive picks cover all 5 songs is 5! / 5^5 = 120 / 3,125, about 3.8 percent, and the demo below measures 3,801 of 100,000 runs. Users hear the same song twice in a row, or never hear a song at all in an hour. The product requirement is a different one: **visit every song once, in a random order, then start a new pass**." },
+        { t: 'h', text: 'Option 1: remember what was played' },
+        { t: 'p', text: "Keep a set of played songs and re-draw until you hit an unplayed one. It works, but the last few draws are slow (when 1 of n songs remains, the expected number of draws is n), it needs a rule for the end of a pass, and 'previous' needs a separate history. Fine for a quick answer; it is not the one to defend." },
+        { t: 'h', text: 'Option 2: build the whole order once (Fisher-Yates)' },
+        { t: 'p', text: "Generate a random permutation of the indexes up front, then walk it with a cursor. A pass visits each song once by construction, previous is `cursor - 1`, and the order survives pause and resume. The Fisher-Yates shuffle builds the permutation in place in O(n): start at the last position, swap it with a random position from the not-yet-fixed prefix (including itself), move one step left, repeat. The Java standard library's `Collections.shuffle` [describes the same approach](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Collections.html): it walks the list backwards, repeatedly swapping a randomly chosen element from the portion up to the current position into the current position." },
+        { t: 'steps', title: 'Fisher-Yates on [A, B, C, D] (positions 0 to 3)', items: [
+          { title: 'i = 3', text: 'Pick j uniformly from 0..3 (four choices). Swap positions 3 and j. Position 3 is now final.' },
+          { title: 'i = 2', text: 'Pick j from 0..2 (three choices). Swap 2 and j. Position 2 is now final.' },
+          { title: 'i = 1', text: 'Pick j from 0..1 (two choices). Swap 1 and j.' },
+          { title: 'done', text: '4 x 3 x 2 = 24 equally likely outcomes, one per permutation of four songs. Nothing is left to choose for position 0.' }
+        ] },
+        { t: 'callout', kind: 'warn', title: 'The tempting variant that is biased', text: "Looping `i` from 0 to n-1 and swapping `a[i]` with `a[random(0..n-1)]` (any index) looks equivalent and is not. It has n^n equally likely random outcomes, and n^n cannot be divided evenly among n! permutations for n above 2, so some permutations are more likely than others. [Wikipedia's article on the Fisher-Yates shuffle](https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle) makes the same point. The demo shows it on 3 songs: 60,000 runs give permutation counts from about 8,855 to 11,234 for the wrong version and 9,902 to 10,078 for Fisher-Yates." },
+        { t: 'h', text: 'The details that make it a music player, not a textbook' },
+        { t: 'list', ordered: false, items: [
+          "**Current song stays first.** When the user turns shuffle on mid-song, the current song is swapped to position 0 and only positions 1..n-1 are shuffled, so the song keeps playing and previous history starts clean.",
+          "**Turning shuffle off** rebuilds the identity order and positions the cursor on the current song, so playback continues from where the user is in the original order.",
+          "**New pass, no boundary repeat.** With repeat-all, reaching the end reshuffles. If the new first song equals the one that just played, swap it with the second. This is a tiny bias at the pass boundary and nobody wants to hear one song twice in a row; say it is a deliberate trade.",
+          "**Play next and add to queue** insert into the order list directly after the cursor, or at the end, regardless of shuffle.",
+          "**Injected `Random`.** Tests pass a seeded `Random` and get a repeatable order."
+        ] },
+        { t: 'callout', kind: 'interview', title: 'Say this out loud', text: "I do not pick a random song each time. I build a random permutation with Fisher-Yates once per pass, walk it with a cursor, and rebuild it when the pass ends. That gives no repeats within a pass, O(1) next and previous, and an order that is uniform because Fisher-Yates has n! equally likely outcomes." }
+      ]
+    },
+    {
+      id: 'code',
+      title: 'Reference implementation (Java 17)',
+      blocks: [
+        { t: 'p', text: "Single file `Main.java`, compiled with `javac` and run; the blocks below are concatenated in order and the last one is the driver that exercises every flow, including the concurrent cases. `PlayQueue` is deliberately not thread-safe on its own: `Player` is the only owner and serialises access, which is cheaper and simpler than locking inside every collection." },
+        { t: 'code', lang: 'java', caption: '1. Model, catalogue seam, in-memory index with prefix search, playlists.', code: `import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+record Artist(String id, String name) {}
+record Song(String id, String title, Artist artist, String album, int seconds, long bytes) {}
+record Album(String title, Artist artist, List<Song> tracks) {}
+
+enum RepeatMode { OFF, ONE, ALL }
+
+/** The seam to the server: the player only needs these two questions answered. */
+interface CatalogService {
+    Optional<Song> byId(String id);
+    List<Song> search(String query);
+}
+
+/** In-memory catalogue with a prefix-searchable inverted index (token to songs). */
+final class InMemoryCatalog implements CatalogService {
+    private final Map<String, Song> byId = new ConcurrentHashMap<>();
+    private final ConcurrentSkipListMap<String, Set<Song>> index = new ConcurrentSkipListMap<>();
+
+    void addAlbum(Album album) { album.tracks().forEach(this::add); }
+
+    void add(Song s) {
+        byId.put(s.id(), s);
+        for (String t : tokens(s.title() + " " + s.artist().name() + " " + s.album()))
+            index.computeIfAbsent(t, k -> ConcurrentHashMap.newKeySet()).add(s);
+    }
+
+    public Optional<Song> byId(String id) { return Optional.ofNullable(byId.get(id)); }
+
+    /** Every query word must prefix-match some token of the song. Results sorted by title. */
+    public List<Song> search(String query) {
+        Set<Song> result = null;
+        for (String q : tokens(query)) {
+            Set<Song> hits = new HashSet<>();
+            index.subMap(q, q + Character.MAX_VALUE).values().forEach(hits::addAll);
+            if (result == null) result = hits; else result.retainAll(hits);
+        }
+        List<Song> out = new ArrayList<>(result == null ? Set.of() : result);
+        out.sort((a, b) -> a.title().compareTo(b.title()));
+        return out;
+    }
+
+    private static List<String> tokens(String text) {
+        List<String> out = new ArrayList<>();
+        for (String t : text.toLowerCase().split("[^a-z0-9]+")) if (!t.isEmpty()) out.add(t);
+        return out;
+    }
+}
+
+final class Playlist {
+    private final String name;
+    private final List<Song> songs = new CopyOnWriteArrayList<>();
+    Playlist(String name) { this.name = name; }
+    String name() { return name; }
+    void add(Song s) { songs.add(s); }
+    void remove(Song s) { songs.remove(s); }
+    List<Song> snapshot() { return List.copyOf(songs); }   // the queue gets a copy, later edits do not leak in
+}` },
+        { t: 'code', lang: 'java', caption: '2. Playback orders (Strategy) and the queue with repeat modes.', code: `/** Strategy: turns "n songs, this one must play first" into a play order. */
+interface PlaybackOrder {
+    int[] order(int size, int first);
+}
+
+final class SequentialOrder implements PlaybackOrder {
+    public int[] order(int size, int first) {
+        int[] a = new int[size];
+        for (int i = 0; i < size; i++) a[i] = i;
+        return a;
+    }
+}
+
+/** Fisher-Yates: every permutation is equally likely and every song appears exactly once. */
+final class ShuffleOrder implements PlaybackOrder {
+    private final Random rnd;
+    ShuffleOrder(Random rnd) { this.rnd = rnd; }
+    public int[] order(int size, int first) {
+        int[] a = new int[size];
+        for (int i = 0; i < size; i++) a[i] = i;
+        int start = 0;
+        if (first >= 0) { swap(a, 0, first); start = 1; }        // current song stays first
+        for (int i = size - 1; i > start; i--)                    // walk backwards
+            swap(a, i, start + rnd.nextInt(i - start + 1));       // pick from the not-yet-fixed prefix, i included
+        return a;
+    }
+    private static void swap(int[] a, int i, int j) { int t = a[i]; a[i] = a[j]; a[j] = t; }
+}
+
+/** Songs plus a play order (a permutation of indexes) and a cursor into that order. Not thread-safe by itself. */
+final class PlayQueue {
+    private final List<Song> items = new ArrayList<>();
+    private final List<Integer> order = new ArrayList<>();
+    private final PlaybackOrder sequential = new SequentialOrder();
+    private final PlaybackOrder shuffle;
+    private boolean shuffled;
+    private RepeatMode repeat = RepeatMode.OFF;
+    private int pos = -1;
+
+    PlayQueue(PlaybackOrder shuffle) { this.shuffle = shuffle; }
+
+    void load(List<Song> songs, int start) {
+        items.clear(); items.addAll(songs);
+        reorder(songs.isEmpty() ? -1 : start);
+    }
+    int size() { return items.size(); }
+    Song current() { return pos < 0 || items.isEmpty() ? null : items.get(order.get(pos)); }
+    void setRepeat(RepeatMode m) { repeat = m; }
+
+    void setShuffle(boolean on) {
+        shuffled = on;
+        if (!items.isEmpty()) reorder(pos < 0 ? -1 : order.get(pos));   // keep the current song playing
+    }
+
+    /** "Play next": plays right after the current song, whatever the order. */
+    void addNext(Song s) { items.add(s); order.add(pos + 1, items.size() - 1); }
+    /** "Add to queue": plays at the end of the current pass. */
+    void addLast(Song s) { items.add(s); order.add(items.size() - 1); }
+
+    /** auto = the track ended by itself; a manual skip ignores REPEAT_ONE. Returns null at the end. */
+    Song next(boolean auto) {
+        if (items.isEmpty()) return null;
+        if (auto && repeat == RepeatMode.ONE) return current();
+        if (pos + 1 < order.size()) { pos++; return current(); }
+        if (repeat != RepeatMode.ALL) return null;
+        int last = order.get(pos);
+        reorder(-1);                                               // new pass: reshuffle, but never repeat the last song first
+        if (items.size() > 1 && order.get(0) == last) Collections.swap(order, 0, 1);
+        return current();
+    }
+
+    Song previous() {
+        if (pos > 0) pos--;
+        else if (repeat == RepeatMode.ALL && !order.isEmpty()) pos = order.size() - 1;
+        return current();
+    }
+
+    private void reorder(int first) {
+        int[] a = (shuffled ? shuffle : sequential).order(items.size(), first);
+        order.clear();
+        for (int i : a) order.add(i);
+        pos = first < 0 ? 0 : order.indexOf(first);
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '3. The player: State pattern, Observer, notification after the lock is released.', code: `interface AudioEngine { void play(Song s); void pause(); void resume(); void stop(); }
+
+/** Observer: the UI, the library and analytics subscribe; the player never knows who. */
+interface PlayerListener {
+    default void onTrackChanged(Song s) {}
+    default void onStateChanged(PlayerState from, PlayerState to) {}
+    default void onQueueChanged() {}
+}
+
+/** State pattern. The states hold no data (it lives in Player), so constants are enough. */
+enum PlayerState {
+    STOPPED {
+        PlayerState play(Player p) { return p.startCurrent(); }
+        PlayerState pause(Player p) { return this; }
+        PlayerState stop(Player p) { return this; }
+    },
+    PLAYING {
+        PlayerState play(Player p) { return this; }
+        PlayerState pause(Player p) { p.engine.pause(); return PAUSED; }
+        PlayerState stop(Player p) { p.engine.stop(); return STOPPED; }
+    },
+    PAUSED {
+        PlayerState play(Player p) { p.engine.resume(); return PLAYING; }
+        PlayerState pause(Player p) { return this; }
+        PlayerState stop(Player p) { p.engine.stop(); return STOPPED; }
+    };
+    abstract PlayerState play(Player p);
+    abstract PlayerState pause(Player p);
+    abstract PlayerState stop(Player p);
+}
+
+final class Player {
+    final AudioEngine engine;
+    private final PlayQueue queue;
+    private final List<PlayerListener> listeners = new CopyOnWriteArrayList<>();
+    private final List<Runnable> pending = new ArrayList<>();      // events raised while holding the lock
+    private Predicate<Song> playable = s -> true;                  // offline mode swaps this
+    private PlayerState state = PlayerState.STOPPED;
+
+    Player(AudioEngine engine, PlaybackOrder shuffle) { this.engine = engine; this.queue = new PlayQueue(shuffle); }
+
+    void addListener(PlayerListener l) { listeners.add(l); }
+
+    // --- commands: lock, mutate, release the lock, then notify ---
+    void playQueue(List<Song> songs, int start) { act(() -> { queue.load(songs, start); queued(); setState(startCurrent()); }); }
+    void play()      { act(() -> setState(state.play(this))); }
+    void pause()     { act(() -> setState(state.pause(this))); }
+    void stop()      { act(() -> setState(state.stop(this))); }
+    void next()      { act(() -> advance(() -> queue.next(false))); }
+    void previous()  { act(() -> advance(queue::previous)); }
+    void onTrackFinished() { act(() -> advance(() -> queue.next(true))); }   // called by the audio thread
+    void setShuffle(boolean on)    { act(() -> { queue.setShuffle(on); queued(); }); }
+    void setRepeat(RepeatMode m)   { act(() -> { queue.setRepeat(m); queued(); }); }
+    void addNext(Song s)           { act(() -> { queue.addNext(s); queued(); }); }
+    void setPlayable(Predicate<Song> p) { act(() -> playable = p); }
+
+    synchronized PlayerState state() { return state; }
+    synchronized Song nowPlaying() { return queue.current(); }
+
+    // --- internals, always called with the lock held ---
+    PlayerState startCurrent() {
+        Song s = queue.current();
+        if (s == null) return PlayerState.STOPPED;
+        engine.play(s);
+        pending.add(() -> listeners.forEach(l -> l.onTrackChanged(s)));
+        return PlayerState.PLAYING;
+    }
+
+    private void advance(Supplier<Song> mover) {
+        for (int i = 0; i <= queue.size(); i++) {                  // skip songs that cannot play (offline)
+            Song s = mover.get();
+            if (s == null) break;
+            if (playable.test(s)) { setState(startCurrent()); return; }
+        }
+        setState(state.stop(this));                                // end of queue, or nothing playable
+    }
+
+    private void setState(PlayerState next) {
+        PlayerState old = state;
+        state = next;
+        if (old != next) pending.add(() -> listeners.forEach(l -> l.onStateChanged(old, next)));
+    }
+    private void queued() { pending.add(() -> listeners.forEach(PlayerListener::onQueueChanged)); }
+
+    private void act(Runnable action) {
+        List<Runnable> events;
+        synchronized (this) {
+            action.run();
+            events = new ArrayList<>(pending);
+            pending.clear();
+        }
+        events.forEach(Runnable::run);                             // listeners may call back into the player safely
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '4. User library (recently played) and the offline store (pinned downloads plus LRU cache).', code: `/** Recently played (bounded, most recent first, no duplicates), likes and playlists for one user. */
+final class UserLibrary implements PlayerListener {
+    private final Set<String> liked = ConcurrentHashMap.newKeySet();
+    private final Map<String, Playlist> playlists = new ConcurrentHashMap<>();
+    private final Deque<Song> recent = new ArrayDeque<>();
+    private final int recentLimit;
+
+    UserLibrary(int recentLimit) { this.recentLimit = recentLimit; }
+
+    void like(Song s) { liked.add(s.id()); }
+    boolean isLiked(Song s) { return liked.contains(s.id()); }
+    Playlist playlist(String name) { return playlists.computeIfAbsent(name, Playlist::new); }
+
+    public void onTrackChanged(Song s) {
+        synchronized (recent) {
+            recent.remove(s);
+            recent.addFirst(s);
+            while (recent.size() > recentLimit) recent.removeLast();
+        }
+    }
+    List<Song> recentlyPlayed() { synchronized (recent) { return List.copyOf(recent); } }
+}
+
+/** Offline storage: explicit downloads are pinned, streamed songs are cached and evicted least-recently-used. */
+final class OfflineStore {
+    private final long capacity;
+    private final Map<String, Long> cached = new LinkedHashMap<>(16, 0.75f, true);   // access order = LRU order
+    private final Map<String, Long> pinned = new HashMap<>();
+    private long cachedBytes, pinnedBytes;
+
+    OfflineStore(long capacity) { this.capacity = capacity; }
+
+    synchronized boolean isAvailable(Song s) { return pinned.containsKey(s.id()) || cached.get(s.id()) != null; }
+    synchronized long usedBytes() { return cachedBytes + pinnedBytes; }
+
+    synchronized void cache(Song s) {
+        if (isAvailable(s)) return;
+        makeRoom(s.bytes());
+        cached.put(s.id(), s.bytes()); cachedBytes += s.bytes();
+    }
+
+    synchronized void download(Song s) {
+        if (pinned.containsKey(s.id())) return;
+        Long was = cached.remove(s.id());
+        if (was != null) { cachedBytes -= was; pinned.put(s.id(), was); pinnedBytes += was; return; }
+        makeRoom(s.bytes());
+        pinned.put(s.id(), s.bytes()); pinnedBytes += s.bytes();
+    }
+
+    synchronized void removeDownload(Song s) {
+        Long b = pinned.remove(s.id());
+        if (b != null) pinnedBytes -= b;
+    }
+
+    private void makeRoom(long need) {
+        if (pinnedBytes + need > capacity) throw new IllegalStateException("storage full: remove a download first");
+        Iterator<Long> eldestFirst = cached.values().iterator();
+        while (pinnedBytes + cachedBytes + need > capacity) { cachedBytes -= eldestFirst.next(); eldestFirst.remove(); }
+    }
+}` },
+        { t: 'code', lang: 'java', caption: '5. Driver: all flows, shuffle statistics, and the multithreaded checks.', code: `public class Main {
+    static void check(boolean ok, String what) {
+        if (!ok) throw new AssertionError(what);
+        System.out.println("ok   " + what);
+    }
+
+    /** Records what the audio hardware would be asked to do. */
+    static final class FakeEngine implements AudioEngine {
+        final List<String> log = Collections.synchronizedList(new ArrayList<>());
+        public void play(Song s) { log.add(s.id()); }
+        public void pause() { log.add("pause"); }
+        public void resume() { log.add("resume"); }
+        public void stop() { log.add("stop"); }
+    }
+
+    static Song song(String id, String title, Artist a, String album, long bytes) { return new Song(id, title, a, album, 200, bytes); }
+
+    public static void main(String[] args) throws Exception {
+        Artist lanterns = new Artist("a1", "The Lanterns"), mira = new Artist("a2", "Mira Voss");
+        List<Song> tracks = List.of(
+            song("s1", "Dawn Signal", lanterns, "Harbor Lights", 100), song("s2", "Paper Boats", lanterns, "Harbor Lights", 100),
+            song("s3", "Low Tide", mira, "Salt", 100), song("s4", "Static Garden", mira, "Salt", 100),
+            song("s5", "Harbor Rain", mira, "Salt", 100));
+        InMemoryCatalog catalog = new InMemoryCatalog();
+        catalog.addAlbum(new Album("Harbor Lights", lanterns, tracks.subList(0, 2)));
+        catalog.addAlbum(new Album("Salt", mira, tracks.subList(2, 5)));
+
+        // 1. Search: prefix match on every word, over title, artist and album.
+        check(catalog.search("harb").size() == 3, "'harb' finds the album title and the title 'Harbor Rain'");
+        check(catalog.search("mira rain").size() == 1, "two words must both match: artist and title");
+        check(catalog.search("zzz").isEmpty(), "no match gives an empty list, not an error");
+
+        // 2. Sequential playback, states, repeat modes.
+        FakeEngine engine = new FakeEngine();
+        Player player = new Player(engine, new ShuffleOrder(new Random(7)));
+        UserLibrary library = new UserLibrary(3);
+        List<String> events = new CopyOnWriteArrayList<>();
+        player.addListener(library);
+        player.addListener(new PlayerListener() {            // a UI: calls back into the player from a callback
+            public void onTrackChanged(Song s) { events.add("track:" + player.nowPlaying().id()); }
+            public void onStateChanged(PlayerState f, PlayerState t) { events.add(f + ">" + t); }
+        });
+        player.playQueue(tracks, 0);
+        check(player.state() == PlayerState.PLAYING && player.nowPlaying().id().equals("s1"), "playQueue starts song 1");
+        player.pause();  player.pause();
+        check(player.state() == PlayerState.PAUSED, "pause is idempotent");
+        player.play();
+        player.next();   player.next();
+        check(player.nowPlaying().id().equals("s3"), "two skips reach song 3");
+        player.previous();
+        check(player.nowPlaying().id().equals("s2"), "previous goes back one");
+        player.setRepeat(RepeatMode.ONE);
+        player.onTrackFinished();
+        check(player.nowPlaying().id().equals("s2"), "REPEAT_ONE replays the same song when a track ends");
+        player.next();
+        check(player.nowPlaying().id().equals("s3"), "REPEAT_ONE does not block a manual skip");
+        player.setRepeat(RepeatMode.OFF);
+        player.next(); player.next();
+        player.onTrackFinished();
+        check(player.state() == PlayerState.STOPPED, "REPEAT_OFF stops after the last song");
+        player.setRepeat(RepeatMode.ALL);
+        player.play();
+        check(player.state() == PlayerState.PLAYING && player.nowPlaying().id().equals("s5"), "play() restarts the last song");
+        player.onTrackFinished();
+        check(player.nowPlaying().id().equals("s1"), "REPEAT_ALL wraps to the first song");
+        check(events.contains("PLAYING>PAUSED") && events.contains("PAUSED>PLAYING") && events.contains("PLAYING>STOPPED"),
+                "listeners saw every state change");
+        check(library.recentlyPlayed().size() == 3, "recently played is bounded to 3 and de-duplicated");
+
+        // 3. Shuffle: every pass plays each song exactly once; the current song stays first.
+        Player sh = new Player(new FakeEngine(), new ShuffleOrder(new Random(42)));
+        sh.playQueue(tracks, 2);
+        sh.setShuffle(true);
+        check(sh.nowPlaying().id().equals("s3"), "turning shuffle on keeps the current song playing");
+        sh.setRepeat(RepeatMode.ALL);
+        List<String> played = new ArrayList<>(List.of("s3"));
+        for (int i = 0; i < 99; i++) { sh.next(); played.add(sh.nowPlaying().id()); }
+        boolean eachPassComplete = true, boundaryRepeat = false;
+        for (int p = 0; p < 20; p++) {
+            Set<String> pass = new HashSet<>(played.subList(p * 5, p * 5 + 5));
+            eachPassComplete &= pass.size() == 5;
+            if (p > 0 && played.get(p * 5).equals(played.get(p * 5 - 1))) boundaryRepeat = true;
+        }
+        check(eachPassComplete, "20 consecutive shuffled passes of 5: every song exactly once per pass");
+        check(!boundaryRepeat, "no song plays twice in a row across a pass boundary");
+        sh.setShuffle(false);
+        check(sh.nowPlaying().id().equals(played.get(99)), "turning shuffle off keeps the current song too");
+
+        // 3b. Why not rnd.nextInt(n) per track, and why not 'swap with any index'.
+        Random r = new Random(1);
+        int naiveFullPasses = 0;
+        for (int t = 0; t < 100_000; t++) {
+            Set<Integer> seen = new HashSet<>();
+            for (int k = 0; k < 5; k++) seen.add(r.nextInt(5));
+            if (seen.size() == 5) naiveFullPasses++;
+        }
+        check(naiveFullPasses > 3_000 && naiveFullPasses < 4_700, "random pick: only about 3.8 percent of 5-song runs cover all songs (" + naiveFullPasses + " of 100000)");
+        Map<String, Integer> naive3 = new HashMap<>(), yates3 = new HashMap<>();
+        Random r2 = new Random(5);
+        ShuffleOrder fy = new ShuffleOrder(r2);
+        for (int t = 0; t < 60_000; t++) {
+            int[] a = {0, 1, 2};
+            for (int i = 0; i < 3; i++) { int j = r2.nextInt(3); int tmp = a[i]; a[i] = a[j]; a[j] = tmp; }   // the common wrong shuffle
+            naive3.merge(Arrays.toString(a), 1, Integer::sum);
+            yates3.merge(Arrays.toString(fy.order(3, -1)), 1, Integer::sum);
+        }
+        int nMin = Collections.min(naive3.values()), nMax = Collections.max(naive3.values());
+        int yMin = Collections.min(yates3.values()), yMax = Collections.max(yates3.values());
+        check(naive3.size() == 6 && nMax > 1.15 * nMin, "swap-with-any-index is biased: 6 permutations, counts " + nMin + ".." + nMax);
+        check(yates3.size() == 6 && yMax < 1.05 * yMin, "Fisher-Yates is uniform: counts " + yMin + ".." + yMax);
+
+        // 4. Queue editing and playlists as snapshots.
+        Playlist road = library.playlist("road trip");
+        road.add(tracks.get(0)); road.add(tracks.get(1));
+        Player p2 = new Player(new FakeEngine(), new ShuffleOrder(new Random(3)));
+        p2.playQueue(road.snapshot(), 0);
+        road.add(tracks.get(4));
+        p2.addNext(tracks.get(3));
+        p2.next();
+        check(p2.nowPlaying().id().equals("s4"), "'play next' jumps the queue; later playlist edits are not in the queue");
+
+        // 5. Offline: pinned downloads, LRU cache, eviction, skipping unplayable songs.
+        OfflineStore store = new OfflineStore(300);
+        store.download(tracks.get(0));                  // pinned, 100
+        store.cache(tracks.get(1)); store.cache(tracks.get(2));   // cache is now full: 300
+        check(store.isAvailable(tracks.get(1)), "touch s2 so s3 becomes least recently used");
+        store.cache(tracks.get(3));
+        check(!store.isAvailable(tracks.get(2)) && store.isAvailable(tracks.get(1)) && store.usedBytes() == 300,
+                "caching a 4th song evicts the least recently used cached song, not the pinned one");
+        store.download(tracks.get(1));                  // promote cache entry to pinned, no extra bytes
+        store.download(tracks.get(3));
+        boolean full = false;
+        try { store.download(tracks.get(4)); } catch (IllegalStateException e) { full = true; }
+        check(full && store.isAvailable(tracks.get(0)), "downloads never evict other downloads: the user is told storage is full");
+        Player off = new Player(new FakeEngine(), new ShuffleOrder(new Random(9)));
+        off.setPlayable(store::isAvailable);
+        off.playQueue(List.of(tracks.get(0), tracks.get(2), tracks.get(4), tracks.get(1)), 0);
+        off.next();
+        check(off.nowPlaying().id().equals("s2"), "offline mode skips songs that are not on the device");
+
+        // 6. Concurrency: 8 threads hammer next() on one player; the shuffled passes stay intact.
+        FakeEngine ce = new FakeEngine();
+        Player cp = new Player(ce, new ShuffleOrder(new Random(11)));
+        cp.playQueue(tracks, 0); cp.setShuffle(true); cp.setRepeat(RepeatMode.ALL);
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        CountDownLatch go = new CountDownLatch(1), done = new CountDownLatch(8);
+        for (int t = 0; t < 8; t++) pool.submit(() -> {
+            try { go.await(); for (int i = 0; i < 125; i++) cp.next(); } catch (InterruptedException ignored) { } finally { done.countDown(); }
+        });
+        go.countDown(); done.await();
+        List<String> seq = new ArrayList<>(ce.log);
+        boolean intact = seq.size() == 1001;
+        for (int p = 0; p < 200 && intact; p++) intact = new HashSet<>(seq.subList(p * 5, p * 5 + 5)).size() == 5;
+        check(intact, "1000 concurrent skips: 1001 engine calls, every 5-song pass still a permutation");
+
+        // 7. Concurrent library and store updates.
+        Playlist shared = new Playlist("shared");
+        OfflineStore busy = new OfflineStore(1_000);
+        CountDownLatch done2 = new CountDownLatch(8);
+        for (int t = 0; t < 8; t++) { final int id = t; pool.submit(() -> {
+            for (int i = 0; i < 100; i++) {
+                shared.add(tracks.get(i % 5));
+                busy.cache(new Song("t" + id + "-" + i, "x", lanterns, "x", 1, 10 + i % 7));
+                library.onTrackChanged(tracks.get(i % 5));
+            }
+            done2.countDown();
+        }); }
+        done2.await();
+        pool.shutdown();
+        check(shared.snapshot().size() == 800, "800 concurrent playlist adds, none lost");
+        check(busy.usedBytes() <= 1_000, "cache never exceeds its byte budget under contention (" + busy.usedBytes() + ")");
+        check(library.recentlyPlayed().size() == 3, "recently played stayed within its limit");
+        check(pool.awaitTermination(5, TimeUnit.SECONDS), "pool drained");
+    }
+}` },
+        { t: 'callout', kind: 'note', title: 'Search in this design', text: "The index maps each lower-case token of title, artist and album to the songs containing it, in a sorted map. A query word is a prefix, so a range scan over `[q, q + maxChar)` returns every token starting with it; the results of the words are intersected. It is enough to demonstrate the class design. Ranking, typo tolerance, language analysis and a catalogue of tens of millions of tracks are the job of a search service (see [[search-engines]] and [[cs-typeahead]])." }
+      ]
+    },
+    {
+      id: 'flows',
+      title: 'Flows',
+      blocks: [
+        { t: 'sequence', caption: 'Pressing next while playing: cursor move, engine call, events after the lock is released.', actors: [
+          { id: 'u', label: 'UI thread' }, { id: 'p', label: 'Player' }, { id: 'q', label: 'PlayQueue' }, { id: 'e', label: 'AudioEngine' }, { id: 'l', label: 'Listeners' }
+        ], steps: [
+          { from: 'u', to: 'p', text: 'next()', note: 'synchronized block starts' },
+          { from: 'p', to: 'q', text: 'next(auto=false)' },
+          { from: 'q', to: 'p', text: 'Song', dashed: true, note: 'null at the end of a repeat-off queue' },
+          { from: 'p', to: 'p', text: 'playable.test(song)', note: 'offline mode skips missing songs' },
+          { from: 'p', to: 'e', text: 'play(song)' },
+          { from: 'p', to: 'p', text: 'queue events, release lock' },
+          { from: 'p', to: 'l', text: 'onTrackChanged(song)', note: 'UserLibrary updates recently played; the UI may call back into the player' }
+        ] },
+        { t: 'sequence', caption: 'A track ends on its own with repeat-all and shuffle: the pass finishes, the order is rebuilt.', actors: [
+          { id: 'a', label: 'Audio thread' }, { id: 'p', label: 'Player' }, { id: 'q', label: 'PlayQueue' }, { id: 'o', label: 'ShuffleOrder' }, { id: 'e', label: 'AudioEngine' }
+        ], steps: [
+          { from: 'a', to: 'p', text: 'onTrackFinished()' },
+          { from: 'p', to: 'q', text: 'next(auto=true)' },
+          { from: 'q', to: 'q', text: 'cursor is at the last index', note: 'repeat ALL, so start a new pass' },
+          { from: 'q', to: 'o', text: 'order(n, -1)' },
+          { from: 'o', to: 'q', text: 'fresh permutation', dashed: true },
+          { from: 'q', to: 'q', text: 'if first == last played, swap with second' },
+          { from: 'q', to: 'p', text: 'first song of the new pass', dashed: true },
+          { from: 'p', to: 'e', text: 'play(song)' }
+        ] },
+        { t: 'sequence', caption: 'Offline: a user downloads a song, goes offline, and the player skips what is not on the device.', actors: [
+          { id: 'u', label: 'User' }, { id: 'p', label: 'Player' }, { id: 'o', label: 'OfflineStore' }, { id: 'e', label: 'AudioEngine' }
+        ], steps: [
+          { from: 'u', to: 'o', text: 'download(song)', note: 'pinned; never auto-evicted' },
+          { from: 'u', to: 'p', text: 'setPlayable(store::isAvailable)' },
+          { from: 'u', to: 'p', text: 'next()' },
+          { from: 'p', to: 'o', text: 'isAvailable(next song)?' },
+          { from: 'o', to: 'p', text: 'false', dashed: true, note: 'not downloaded, not cached' },
+          { from: 'p', to: 'o', text: 'isAvailable(following song)?' },
+          { from: 'o', to: 'p', text: 'true', dashed: true },
+          { from: 'p', to: 'e', text: 'play(following song)' }
+        ] }
+      ]
+    },
+    {
+      id: 'offline',
+      title: 'Offline support and cache eviction',
+      blocks: [
+        { t: 'p', text: "Offline has two different storage promises hiding under one word, and separating them is the design. **Downloads** are explicit: the user chose them and expects them to be there on the plane, so they are never evicted automatically. **Cache** is implicit: songs streamed recently are kept so replaying is instant and cheap, and they can be dropped without anyone noticing. Both draw on one byte budget." },
+        { t: 'table', head: ['', 'Download (pinned)', 'Cache (evictable)'], rows: [
+          ['Created by', 'User action', 'Streaming a song'],
+          ['Evicted when full', 'Never automatically; the user is told storage is full', 'Least recently used first'],
+          ['Counts against budget', 'Yes', 'Yes'],
+          ['Promotion', 'Downloading a cached song moves its bytes to pinned, with no extra space', 'Not applicable']
+        ], caption: 'Two kinds of offline bytes.' },
+        { t: 'p', text: "The cache is an access-ordered `LinkedHashMap`: [its access-order mode](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html) moves an entry to the end whenever it is read, so iteration visits the least recently used entry first. The usual idiom overrides `removeEldestEntry` to drop one entry per insert, which suits a count limit. Here the limit is bytes, and one new song may need several evictions, so the code evicts in a loop from the iterator. The full treatment of LRU, including a thread-safe version, is in [[lld-lru-cache]]." },
+        { t: 'viz', id: 'cache-eviction', caption: 'Compare LRU with other eviction policies on the same access pattern.' },
+        { t: 'list', ordered: false, items: [
+          "**Check feasibility before evicting.** If pinned bytes plus the new song exceed the budget, throw before touching the cache; otherwise a failing download would first destroy the cache for nothing.",
+          "**Playing offline** is a `Predicate<Song>` handed to the player. `next` and `previous` skip songs that fail it, and stop after at most one trip around the queue so a queue with nothing playable ends instead of looping forever.",
+          "**Partial downloads and integrity** need a state per song (queued, downloading, complete, failed) and a checksum; the store above only holds completed files. Mention it, then move on.",
+          "**Licences and expiry.** Downloaded tracks usually come with licence rules that expire if the device does not check in; model as an `expiresAt` on the pinned entry and treat expired entries as unavailable."
+        ] }
+      ]
+    },
+    {
+      id: 'extensibility',
+      title: 'Extensibility',
+      blocks: [
+        { t: 'table', head: ['Change', 'What you add', 'What stays closed to modification'], rows: [
+          ['Weighted shuffle (favour liked songs), or spread songs by the same artist apart', 'A new `PlaybackOrder` implementation passed to `Player`', '`PlayQueue`, `Player`, every listener'],
+          ['Radio / auto-play after the queue ends', 'A `PlaybackOrder`-like source plus a `QueueExtender` interface consulted when `next` returns null', 'The state machine'],
+          ['Crossfade, gapless, volume ramp', 'A new `AudioEngine` implementation', 'Everything else'],
+          ['Analytics, lock-screen widget, scrobbling', 'New `PlayerListener` classes', '`Player`'],
+          ['New player state such as BUFFERING', 'One enum constant with the three methods', 'Callers; existing states that never transition into it'],
+          ['Server-backed catalogue', 'A `RemoteCatalog implements CatalogService` with paging', 'Player, queue, library'],
+          ['Sleep timer, play-count thresholds', 'A listener that calls `player.stop()` or counts after N seconds', '`Player`']
+        ], caption: 'Open/closed in practice.' },
+        { t: 'p', text: "Adding a new playback behaviour is a good moment to point at the design. A weighted shuffle must still produce a permutation (each song once per pass), so it implements `order(size, first)` and nothing else changes. If a candidate's strategy needs to see the songs, not only their count, pass the list or a key extractor to `order`; the interface can grow without touching the queue's cursor logic." }
+      ]
+    },
+    {
+      id: 'concurrency',
+      title: 'Concurrency: the races and the fixes',
+      blocks: [
+        { t: 'p', text: "A player is touched by the UI thread (taps), the audio thread (track finished), and background workers (downloads, library sync). Commands arrive rarely compared with a rate limiter or cache, so the design favours obviously correct over lock-free. General background: [[concurrency-basics]]." },
+        { t: 'table', head: ['Race', 'What goes wrong', 'Fix in this design'], rows: [
+          ['Skip while a track ends', "The UI thread calls `next()` as the audio thread calls `onTrackFinished()`. Both read the cursor, both advance: one song is skipped, or the cursor passes the end.", "Every command runs inside one `synchronized` block in `act`. The queue is mutated only under that lock, so cursor moves are serialised. The demo hits one player with 8 threads x 125 skips and finds 1,001 engine calls with every five-song pass still a permutation."],
+          ['State check then act', "Two threads see PLAYING, one pauses, one stops; the engine receives a pause after a stop.", "State read and transition happen inside the same lock, and `setState` is the only writer."],
+          ['Callbacks while holding the lock', "A listener (UI) calls `player.nowPlaying()` from `onTrackChanged`; if that runs inside the lock on another thread, or the listener takes its own lock first, you get a deadlock.", "Events are queued as `Runnable`s during the command and run after the lock is released. A listener can call back into the player freely (the demo UI does)."],
+          ['Event ordering across threads', "Events from two threads are delivered after their locks are released, so thread B's event can overtake thread A's.", "Accept for UI refresh, where the UI re-reads `state()` and `nowPlaying()`. If strict order matters, deliver through one single-threaded event executor, queued while the lock is held."],
+          ['Playlist edited during playback', "Iterating a list that another thread edits throws or yields garbage.", "`Playlist` uses a copy-on-write list and hands out `snapshot()` copies; the queue never shares the playlist's list. The [CopyOnWriteArrayList](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/CopyOnWriteArrayList.html) snapshot iterator never throws `ConcurrentModificationException`, which suits a list that is traversed often and edited rarely."],
+          ['Cache accounting', "Two downloads each check free space, each pass, and together overflow the budget; or an access-ordered map is read from two threads (a get changes its order, so a read is a structural change).", "All `OfflineStore` methods are `synchronized`, and the demo checks that used bytes never exceed the budget after 800 concurrent cache calls. The `LinkedHashMap` documentation notes that in access-order mode even `get` is a structural modification."],
+          ['Recently played from many sources', "Two events add and trim the deque at once.", "A short `synchronized` block around remove, add-first, trim."]
+        ], caption: 'Race conditions and their fixes.' },
+        { t: 'callout', kind: 'warn', title: 'Not a lock-free player', text: "A candidate who reaches for `ConcurrentLinkedQueue` and atomics for the play queue is solving the wrong problem. The queue has a cursor and an order list that must change together; one lock around the player's commands is correct and fast enough for a tap-rate workload. Spend the lock-free effort on hot, high-rate structures such as the search index (`ConcurrentSkipListMap`, `ConcurrentHashMap.newKeySet()`)." }
+      ]
+    },
+    {
+      id: 'followups',
+      title: 'Follow-up questions',
+      blocks: [
+        { t: 'h', text: 'State management of the player' },
+        { t: 'p', text: "Three states cover the requirements: STOPPED (nothing loaded or the queue ended), PLAYING, PAUSED. The transition table is small: play moves STOPPED to PLAYING and PAUSED to PLAYING; pause moves PLAYING to PAUSED; stop moves PLAYING or PAUSED to STOPPED; every other combination is a no-op. A real client adds BUFFERING (waiting for data) and ERROR; each is one more constant, and the callers do not change. Track end is not a state but an event handled by `onTrackFinished`, which moves the cursor and either starts the next song or stops. The benefit of the pattern shows up in tests: each command in each state is a one-line assertion, and impossible combinations cannot be represented." },
+        { t: 'h', text: 'New playback strategies' },
+        { t: 'p', text: "`PlaybackOrder` is the extension point for **how an order is built**. Repeat modes are a closed set handled in one method, so an enum is the honest choice; if repeat behaviour kept growing (repeat a section, repeat N times) it would become a strategy too. Say the rule you used: strategies for open sets that product teams add to, enums for closed sets." },
+        { t: 'h', text: 'Observer notifications to the UI' },
+        { t: 'p', text: "The player publishes three event kinds: track changed, state changed, queue changed. Keep events small and let subscribers pull details (`nowPlaying()`, `state()`) to avoid stale payloads. On a UI toolkit with a main thread, the listener hops to that thread itself; the player must not know about it. Registering listeners needs a weak reference or an explicit `removeListener` in real code, otherwise a screen that closed still receives events and leaks. Listeners that throw must not break delivery to the others: wrap each call in try/catch in production code." },
+        { t: 'h', text: 'Where does the catalogue live? The LLD to HLD boundary' },
+        { t: 'p', text: "In the real product the catalogue is tens of millions of tracks on servers; the client never holds it. What changes in the class design is small if the seam was drawn early:" },
+        { t: 'list', ordered: false, items: [
+          "`CatalogService` becomes a client interface with a `RemoteCatalog` implementation. `search` returns a **page** of results with a cursor, not a list; `byId` takes a batch of ids.",
+          "`Song` stays a small immutable value (id, title, artist name, duration, album). Audio bytes are not part of it; the engine receives a URL or stream token from a separate `AudioSource` that the server issues and that expires.",
+          "The queue holds **ids or lightweight song records**, and resolves details lazily; a 10,000 song playlist must not mean 10,000 round trips before playing.",
+          "Prefetch the next song while the current plays, which is a listener on `onTrackChanged` that warms the cache (`OfflineStore.cache`).",
+          "The library (likes, playlists) is **server data with a local copy**: edits go out as operations, are idempotent, and conflict rules decide what wins across devices. That sync protocol is HLD territory.",
+          "What stays in the LLD: the player state machine, queue and order logic, offline store, listeners. What moves to the HLD: catalogue storage and sharding, the search index, audio delivery through a CDN ([[cdn]], [[cs-youtube-netflix]]), licensing, recommendation, play-count aggregation, and multi-device state."
+        ] },
+        { t: 'p', text: "The takeaway for the interview: put every network-shaped dependency behind an interface the moment you name it, and say which side of the line each responsibility is on." },
+        { t: 'h', text: 'Smaller questions that come up' },
+        { t: 'list', ordered: false, items: [
+          "**What does previous do in the middle of a song?** Common behaviour: restart if more than a few seconds have played, otherwise go to the previous song. The position comes from the `AudioEngine`, so add `position()` to it and branch in `Player.previous`.",
+          "**Remove a song from the queue.** Remove its index from the order list and decrement every stored index above it; adjust the cursor if the removed song was at or before it.",
+          "**Reorder the queue by drag and drop.** Move within the order list, not in the items list.",
+          "**Gapless playback.** Preload the next song in the engine before the current one ends; the engine API gains `prepare(Song)`.",
+          "**Count a play.** A play is counted after N seconds of audio, not when `play` is called; the listener starts a timer or the engine reports progress."
+        ] }
+      ]
+    },
+    {
+      id: 'sde2-bar',
+      title: 'The SDE-2 bar',
+      blocks: [
+        { t: 'compare', title: 'Adequate vs strong answer', items: [
+          { name: 'Adequate', pros: ['Song, Playlist, Player classes and play/pause/next', 'A shuffle that works on a small example', 'Mentions design patterns by name'], cons: ['Random pick per next, so songs repeat', 'Booleans for player state', 'Player calls the UI directly', 'Offline treated as an afterthought'], useWhen: 'A first pass at the whiteboard.' },
+          { name: 'Strong', pros: ['Queue = songs + play order + cursor; shuffle as a Fisher-Yates permutation with the current song first', 'State pattern only where behaviour depends on state; Strategy for orders; Observer for events', 'Locks released before callbacks; queue is a snapshot of the playlist', 'Two offline storage classes (pinned and cached) with LRU and a feasibility check', 'Names the LLD/HLD seam (`CatalogService`, `AudioSource`) and what moves to the server'], cons: ['Time spent on features beyond the core before it compiles in your head'], useWhen: 'The target for an SDE-2 round.' }
+        ] },
+        { t: 'callout', kind: 'sde2', title: 'Sixty-second spoken version', text: "A Player owns a PlayQueue and a state: stopped, playing or paused, modelled as the State pattern. The queue keeps the songs, a play order and a cursor; next and previous are cursor moves. Shuffle builds a Fisher-Yates permutation with the current song first, so a pass visits every song once, and repeat-all reshuffles at the end. The order is a Strategy so new shuffles are new classes. Listeners get track, state and queue events after the lock is released. Offline separates pinned downloads from an LRU cache in one byte budget. The catalogue sits behind an interface, which is where the server takes over." }
+      ]
+    }
+  ],
+  takeaways: [
+    "Model the queue as songs plus a play order (a permutation of indexes) plus a cursor. Next, previous, shuffle on/off and play-next all become small operations on the order list.",
+    "A random pick per track repeats songs: for 5 songs the chance that 5 picks cover all of them is 120/3125, about 3.8 percent. Build a permutation once per pass instead.",
+    "Fisher-Yates walks backwards and swaps position i with a random position from 0..i (the prefix, including i). Swapping with any index gives n^n outcomes for n! permutations, which is biased.",
+    "When shuffle is toggled mid-song, keep the current song first (shuffle) or keep it current (unshuffle). When a repeat-all pass ends, reshuffle and avoid playing the same song twice in a row.",
+    "Use the State pattern for the commands whose meaning depends on state (play, pause, stop); stateless states can be enum constants. Next and previous do not need it.",
+    "Publish track, state and queue events through listeners, and run them after releasing the player's lock so a listener can safely call back into the player.",
+    "Offline has two storage kinds in one budget: pinned downloads (never auto-evicted) and a cache evicted least-recently-used. Check feasibility before evicting anything.",
+    "Put every server-shaped dependency behind an interface (`CatalogService`, `AudioEngine`, an audio source). The class model stays the same when the catalogue moves to a server."
+  ],
+  interviewQuestions: [
+    { q: 'Design the shuffle so no song repeats until all have played. What is wrong with picking random.nextInt(n) each time?', level: 'SDE-2', hint: 'Think of a permutation walked with a cursor.', answer: [
+      'A random pick has no memory: the same song can come twice, and with 5 songs the chance 5 picks cover all songs is 120/3125, about 3.8 percent.',
+      'Build a random permutation of indexes once per pass with Fisher-Yates and walk it with a cursor; each song appears once per pass.',
+      'Fisher-Yates: for i from n-1 down to 1, swap a[i] with a[j], j uniform in 0..i. n! equally likely outcomes.',
+      'Details: current song first when shuffle is toggled on; reshuffle at the end of a repeat-all pass and avoid the same song twice across the boundary.'
+    ] },
+    { q: 'How would you model play, pause and stop, and why not three booleans?', level: 'SDE-2', hint: 'Which combinations of booleans are impossible?', answer: [
+      'Booleans allow impossible states (playing and paused); a state enum makes only valid states representable.',
+      'State pattern: STOPPED, PLAYING, PAUSED each implement play/pause/stop and return the next state; the data (song, queue) stays in the Player.',
+      'Only state-dependent commands go through it; next and previous behave the same in every state.',
+      'Add BUFFERING or ERROR later as one new constant.'
+    ] },
+    { q: 'How do you support offline playback and decide what to evict?', level: 'SDE-2', hint: 'Not all offline bytes are equal.', answer: [
+      'Two kinds: pinned downloads chosen by the user (never auto-evicted) and cached streams (evictable).',
+      'One byte budget for both; cache is LRU (access-ordered LinkedHashMap), evicting in a loop because one song may need several removals.',
+      'Reject a download early when pinned bytes plus the new song exceed the budget, before evicting anything.',
+      'Offline mode is a playable predicate on the player; next and previous skip unavailable songs and stop after one lap.',
+      'Mention partial downloads, checksums and licence expiry.'
+    ] },
+    { q: 'The UI listener calls player.nowPlaying() inside onTrackChanged, and the player also locks internally. How do you avoid deadlocks?', level: 'SDE-2', hint: 'When are callbacks fired relative to the lock?', answer: [
+      'Do not call listeners while holding the player lock; record events during the command and fire them after the synchronized block.',
+      'Listeners can then call back into the player, and slow listeners do not block commands.',
+      'Trade-off: events from different threads may be delivered out of order; the UI should re-read state, or use one single-threaded event executor.',
+      'Use a copy-on-write list for listeners so adding one never conflicts with delivery.'
+    ] },
+    { q: 'The catalogue moves to a server. What changes in your classes?', level: 'SDE-2', hint: 'Which interface did you draw first?', answer: [
+      'CatalogService gets a remote implementation with paged search and batch lookup; Player and PlayQueue do not change.',
+      'Songs stay small immutable records; audio comes from a separate expiring source issued by the server; the queue resolves details lazily.',
+      'Prefetch the next track by listening to track-changed events and warming the cache.',
+      'Library data becomes server-owned with a local copy and idempotent operations; sync across devices, CDN delivery, search index and licensing are HLD topics.'
+    ] }
+  ],
+  quiz: [
+    {
+      q: 'A 5-song playlist is on shuffle and the code picks songs.get(random.nextInt(5)) on every next. A user listens to 5 tracks in a row. About how often will they hear all 5 songs?',
+      options: [
+        'Always, because the random generator is uniform',
+        'About 1 time in 26, roughly 3.8 percent',
+        'About half the time',
+        'Never, because a picker without memory cannot visit every song'
+      ],
+      answer: 1,
+      explain: "Five independent uniform picks form 5^5 = 3,125 equally likely sequences and 5! = 120 of them are permutations: 120/3,125 is about 3.8 percent. 'Always' confuses uniform with non-repeating. 'Never' is too strong, it can happen, just rarely. The fix is a permutation walked with a cursor."
+    },
+    {
+      q: 'You implement shuffle as: for i from 0 to n-1, swap a[i] with a[rnd.nextInt(n)]. Tests on 3 songs over many runs show some orders appear noticeably more often than others. Why?',
+      options: [
+        'The Random class is not uniform for small ranges',
+        'The loop should run n+1 times',
+        'Swapping an element with itself breaks the permutation',
+        'There are n^n equally likely random outcomes, which cannot divide evenly among n! permutations, so some permutations get more outcomes'
+      ],
+      answer: 3,
+      explain: "27 outcomes onto 6 permutations: some get 4 outcomes and some 5, a ratio of 1.25, which the demo reproduces. Fisher-Yates swaps a[i] only with a random position in 0..i while walking backwards, giving 3 x 2 x 1 = 6 outcomes, one per permutation. Self-swaps are fine; the bug is the range of the random index."
+    },
+    {
+      q: 'The user is hearing song C in an unshuffled 10-song queue and turns shuffle on. What should happen to the current song?',
+      options: [
+        'Song C keeps playing and the rest of the queue is shuffled behind it, with C as the first element of the order',
+        'Song C stops and a random song starts',
+        'The whole queue including C is shuffled; C may move to the end of the order',
+        'Shuffle is applied after the current pass completes'
+      ],
+      answer: 0,
+      explain: "Interrupting audio or letting C slide to the end of the order makes the toggle feel broken. Swap C to position 0 of the order and shuffle only the remainder, and when shuffle is turned off, rebuild the identity order with the cursor on C."
+    },
+    {
+      q: 'The player fires its listeners from inside its synchronized command method. One listener takes its own lock, then calls player.nowPlaying() (synchronized) from another thread, while the command thread, holding the player lock, calls that listener. What can happen?',
+      options: [
+        'Nothing, locks in Java are always reentrant across threads',
+        'The listener sees stale data but never blocks',
+        'A deadlock: each thread holds one lock and waits for the other',
+        'The JVM detects it and throws IllegalMonitorStateException'
+      ],
+      answer: 2,
+      explain: "Reentrancy only helps the same thread. Calling foreign code (listeners) while holding your lock invites lock-order inversion with whatever lock that code takes. The fix is to collect events inside the lock and fire them after it is released, as the reference code does."
+    },
+    {
+      q: 'Offline cache is full of streamed songs and 100 MB of explicit downloads. A user asks to download a 20 MB album and only 5 MB of cache can be freed without touching downloads. What should the store do?',
+      options: [
+        'Evict the oldest downloads to make room, the user asked for something newer',
+        'Evict all cached songs, then evict the oldest download if still short',
+        'Check first: if pinned bytes plus the album do not fit in the budget, refuse and tell the user; otherwise evict cached songs least-recently-used until it fits',
+        'Store the album anyway and exceed the budget temporarily'
+      ],
+      answer: 2,
+      explain: "Downloads are an explicit promise, so they are never auto-evicted. The feasibility check must come before eviction: otherwise a download that is bound to fail still wipes the cache. Exceeding the budget violates the device storage limit the design exists to respect."
+    },
+    {
+      q: 'Which is the best reason the PlayQueue copies the songs of a playlist instead of holding a reference to the playlist?',
+      options: [
+        'Copying is faster than referencing',
+        'References to mutable lists cannot be used with generics',
+        'The garbage collector cannot free a referenced list',
+        'Edits to the playlist while it plays would otherwise change songs under the listener, and make the play-order indexes point at the wrong songs'
+      ],
+      answer: 3,
+      explain: "The play order is a list of indexes into the songs. If another thread inserts or removes songs in the shared list, those indexes silently refer to different songs. A snapshot keeps the queue self-consistent; users who want to add a song to the running queue use 'play next' or 'add to queue'."
+    }
+  ],
+  flashcards: [
+    { front: 'Why does a random pick per track repeat songs?', back: 'It has no memory. For 5 songs, 5 picks cover all songs only 120/3125, about 3.8 percent, of the time. Build a permutation and walk it with a cursor.' },
+    { front: 'Fisher-Yates in one sentence', back: 'Walk from the last position down, swapping each position with a random position from the not-yet-fixed prefix (itself included). n! equally likely outcomes.' },
+    { front: 'Why is swapping with any index biased?', back: 'n^n equally likely outcomes cannot divide evenly among n! permutations for n above 2, so some permutations are more likely.' },
+    { front: 'What does PlayQueue store?', back: 'The songs, a play order (permutation of indexes) and a cursor. Next and previous move the cursor; shuffle rebuilds the order.' },
+    { front: 'Turning shuffle on mid-song', back: 'Put the current song first in the new order and shuffle only the rest, so playback is not interrupted.' },
+    { front: 'Repeat one vs manual next', back: 'Repeat one replays the song when it ends by itself. A manual next still moves to the next song.' },
+    { front: 'Which player commands go through the State pattern?', back: 'Only those whose meaning depends on state: play, pause, stop. Next and previous behave the same in every state.' },
+    { front: 'Why fire listeners after releasing the lock?', back: 'A listener may call back into the player or take its own lock; calling it under the lock risks deadlock and lets slow listeners block commands.' },
+    { front: 'Pinned download vs cached song', back: 'Pinned: user-chosen, never auto-evicted. Cached: streamed, evicted least-recently-used. Both share one byte budget.' },
+    { front: 'Why check feasibility before evicting the cache?', back: 'If the new song cannot fit even with the whole cache gone, evicting first destroys the cache and still fails.' },
+    { front: 'The LLD / HLD seam for a server catalogue', back: 'CatalogService (paged search, batch lookup) and an expiring audio source behind interfaces. The server owns storage, search, CDN delivery, licensing and cross-device sync.' }
+  ],
+  resources: [
+    { title: 'Collections.shuffle (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Collections.html', type: 'docs', author: 'Oracle', why: 'The standard library describes its shuffle as a backwards walk swapping a random earlier element into place: the same algorithm as the reference code.', free: true },
+    { title: 'Fisher-Yates shuffle', url: 'https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle', type: 'article', author: 'Wikipedia', why: 'The algorithm, its variants, and the section on why the naive swap-with-any-index version is biased.', free: true },
+    { title: 'State pattern', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring.Guru', why: 'A beginner-friendly walk through the State pattern with a media-player style example.', free: true },
+    { title: 'LinkedHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html', type: 'docs', author: 'Oracle', why: 'Access-order mode and removeEldestEntry, the building blocks of a small LRU cache.', free: true },
+    { title: 'Observer pattern', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'Subscription mechanism for the player events, with the usual pitfalls.', free: true },
+    { title: 'Strategy pattern', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'Interchangeable algorithms behind one interface, the shape of PlaybackOrder.', free: true }
+  ],
+  viz: ['cache-eviction'],
+  checked: '2026-12-15',
+  sources: [
+    { title: 'Collections (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Collections.html', supports: 'Collections.shuffle traverses the list backwards, repeatedly swapping a randomly selected element from the first element up to the current position into the current position, in linear time.' },
+    { title: 'LinkedHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html', supports: 'Access-ordered maps, removeEldestEntry for automatic removal, and that get is a structural modification in access-ordered maps.' },
+    { title: 'CopyOnWriteArrayList (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/CopyOnWriteArrayList.html', supports: 'Snapshot iterators do not throw ConcurrentModificationException and suit traversal-heavy lists.' },
+    { title: 'ConcurrentSkipListMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentSkipListMap.html', supports: 'A concurrent map sorted by the natural order of its keys, with expected log(n) operations.' },
+    { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'newKeySet() creates a concurrent Set backed by a ConcurrentHashMap.' }
+  ]
+});
+
+} catch (e) { console.error('[bundle] lld-music-player.js:', e); } })();
+
 /* content/case-studies/cs-url-shortener.js */
 ;(function(){ try {
 SDH.addTopic({
@@ -60620,6 +65096,849 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
 
 } catch (e) { console.error('[bundle] cs-object-store.js:', e); } })();
 
+/* content/case-studies/cs-coding-judge.js */
+;(function(){ try {
+SDH.addTopic({
+  id: 'cs-coding-judge',
+  track: 'case-studies',
+  kind: 'case-study',
+  title: 'Design a Coding Judge (LeetCode)',
+  subtitle: 'Run strangers\' code safely, give the same verdict every time, survive the first minute of a contest, and keep a live standings table honest.',
+  level: 3,
+  minutes: 50,
+  importance: 2,
+  tags: ['sandboxing', 'untrusted-code', 'queue', 'worker-pool', 'contest', 'leaderboard', 'determinism', 'rate-limiting'],
+  prereqs: ['message-queues', 'rate-limiting-algorithms', 'back-of-envelope'],
+  related: ['cs-leaderboard', 'cs-job-scheduler', 'realtime-comms', 'dead-letter-backpressure', 'timeouts-load-shedding', 'auto-scaling', 'idempotency-exactly-once', 'security-fundamentals', 'circuit-breaker-bulkhead', 'object-storage'],
+  summary: 'An online judge accepts source code, compiles and runs it against hidden tests inside a locked-down sandbox, and returns a verdict. This walkthrough covers the submission API and schema, sandboxing with namespaces, cgroups and seccomp (and when to use microVMs), a queue with per-language worker pools, fair scheduling and burst handling in contests, deterministic verdicts, push versus polling for results, a contest standings table built on a sorted index, plagiarism checks and rate limits.',
+  sections: [
+    {
+      id: 'problem',
+      title: 'The problem',
+      blocks: [
+        { t: 'p', text: "Build a website where people read programming problems, write a solution in a language of their choice, submit it, and learn within a few seconds whether it is correct and fast enough. The platform also runs timed contests: thousands of people solve the same problem set at once, and a standings table ranks them by problems solved and time penalty." },
+        { t: 'p', text: "The hard part is not the web tier, which is ordinary CRUD plus a queue. The hard part is that every submission is **arbitrary code written by an anonymous user**. It may loop forever, allocate all memory, fork until the machine dies, read other users' files, open a network connection, or try to exploit the kernel. The judge must run it anyway, measure it fairly, and reach the same verdict if the same code is run again tomorrow." }
+      ]
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements',
+      blocks: [
+        { t: 'table', head: ['Area', 'Requirement'], rows: [
+          ['Functional', 'Browse and read problems (statement, examples, limits, supported languages).'],
+          ['Functional', 'Submit source code for a problem in a chosen language; see the verdict (Accepted, Wrong Answer, Time Limit Exceeded, Memory Limit Exceeded, Runtime Error, Compile Error) with the first failing test summary.'],
+          ['Functional', '"Run" against custom or sample input without creating a graded submission.'],
+          ['Functional', 'Contests with a start and end time, a problem set, and a live standings table (solved count, penalty time, per-problem status).'],
+          ['Functional', 'Submission history per user and per problem.'],
+          ['Non-functional: safety', 'Untrusted code can never read other users\' data or the judge\'s hidden tests, never reach the network, never outlive its limits, and never affect the host or other submissions.'],
+          ['Non-functional: latency', 'Median time from submit to verdict under about 5 seconds at normal load; under about 15 seconds at the 99th percentile during a contest (assumption, tune to product need).'],
+          ['Non-functional: fairness and determinism', 'Same code, same tests, same limits give the same verdict on rerun, regardless of which machine ran it or how busy it was.'],
+          ['Non-functional: availability', 'Judging may degrade (slower verdicts) but must not lose a submission. Submissions are durable before we acknowledge them.'],
+          ['Non-functional: consistency', 'A user must always see their own latest verdict. Standings may lag by a second or two but must converge to the exact answer, and a rejudge must be able to correct them.'],
+          ['Out of scope', 'The code editor, interactive problems, special-judge authoring tools, payments, discussion forums, video editorials.']
+        ], caption: 'Clarify early whether contests are a first-class feature. They drive the burst, fairness and consistency requirements.' },
+        { t: 'callout', kind: 'interview', title: 'Questions to ask', text: 'How many contest participants at peak? Are languages interpreted, compiled, or both? Are tests public after the contest? Do we judge all tests or stop at the first failure? Is score per problem all-or-nothing or partial? Those answers decide queue sizing and the standings schema.' }
+      ]
+    },
+    {
+      id: 'estimation',
+      title: 'Capacity estimation',
+      blocks: [
+        { t: 'p', text: "Every number below follows from stated assumptions. The assumptions are guesses chosen to be plausible, not measurements of any real site, so say so out loud in an interview and let the interviewer change them." },
+        { t: 'calc', title: 'Back-of-envelope: coding judge', lines: [
+          { label: 'Daily active users', expr: 'assumption', result: '1M = 1e6' },
+          { label: 'Submissions per active user per day', expr: 'assumption', result: '5' },
+          { label: 'Submissions per day', expr: '1e6 x 5', result: '5e6' },
+          { label: 'Average submission rate', expr: '5e6 / 86,400', result: '~58 /s' },
+          { label: 'Peak factor for a normal day (evenings)', expr: 'assumption', result: '10x' },
+          { label: 'Normal-day peak', expr: '58 x 10', result: '~580 /s' },
+          { label: 'Contest: participants, submissions each, duration', expr: 'assumption', result: '20,000; 8; 2 h = 7,200 s' },
+          { label: 'Contest average rate', expr: '20,000 x 8 / 7,200', result: '~22 /s' },
+          { label: 'Contest peak (10x average near the end and after each problem opens)', expr: '22 x 10', result: '~220 /s' },
+          { label: 'Planning peak (take the larger, round up)', expr: 'max(580, 220)', result: '~600 /s' },
+          { label: 'Judge cost per submission (compile, sandbox setup, ~20 tests), one core', expr: 'assumption', result: '3 s of core time' },
+          { label: 'Concurrent judge slots at peak (Little\'s law: rate x time)', expr: '600 x 3', result: '1,800 slots = 1,800 cores' },
+          { label: 'Headroom for retries, rejudges and noisy problems (30%)', expr: '1,800 x 1.3', result: '2,340 cores' },
+          { label: 'Judge machines at 64 cores each', expr: '2,340 / 64', result: '~37 machines' },
+          { label: 'Source code stored (5 KB average)', expr: '5e6 x 5 KB', result: '25 GB /day, ~9.1 TB /year' },
+          { label: 'Verdict row (300 B including per-test summary)', expr: '5e6 x 300 B', result: '1.5 GB /day' },
+          { label: 'Problem and test data (10,000 problems, 2 MB tests on average)', expr: '1e4 x 2 MB', result: '20 GB total (cached on every worker)' },
+          { label: 'Polling load if every waiting client polls once per second for ~5 s', expr: '600 x 5', result: '~3,000 polls /s at peak' },
+          { label: 'Push load for the same peak (one event per verdict)', expr: '600 x 1', result: '~600 events /s' },
+          { label: 'Standings page refreshed every 10 s by all contestants, uncached', expr: '20,000 / 10', result: '2,000 req /s' },
+          { label: 'Same page served from a 1-second shared snapshot', expr: '1 render / s per region', result: '~1 /s of real work' }
+        ], note: "Consequences: (1) The binding resource is CPU, not storage or network. A few dozen machines cover this load, so the design problem is isolation and scheduling, not sharding data. (2) One core per running submission is deliberate: oversubscribing cores makes timings noisy and verdicts unfair, which we return to in the determinism section. (3) Polling costs about five times more requests than push for the same peak, and the standings page needs a shared snapshot because per-user refreshes would dominate everything else. (4) Storage is dominated by source code, around 9 TB a year, which is object-store territory ([[object-storage]]) rather than a hot database concern." },
+        { t: 'viz', id: 'estimation-calculator', caption: 'Change submissions per day and the per-submission core time to see the machine count move.' }
+      ]
+    },
+    {
+      id: 'api',
+      title: 'API design',
+      blocks: [
+        { t: 'p', text: "Submissions are asynchronous: the request creates a durable record and returns immediately, and the verdict arrives later. This keeps web servers free of long-running work and lets the queue absorb bursts." },
+        { t: 'code', lang: 'text', caption: 'Core endpoints (JSON over HTTPS; user identity from the session token)', code: "POST /v1/problems/{problem_id}/submissions\n  headers: Idempotency-Key: <client uuid>\n  body: { language: 'cpp17', source: '...', contest_id?: 'c_88' }\n  -> 202 { submission_id: 's_91f3', status: 'queued', position_hint: 14 }\n  errors: 400 source too large (limit e.g. 64 KB), 403 contest not running or not registered,\n          409 same Idempotency-Key with a different body, 429 rate limited\n\nGET  /v1/submissions/{id}\n  -> 200 { status: 'queued'|'compiling'|'running'|'done',\n           verdict?: 'AC'|'WA'|'TLE'|'MLE'|'RE'|'CE'|'SYSTEM_ERROR',\n           first_failed_test?: 7, time_ms?: 412, memory_kb?: 18200,\n           compile_log?: '...' }          // owner or admin only\n\nGET  /v1/submissions/{id}/events        // server-sent events: status changes then the verdict\n\nPOST /v1/problems/{problem_id}/run       // custom input, not graded, tighter rate limit\n  body: { language, source, stdin } -> 202 { run_id }\n\nGET  /v1/contests/{id}/standings?page_token=...&limit=50\n  -> 200 { as_of: '2026-12-15T10:31:02Z', rows: [ { rank, user, solved, penalty_min,\n           problems: { A: { state: 'solved', at_min: 12, wrong: 1 } } } ], next_page_token }\n\nGET  /v1/contests/{id}/standings/me      // own rank and the rows around it" },
+        { t: 'list', items: [
+          "**Idempotency**: the `Idempotency-Key` is stored with the submission. A double click or a client retry after a timeout returns the original `submission_id` instead of queueing the code twice ([[idempotency-exactly-once]]). Reusing the key with a different body is a 409.",
+          "**Auth and authorisation**: only the owner and admins can read source and compile logs. Verdicts for a running contest never expose hidden test data, only the test index and a coarse category.",
+          "**Pagination**: standings use opaque page tokens (a rank position plus a snapshot id), not offsets, so a page does not shift while a user scrolls. Submission history is keyed by time with a cursor.",
+          "**Rate limits**: a submission cap per user per minute, a smaller cap on custom runs, and a global per-IP cap, enforced at the gateway with the algorithms in [[rate-limiting-algorithms]]."
+        ] }
+      ]
+    },
+    {
+      id: 'data-model',
+      title: 'Data model and storage',
+      blocks: [
+        { t: 'table', head: ['Entity', 'Key fields', 'Notes'], rows: [
+          ['problems', 'problem_id, title, statement_ref, time_limit_ms, memory_limit_kb, checker_type, test_set_version', 'Small and read-heavy. Statements and test files live in object storage, referenced by version.'],
+          ['test_sets', 'problem_id, version, test_index, input_ref, expected_ref, checksum', 'Immutable per version. A change creates a new version, never edits in place.'],
+          ['submissions', 'submission_id (PK), user_id, problem_id, contest_id?, language, source_ref, toolchain_image, test_set_version, status, created_at, idempotency_key', 'Source is stored in object storage; the row holds a pointer. Records which image and test version were used, which makes rejudges explainable.'],
+          ['verdicts', 'submission_id, verdict, time_ms, memory_kb, first_failed_test, compile_log_ref, judged_by, attempt, judged_at', 'One row per judging attempt. The latest attempt is the official one; earlier attempts are kept for audit.'],
+          ['contests', 'contest_id, start_at, end_at, problem_ids, penalty_rule, freeze_at?', 'Tiny.'],
+          ['contest_results', 'contest_id, user_id, problem_id, solved_at, wrong_before_solve, best_score', 'The durable source for standings; written when a verdict lands.']
+        ], caption: 'Relational schema. Foreign keys are logical, not enforced across shards.' },
+        { t: 'p', text: "**Why a relational database for the metadata.** Submissions, verdicts and contest results are small structured rows with clear keys and a need for transactions (a verdict update and its contest result must commit together). A sharded relational store fits ([[sql-vs-nosql]], [[relational-modeling]]). Shard `submissions` by `user_id`, which keeps a user's history and rate-limit counters on one shard; contest standings do not query the table across users on the hot path, they read a derived index. Source code and test files go to an object store, because they are large blobs read by workers by key ([[object-storage]])." },
+        { t: 'p', text: "Indexes: `(user_id, created_at desc)` for history, `(problem_id, created_at)` for problem-level pages, and `(contest_id, user_id, problem_id)` on contest results. The queue is not the database: the queue carries only `submission_id` and routing hints, and the submission row is the record of truth." }
+      ]
+    },
+    {
+      id: 'high-level-design',
+      title: 'High-level design',
+      blocks: [
+        { t: 'diagram', caption: 'Submit path: durable first, then queued per language, judged in sandboxes, results fan out.', dir: 'LR',
+          nodes: [
+            { id: 'cl', label: 'Browser', kind: 'client' },
+            { id: 'gw', label: 'API gateway', kind: 'gateway', sub: 'auth, rate limit' },
+            { id: 'sub', label: 'Submission service', kind: 'service', sub: 'validate, persist' },
+            { id: 'db', label: 'Metadata DB', kind: 'db', sub: 'submissions, verdicts' },
+            { id: 'os', label: 'Object store', kind: 'storage', sub: 'source, tests' },
+            { id: 'q', label: 'Judge queues', kind: 'queue', sub: 'per language and tier' },
+            { id: 'w', label: 'Judge workers', kind: 'worker', sub: 'sandbox per run' },
+            { id: 'res', label: 'Result service', kind: 'service', sub: 'store verdict' },
+            { id: 'lb', label: 'Standings index', kind: 'cache', sub: 'sorted set per contest' },
+            { id: 'ps', label: 'Push channel', kind: 'service', sub: 'SSE or websocket' }
+          ],
+          edges: [
+            { from: 'cl', to: 'gw', label: 'POST submission' },
+            { from: 'gw', to: 'sub' },
+            { from: 'sub', to: 'os', label: 'put source' },
+            { from: 'sub', to: 'db', label: 'insert queued' },
+            { from: 'sub', to: 'q', label: 'enqueue id' },
+            { from: 'q', to: 'w', label: 'pull' },
+            { from: 'w', to: 'os', label: 'get source and tests', dashed: true },
+            { from: 'w', to: 'res', label: 'verdict' },
+            { from: 'res', to: 'db' },
+            { from: 'res', to: 'lb', label: 'contest result' },
+            { from: 'res', to: 'ps' },
+            { from: 'ps', to: 'cl', label: 'event', dashed: true }
+          ] },
+        { t: 'sequence', caption: 'One submission from click to verdict.', actors: [
+          { id: 'c', label: 'Client' }, { id: 's', label: 'Submission svc' }, { id: 'd', label: 'Database' }, { id: 'q', label: 'Queue' }, { id: 'w', label: 'Judge worker' }, { id: 'r', label: 'Result svc' }, { id: 'p', label: 'Push channel' }
+        ], steps: [
+          { from: 'c', to: 's', text: 'POST submission (Idempotency-Key)' },
+          { from: 's', to: 'd', text: 'store source, insert row status=queued', note: 'durable before we answer; duplicate key returns the old id' },
+          { from: 's', to: 'q', text: 'enqueue submission_id to the queue for this language' },
+          { from: 's', to: 'c', text: '202 submission_id', dashed: true },
+          { from: 'c', to: 'p', text: 'subscribe to events for submission_id' },
+          { from: 'q', to: 'w', text: 'deliver message (visibility timeout starts)' },
+          { from: 'w', to: 'w', text: 'fetch source and tests, compile, run each test in a fresh sandbox', note: 'limits enforced by the kernel, not by the program' },
+          { from: 'w', to: 'r', text: 'verdict, time, memory, attempt number' },
+          { from: 'r', to: 'd', text: 'upsert verdict for (id, attempt); update contest result in the same transaction' },
+          { from: 'r', to: 'p', text: 'publish status=done' },
+          { from: 'p', to: 'c', text: 'event: verdict', dashed: true },
+          { from: 'w', to: 'q', text: 'ack message', dashed: true, note: 'ack only after the verdict is stored; a crash before this redelivers' }
+        ] },
+        { t: 'steps', title: 'Walkthrough', items: [
+          { title: 'Persist before anything else', text: 'The submission service writes the source to object storage and a `queued` row to the database, then enqueues only the id. If the queue is down we still hold the submission and a sweeper can enqueue stragglers. We never acknowledge a submission we could lose.' },
+          { title: 'Queue per language and tier', text: 'Each language has its own queue because toolchains, memory needs and compile costs differ (see deep dive 2). Workers for a language only pull from that queue.' },
+          { title: 'Worker judges in a sandbox', text: 'The worker downloads the source and the pinned test version (cached on local disk), compiles inside a sandbox, then runs each test in a fresh, limited sandbox and compares output with a checker.' },
+          { title: 'Result service is the single writer of verdicts', text: 'Workers do not write the database directly. The result service validates the message, writes the verdict idempotently by `(submission_id, attempt)`, updates contest results and the standings index, then publishes the event.' },
+          { title: 'Client learns the result by push, with polling as a fallback', text: 'A server-sent-events stream carries status changes; if it drops, `GET /submissions/{id}` returns the stored state.' }
+        ] },
+        { t: 'p', text: "The queue is a standard work queue with acknowledgements and redelivery ([[message-queues]]). Poison submissions that repeatedly crash a worker go to a dead-letter queue and are marked `SYSTEM_ERROR` for a human, not retried forever ([[dead-letter-backpressure]])." }
+      ]
+    },
+    {
+      id: 'deep-dive-1',
+      title: 'Deep dive 1: running untrusted code safely',
+      blocks: [
+        { t: 'p', text: "Assume the code is hostile. A single missed hole means a user reads hidden tests (and cheats the whole platform), takes down a worker, or pivots into your network. The standard answer is **defence in depth**: several independent layers so one failure does not give full access. No layer is trusted alone." },
+        { t: 'h', text: 'The layers' },
+        { t: 'table', head: ['Layer', 'Mechanism', 'What it stops'], rows: [
+          ['Isolation of view', 'Linux namespaces: separate PID, mount, network, IPC and user namespaces; a private root filesystem mounted read-only with a small writable scratch directory', 'Seeing other processes or files, reaching the network, signalling the judge. A new network namespace contains no devices except a loopback, so there is nothing to connect to.'],
+          ['Resource limits', 'cgroups v2: `memory.max` (hard memory limit), `pids.max` (process and thread count), `cpu.max` (CPU bandwidth); plus rlimits for file size and open files', 'Memory bombs, fork bombs, disk fills, CPU hogging that disturbs neighbours.'],
+          ['Syscall filter', 'seccomp-bpf allowlist; the process first sets no-new-privileges, which the kernel requires before an unprivileged process can install a filter', 'Exploits that need rarely used syscalls (mount, ptrace, keyctl, bpf, many network calls). A violation can kill the process or return an error code.'],
+          ['Privilege', 'Run as an unprivileged user inside a user namespace, drop all capabilities, never run as root', 'A sandbox escape then lands as a nobody user.'],
+          ['Time', 'CPU-time limit and a larger wall-clock limit, enforced by the supervisor that is outside the sandbox', 'Infinite loops and programs that sleep or block on input.'],
+          ['Stronger boundary (optional)', 'A user-space kernel such as gVisor, or a hardware-virtualised microVM such as Firecracker', 'Kernel exploits: a bug in the shared host kernel no longer exposes the host.']
+        ], caption: 'Layers are cumulative. Namespaces and cgroups are the baseline; the last row is the upgrade when the threat model demands it.' },
+        { t: 'p', text: "Facts worth knowing precisely, because interviewers probe them. In cgroup v2, `memory.max` is the main hard limit and the kernel's OOM killer acts inside the group when usage cannot be reduced; `pids.max` caps the number of tasks; `cpu.max` takes a quota and a period. The kernel requires `no_new_privs` (or a privileged caller) before it lets a task install a seccomp filter, so that filters cannot be used against more privileged children. Seccomp actions include killing the whole process or returning a chosen errno without executing the call. Docker's default seccomp profile blocks only a few dozen system calls out of several hundred, so it is a sane default for general containers but far too loose for an online judge, which should use its own allowlist." },
+        { t: 'h', text: 'Containers or microVMs?' },
+        { t: 'compare', title: 'Sandbox boundary options', items: [
+          { name: 'Namespaces + cgroups + seccomp (process sandbox, for example IOI Isolate)', pros: ['Millisecond start, very low overhead, thousands of runs per machine', 'Purpose built for judging: CPU time, wall time, memory, processes and file-size limits in one tool', 'Simple to reason about and to reproduce'], cons: ['All sandboxes share the host kernel, so a kernel vulnerability is an escape', 'Needs careful configuration; a wrong mount or a missed syscall is a hole'], useWhen: 'Default for a judge: the threat model is a curious student, and the workers are disposable machines holding no secrets.' },
+          { name: 'Containers (Docker or OCI runtime) with tight limits', pros: ['Familiar tooling, images pin the toolchain, easy to ship per-language environments', 'Same kernel primitives as above, with packaging on top'], cons: ['Container start and filesystem setup cost tens to hundreds of milliseconds; heavier per run', 'Default profiles are permissive; you must add a custom seccomp profile, drop capabilities and disable the network', 'Same shared-kernel risk'], useWhen: 'Use containers as the packaging of the per-language environment (the image), with a process sandbox or a stricter profile on top.' },
+          { name: 'User-space kernel (gVisor)', pros: ['An application kernel written in a memory-safe language intercepts syscalls, so the host kernel sees far fewer of them', 'Works with ordinary container images'], cons: ['Syscall-heavy programs run slower and some syscalls are unsupported', 'Overhead can distort timing'], useWhen: 'You run less-trusted code on shared hardware and can afford some slowdown.' },
+          { name: 'MicroVM (Firecracker on KVM)', pros: ['Hardware virtualisation boundary: each submission gets its own guest kernel', 'Minimal device model keeps attack surface and start time small compared to a full VM'], cons: ['Heavier than a process: guest boot or snapshot restore per run, memory per guest', 'More operational complexity; needs virtualisation support on the hosts'], useWhen: 'Multi-tenant code execution where a kernel escape is unacceptable, such as running customer-supplied programs for money, or a judge that also runs arbitrary build scripts.' }
+        ] },
+        { t: 'callout', kind: 'sde2', title: 'The sentence to say', text: 'A process sandbox is the baseline and the fast path. If we must defend against kernel exploits, we place each worker or each run inside a microVM and keep the process sandbox inside it. Either way workers are disposable, hold no credentials, sit in an isolated network segment with no route to internal services, and are recycled regularly.' },
+        { t: 'h', text: 'Limits, in detail' },
+        { t: 'list', items: [
+          "**Time**: measure **CPU time** (user plus system) for the verdict and also enforce a **wall-clock** cap, usually a few times larger, to kill programs that sleep, block on input or wait on each other. CPU time excludes time spent waiting for the processor, which is what makes verdicts less sensitive to a busy machine. A short extra grace period lets the program die and flush before the final kill.",
+          "**Memory**: set the cgroup memory limit to the problem limit plus a small allowance for the runtime. Read peak usage from the cgroup after the run to report `memory_kb`. When the limit is hit and the program dies, report MLE rather than a generic runtime error; the cgroup's event counters distinguish an OOM kill from a normal crash. Swap should be disabled for the group so a program cannot hide inside swap.",
+          "**Processes and threads**: a very small `pids.max` for single-threaded languages, a larger one for runtimes that start helper threads (the JVM and Go need some). Note that per-process time and memory accounting does not work if the program spawns processes, which is one reason to account at the cgroup level.",
+          "**Output and disk**: cap stdout size (for example a few times the expected output), cap file size, and give the program only a small tmpfs to write. Otherwise a loop that prints forever fills the disk and the judge's pipe buffers.",
+          "**Network**: none. A fresh network namespace with no interfaces beyond loopback is simpler and safer than firewall rules. Compilers must not fetch packages at judge time either: dependencies are baked into the image.",
+          "**Input**: feed the test input on stdin from a file the sandbox cannot modify; the expected output never enters the sandbox."
+        ] },
+        { t: 'h', text: 'The compile step' },
+        { t: 'p', text: "Compiling is also running untrusted input: compilers can be tricked into reading files (`#include \"/etc/passwd\"`), expanding templates until memory runs out, or running for minutes. Treat compile as its own sandboxed run with its own limits: a longer time limit, a larger memory limit, a cap on the size of the produced binary, and no network. The output is a binary stored in a per-submission directory and reused for every test, so we pay compile cost once, not twenty times. A failure returns `CE` with the compile log truncated to a few kilobytes. Interpreted languages skip compile, but a syntax check is often run to produce the same early verdict." },
+        { t: 'p', text: "The runtime image is part of the contract: each language has a versioned image with a pinned compiler or interpreter and fixed flags. The `toolchain_image` is stored on the submission. Upgrading a compiler is a deliberate event that can change verdicts and therefore triggers a rejudge decision, not a silent change." },
+        { t: 'h', text: 'Judging a test' },
+        { t: 'steps', items: [
+          { title: 'Prepare', text: 'Create a fresh sandbox directory and cgroup; mount the language image read-only; copy in the binary; set limits.' },
+          { title: 'Run', text: 'Start the program with stdin from the test file and stdout and stderr captured to size-capped files. The supervisor runs outside the sandbox and owns the timers.' },
+          { title: 'Classify', text: 'Exit signal or exit code: killed by the time limit means TLE; OOM event means MLE; non-zero exit or a fatal signal means RE; otherwise compare output.' },
+          { title: 'Check', text: 'Compare with the expected output using a checker. Exact compare after trimming trailing whitespace is the default; problems with many valid answers use a **special checker**, itself a program run in a sandbox with its own limits.' },
+          { title: 'Clean up', text: 'Kill every process in the cgroup, delete the directory and the cgroup. Nothing from one run may be visible to the next.' }
+        ] },
+        { t: 'p', text: "Stop at the first failing test for ordinary problems: it saves CPU and is what most users want. Contests with partial scoring run all tests. Run the cheapest or most likely-to-fail tests first (sample tests, then small tests) to shorten the median." }
+      ]
+    },
+    {
+      id: 'deep-dive-2',
+      title: 'Deep dive 2: queues, worker pools, fairness and determinism',
+      blocks: [
+        { t: 'h', text: 'Worker pools per language' },
+        { t: 'p', text: "One queue per language (or per resource class) lets each pool scale independently: Python submissions are cheap to start but run slowly; Java and C++ need a compile step; some languages need more memory for the runtime. A shared queue with mixed jobs lets one expensive language starve the rest, and prevents tailoring machines. Workers are stateless processes that pull a job when a slot is free, so the pool grows and shrinks with queue depth ([[auto-scaling]]). Pulling rather than being pushed to is deliberate: the worker decides when it has a free core, which gives natural backpressure." },
+        { t: 'p', text: "Each worker has as many slots as physical cores, minus a couple for the supervisor and I/O. One core per running submission is the fairness rule. Hyper-threads count as half a core for this purpose, because two sibling threads compete for the same execution units and the measured time of one depends on its neighbour." },
+        { t: 'h', text: 'Burst handling during a contest' },
+        { t: 'p', text: "At the start of a contest every problem opens at once, and in the last ten minutes submission rate spikes. From the estimate, the contest peak of about 220 per second is below the normal-day peak, but the shape is different: it arrives all at once, from users who are all sensitive to latency. Options, in the order to use them:" },
+        { t: 'list', ordered: true, items: [
+          "**Pre-warm**: scale the pool for the contest before it starts, using the schedule (a contest has a known start time), rather than waiting for autoscaling to react. Reserve contest capacity so ordinary practice traffic cannot take it.",
+          "**Separate queues by tier**: a contest queue with a reserved pool and a practice queue that may use idle contest capacity but is preempted by it. Custom \"Run\" requests go to the lowest tier. This is a bulkhead ([[circuit-breaker-bulkhead]]).",
+          "**Fair ordering within the queue**: a plain FIFO lets one user who spams submissions delay everyone. Use per-user fairness: a small cap on in-flight submissions per user, and an ordering by the user's number of queued items (shortest backlog first) or round-robin across users.",
+          "**Backpressure and shedding**: if the queue's age exceeds a bound, tell the client the queue position and an estimate, reject custom runs first, and tighten per-user rate limits. Never drop a graded contest submission silently ([[timeouts-load-shedding]]).",
+          "**Cheap rejection early**: submissions that are empty, too large, in the wrong language for the problem, or identical to a previous submission by the same user for the same problem within a short time can be answered at the API without using a core."
+        ] },
+        { t: 'callout', kind: 'tip', title: 'Fairness is a product decision', text: 'In a contest, order by submission time so everyone is judged in the order they pressed submit, and the verdict timestamp used for penalty is the time of submission, not the time the verdict came back. A slow queue then delays the answer but does not cost anyone penalty minutes.' },
+        { t: 'h', text: 'Retries and exactly-once-feeling verdicts' },
+        { t: 'p', text: "The queue gives at-least-once delivery. A worker may crash after judging but before acknowledging, so the same submission can be judged twice. That is acceptable only if the verdict write is idempotent and deterministic: the result service upserts by `(submission_id, attempt)`, and the standings update is a function of the stored verdict, not an increment ([[delivery-semantics]]). A visibility timeout (longer than the maximum judging time of the problem) hides in-flight jobs; if a worker dies, the job reappears. After a small number of failed attempts the job goes to the dead-letter queue." },
+        { t: 'h', text: 'Deterministic judging: same verdict on rerun' },
+        { t: 'p', text: "Determinism has three parts: the inputs are fixed, the environment is fixed, and the measurement is robust to noise." },
+        { t: 'table', head: ['Source of variance', 'What goes wrong', 'Control'], rows: [
+          ['Test data changes', 'A fixed test or a new test changes the verdict', 'Immutable test versions; the submission records `test_set_version`. A rejudge against a new version is an explicit action.'],
+          ['Toolchain drift', 'A compiler update changes behaviour or speed', 'Pinned, versioned images referenced by digest; record `toolchain_image` per submission.'],
+          ['Wall-clock timing', 'A busy machine makes a correct solution look slow', 'Use CPU time, one core per run, no oversubscription, and the same instance type for the pool.'],
+          ['Noisy measurement near the limit', 'A solution that takes 99% of the limit passes sometimes and fails sometimes', 'Pick the limit with slack (problem setters often set the limit at a multiple of the reference solution\'s time). For a TLE verdict, rerun once on a different worker and accept the best result, so a one-off stall does not decide the outcome.'],
+          ['Program randomness', 'Random seeds, hash iteration order, time-of-day, uninitialised memory', 'Fresh sandbox with fixed environment variables and a fixed clock-independent setup; programs that depend on undefined behaviour or uninitialised memory can still differ, and a rejudge may legitimately change that verdict. Document it.'],
+          ['Environment differences', 'Cache warmth, file layout, locale', 'Same image, same mounts, same environment variables, locale fixed; cold and warm runs measured equally (for instance always discard a warm-up, or never do one).'],
+          ['Concurrency inside the program', 'Threads race and give different output', 'Disallow or limit threads; the answer must not depend on scheduling for the problem to be well posed.']
+        ] },
+        { t: 'p', text: "Be honest about the limit: deterministic for **correctness** is achievable; deterministic for **time** is only approximately achievable, because physical hardware has noise. The practical goal is that the verdict is stable for any submission not within a few percent of a limit, and that the borderline cases are resolved by a documented policy (rerun, take the best) instead of by luck." }
+      ]
+    },
+    {
+      id: 'deep-dive-3',
+      title: 'Deep dive 3: result delivery and the contest leaderboard',
+      blocks: [
+        { t: 'h', text: 'Polling or push?' },
+        { t: 'compare', title: 'Getting the verdict to the browser', items: [
+          { name: 'Polling GET /submissions/{id}', pros: ['Trivial, stateless, works through every proxy', 'No connection state to scale or recover'], cons: ['About five times the requests of push in our estimate (3,000 per second vs 600)', 'Latency is up to one polling interval; faster polling costs more'], useWhen: 'Fallback path and for clients that cannot hold connections. Use backoff (1 s, then 2 s, then 3 s) to cut load.' },
+          { name: 'Server-sent events', pros: ['One-way, over plain HTTP, reconnects automatically (the browser reconnects when the connection closes and can resume from a last event id)', 'Fits the traffic: the server only has status changes to send'], cons: ['One open connection per waiting user; needs a connection tier that scales', 'Some proxies buffer or time out idle streams'], useWhen: 'Default for verdict delivery. The stream closes when the verdict is final.' },
+          { name: 'WebSocket', pros: ['Bidirectional, shared channel for verdicts, standings updates and notifications'], cons: ['More state and more moving parts than the problem needs; load balancing and reconnect logic are your problem'], useWhen: 'You already have a socket tier for other features. See [[realtime-comms]].' }
+        ] },
+        { t: 'p', text: "Whichever transport, the **database is the truth**. A push message is a hint carrying the submission id and status; the client may fetch the full record. If the client misses the event, a later poll returns the same state. The result service publishes after the commit so the client never sees a verdict that is not yet stored." },
+        { t: 'h', text: 'Contest standings' },
+        { t: 'p', text: "The standings table is an application of [[cs-leaderboard]]: a ranking index that absorbs a stream of updates and answers top-K and my-rank queries. The differences: the key is a contest, the rank is a pair (problems solved, penalty), and the data is small enough to keep in memory." },
+        { t: 'p', text: "ICPC-style scoring (a widely used convention; the penalty rule is configurable per contest): rank by number of problems solved, descending; ties are broken by total penalty, ascending, where each solved problem contributes its solve time in minutes from contest start plus a fixed penalty (for example 20 minutes) per wrong attempt before acceptance. Wrong attempts on unsolved problems cost nothing, and later submissions to an already solved problem are ignored." },
+        { t: 'code', lang: 'text', caption: 'Composite score in a Redis sorted set: higher is better, so subtract penalty', code: "score = solved * 10^9 - penalty_seconds\n\nexample: 3 solved, penalty 4,200 s  ->  3,000,000,000 - 4,200 = 2,999,995,800\n         3 solved, penalty 5,100 s  ->  2,999,994,900   (ranks below the first)\n         4 solved, penalty 18,000 s ->  3,999,982,000   (ranks above both)\n\nA double holds integers exactly up to 2^53 (about 9e15), so 10^9 per solved problem is safe for dozens of problems." },
+        { t: 'p', text: "A **sorted set** gives O(log N) updates and rank queries ([[cs-leaderboard]] covers why, including ties and neighbour queries). One contest has at most tens of thousands of entries, so a single in-memory sorted set per contest on one node is plenty; contests are the shard key and a hash of the contest id places them ([[sharding-partitioning]])." },
+        { t: 'steps', title: 'Standings update path', items: [
+          { title: 'Verdict committed', text: 'The result service writes the verdict and, in the same transaction, upserts `contest_results` for `(contest, user, problem)`. It applies the rule: ignore if already solved; else if Accepted, record `solved_at`; else increment the wrong count.' },
+          { title: 'Recompute the user\'s row', text: 'From that user\'s `contest_results` rows, compute solved and penalty. Recomputation from the source rows is idempotent; incrementing is not.' },
+          { title: 'Update the index', text: 'Set the user\'s score in the sorted set with `ZADD` (an overwrite, so a redelivered event is harmless) and store their per-problem detail in a hash.' },
+          { title: 'Serve', text: 'The standings endpoint reads the top page from a snapshot rebuilt about once per second and shared by all viewers; "my rank" reads the sorted set directly.' }
+        ] },
+        { t: 'h', text: 'Consistency, freeze and rejudge' },
+        { t: 'list', items: [
+          "**Consistency model**: the standings may lag a verdict by a second or two, which is fine, but each user must see their own verdict immediately (it comes from the verdict record, not the standings). The index is a derived view of `contest_results`, which is the durable source, so a lost Redis node is rebuilt by recomputing every row, just as the all-time board is rebuilt from its event log in [[cs-leaderboard]].",
+          "**Ordering**: two verdicts for the same user can finish out of order (the second submission might be judged first). The rule uses the **submission time** to decide what counts as the first accepted, not the order verdicts arrived, and the recompute step handles it naturally.",
+          "**Freeze**: many contests freeze the standings during the last hour to keep suspense. The server keeps updating the real data but serves the snapshot taken at the freeze time, and unfreezes at the end. A flag on the contest decides which snapshot is served.",
+          "**Rejudge**: if a test is found wrong, the new verdict replaces the old one under a higher `attempt` number and the recompute step corrects the standings. Because standings are always recomputed from results, a rejudge needs no special path."
+        ] },
+        { t: 'h', text: 'Plagiarism and abuse' },
+        { t: 'p', text: "Cheating happens on two axes. **Copying** between participants is detected offline after the contest (and during it for obvious cases). **Abusing the judge** is stopped online with limits." },
+        { t: 'list', items: [
+          "**Similarity detection**: normalise each accepted solution by stripping comments and whitespace and renaming identifiers, then compare token sequences using fingerprinting (hash all k-token windows and keep a sample, in the style of winnowing) so that reordered or renamed code still collides. Compare within a contest and problem first; this is a batch job over thousands of solutions, run after the contest, and a human reviews flagged pairs. Similarity is evidence, not proof: short solutions to simple problems are often identical.",
+          "**Rate limiting**: per-user and per-IP limits on submissions and runs, plus a cap on in-flight submissions per user so one account cannot flood the pool ([[rate-limiting-algorithms]], [[cs-rate-limiter]]). A cooldown after a compile error spam helps too.",
+          "**Probe abuse**: users try to extract hidden tests by submitting programs that print a guess and reading the verdict. Reveal only the failing test index and a verdict class during a contest, never the input or expected output, and limit total attempts per problem per time window.",
+          "**Account abuse**: registration limits, verified contest registration, and rules about multiple accounts."
+        ] }
+      ]
+    },
+    {
+      id: 'scaling-bottlenecks',
+      title: 'Scaling bottlenecks and failure handling',
+      blocks: [
+        { t: 'table', head: ['At 10x or 100x', 'What breaks', 'Response'], rows: [
+          ['Submissions (6,000 per second)', 'Judge CPU: about 370 machines by the same math (6,000 x 3 s x 1.3 / 64). Queue depth grows during bursts.', 'Add workers; use cheaper machine types per language; add a second tier of fast checks (early reject on sample tests) so most wrong answers cost less than 3 s on average.'],
+          ['Test file fetches', 'Object store reads for every run', 'Cache tests on local disk per worker keyed by `(problem, version)`; 20 GB total fits on every machine, so cold fetch happens once per worker. Pre-populate on startup for popular problems.'],
+          ['Hot problem', 'A new problem in a contest means all workers fetch the same test files at once', 'Push test sets to workers before the contest opens (the contest start time is known); stagger fetches.'],
+          ['Submission database', 'Write rate of tens of thousands per second at 100x', 'Shard by user ([[sharding-partitioning]]); batch verdict writes; keep the queue message small.'],
+          ['Push connections', 'Hundreds of thousands of open streams', 'A dedicated connection tier that subscribes to a result channel; shard by submission id; fall back to polling with backoff on overload.'],
+          ['Standings reads', 'Everyone refreshing the same page', 'One shared snapshot per second per contest at the edge and in a local cache; only own-rank queries go to the index ([[cache-pitfalls]]).'],
+          ['Worker failure', 'A worker dies mid-judging', 'Visibility timeout returns the job; idempotent result write makes a double judge harmless; dead-letter after N attempts.'],
+          ['Sandbox escape or poisoned worker', 'A compromise of one machine', 'Workers are disposable, hold no credentials, and sit in a segment with no route to the database; rotate them on a schedule and after any suspicious event; the judge verifies and stores only verdict data, never trusts a worker message beyond its own submission id.'],
+          ['Region failure', 'Queue and workers unavailable', 'Submissions are durable in the database; a standby region can drain them. See [[multi-region-architecture]]. For contests, run a single region and pre-provision.']
+        ] },
+        { t: 'p', text: "Observability matters more here than in most systems: queue age by language, judge time distribution per problem, the rate of `SYSTEM_ERROR` and of redelivery, and the fraction of TLE verdicts that flip on rerun (a direct measure of noise). Alert on queue age, not queue length, because that is what users feel ([[observability]], [[slo-sla-sli]])." }
+      ]
+    },
+    {
+      id: 'tradeoffs-alternatives',
+      title: 'Trade-offs and alternatives',
+      blocks: [
+        { t: 'list', items: [
+          "**Run in the user's browser (WebAssembly)** is free for the platform and fine for the \"Run\" button, but the browser is under the user's control, so it cannot produce an authoritative verdict and cannot protect hidden tests. Use it only for samples.",
+          "**One container per submission** is simpler to operate than a process sandbox and gives per-language images for free, at the cost of start-up time and weaker limits by default. A common compromise is a long-lived container per language holding a pool of process sandboxes.",
+          "**MicroVM per submission** buys the strongest isolation and costs the most per run. Choose it when the platform runs code for customers who can pay for a guarantee, not for a free practice site.",
+          "**Serverless functions as workers** hide the sandbox from you, but time and memory limits, startup variability and the lack of control over CPU pinning make fair timing difficult.",
+          "**Push-based dispatch** (a scheduler assigns jobs to workers) can use cluster state to place jobs smartly, but needs health tracking and rebalancing; pull-based workers are simpler and self-balancing. See [[cs-job-scheduler]].",
+          "**Judge all tests in one sandbox** is faster (one startup) but a crashing test can contaminate the next, and per-test timing is blurred. Fresh sandbox per test is slower and cleaner; many judges run all tests for one binary in one supervisor loop with a fresh process per test.",
+          "**Strong consistency for standings** (read your write across the board, at all times) costs a lock or serialisation on the hot path for no user benefit. A one-second lag with exact convergence is the right trade."
+        ] }
+      ]
+    },
+    {
+      id: 'followups',
+      title: 'Follow-up questions',
+      blocks: [
+        { t: 'h', text: 'How do you stop a fork bomb or a memory bomb?' },
+        { t: 'p', text: "Both are blunted by cgroup limits applied to a group that contains all the program's processes: `pids.max` makes `fork` fail once the cap is reached, and `memory.max` makes the kernel kill tasks in the group when memory cannot be reclaimed. The supervisor then kills the whole group and reports the verdict. Because the limit is on the group, spreading work across many processes does not escape it." },
+        { t: 'h', text: 'A user submits code that reads the hidden tests from disk. What stops it?' },
+        { t: 'p', text: "The tests are never inside the sandbox's filesystem. The sandbox has a private root with only the language runtime (read-only) and a scratch directory. Input arrives on stdin from a file the program cannot reopen, and the expected output stays with the supervisor. The checker, if it needs the expected output, runs as a separate sandboxed process after the program has exited." },
+        { t: 'h', text: 'The same code gets AC once and TLE the next time. How do you handle it?' },
+        { t: 'p', text: "First measure it: CPU time rather than wall time, one core per run, same instance type, and a judge-time metric per problem. Then set limits with slack above the reference solution. For a TLE, rerun once on a different worker and accept the better result. Record every attempt so the noise rate can be monitored. A solution that sits within a few percent of the limit will always be borderline; the problem setter should widen the limit." },
+        { t: 'h', text: 'How do you ensure a verdict is not lost or applied twice?' },
+        { t: 'p', text: "Submit durable first, then enqueue the id. The queue redelivers if a worker does not acknowledge within the visibility timeout, and the acknowledgement follows the verdict write. The verdict write is an upsert keyed by `(submission_id, attempt)` and standings are recomputed from stored results, so a second judging overwrites with an equal value instead of double counting ([[idempotency-exactly-once]])." },
+        { t: 'h', text: 'Ten thousand people submit in the first ten seconds of a contest. What happens?' },
+        { t: 'p', text: "The API accepts them (it only writes a row and a message), the queue grows, and the pre-warmed contest pool drains it. Queue age is the thing to watch. With per-user fairness no one account can occupy more than its share, and the scheduler orders by submission time. If the backlog exceeds the bound, we keep accepting, show position and estimated wait, and push practice and custom runs out of the way." },
+        { t: 'h', text: 'How would you add a new language?' },
+        { t: 'p', text: "Build a pinned image with the toolchain, define compile and run commands and the multipliers for time and memory limits (some runtimes need more headroom), add a pool and a queue for it, add seccomp rules for any extra syscalls it needs (reviewed, not blanket allowed), and run a conformance suite of known programs including hostile ones (fork bombs, memory growth, infinite output) before enabling it." },
+        { t: 'h', text: 'How is leaderboard consistency maintained if the result service crashes between the database write and the index update?' },
+        { t: 'p', text: "The database is the source of truth and the index is derived. A reconciler (or the next event for that user) recomputes the row from `contest_results`. A crash after the commit leaves the index briefly stale, never wrong in a way that persists. For extra safety, publish the index update through an outbox written in the same transaction ([[outbox-pattern]])." }
+      ]
+    },
+    {
+      id: 'sde2-bar',
+      title: 'What the SDE-2 bar looks like',
+      blocks: [
+        { t: 'compare', title: 'Adequate vs strong', items: [
+          { name: 'Adequate answer', pros: ['Web tier, database, a queue and worker machines that run the code', 'Mentions Docker and a time limit', 'Returns the verdict by polling'], cons: ['Treats sandboxing as one bullet', 'No fairness, burst or contest discussion', 'Leaderboard is "sort the table"'], useWhen: 'Fine for a first pass; not enough to hire at this level.' },
+          { name: 'Strong answer', pros: ['Treats the code as hostile and names layers: namespaces, cgroups for memory, processes and CPU, seccomp with no-new-privileges, no network, disposable workers, optional microVM with a reason', 'Separate compile step with its own limits; CPU time plus wall time; memory read from the cgroup', 'Durable submit, queue per language, pull workers, visibility timeout, idempotent verdict write', 'Contest plan: pre-warm, reserved tier, per-user fairness, order by submit time', 'Determinism: pinned images and test versions, one core per run, rerun policy for TLE, honest about hardware noise', 'Standings as a derived sorted-set view of durable results, with freeze and rejudge handled by recomputation', 'Estimation that ends at core-seconds and shows CPU is the bottleneck'], cons: [], useWhen: 'This is the target.' }
+        ] },
+        { t: 'callout', kind: 'sde2', title: 'Signals interviewers look for', text: 'You volunteer the threat model before being asked, you quote the limit mechanisms precisely (memory, pids, CPU time versus wall time), you separate the durable record from the queue and the index, and you tie the contest design to a number from your estimate (about 2,340 cores, not "a lot of servers").' }
+      ]
+    }
+  ],
+  takeaways: [
+    'Treat every submission as hostile code: layer namespaces, cgroup limits for memory, processes and CPU, a seccomp allowlist with no-new-privileges, no network, and disposable workers. No single layer is enough.',
+    'Process sandboxes are the fast default; use gVisor or a microVM when a shared-kernel escape is unacceptable, and say what it costs in start time and overhead.',
+    'Judge with CPU time (and a wall-clock backstop), one core per running submission, pinned toolchain images and immutable test versions, so verdicts are stable except within noise of a limit.',
+    'Persist the submission before acknowledging it, enqueue only the id, use a queue per language with pull-based workers, and make the verdict write idempotent so redelivery is safe.',
+    'Contest bursts are known in advance: pre-warm and reserve capacity, separate tiers, order by submission time, and enforce per-user fairness.',
+    'Push verdicts with server-sent events and keep polling as a fallback; the database is the source of truth and the push is a hint.',
+    'Standings are a derived sorted-set view of durable contest results; recompute rows from the source so rejudges and redeliveries converge.',
+    'Estimate in core-seconds: submissions per second times judge seconds gives concurrent cores, which is the number that sizes the fleet.'
+  ],
+  interviewQuestions: [
+    { q: 'Design an online judge that runs untrusted code from thousands of users.', level: 'SDE-2', hint: 'Start with the threat model, then the layers, then the queue.', answer: ['Clarify scale, languages and contests; estimate in core-seconds', 'Durable submit, queue per language, pull-based worker pool', 'Sandbox: namespaces, cgroups (memory, pids, CPU), seccomp, no network, compile as its own limited step', 'Result service writes verdicts idempotently; push via SSE with polling fallback', 'Contest tier, fairness, standings via sorted set derived from durable results'] },
+    { q: 'How would you sandbox the code, concretely? What limits do you set?', level: 'SDE-2', hint: 'Name the kernel features and what each one stops.', answer: ['New PID, mount, network, user namespaces; read-only root; tiny writable tmpfs', 'cgroup v2: memory.max, pids.max, cpu.max; rlimits for file size and open files', 'seccomp allowlist after no_new_privs; non-root, no capabilities', 'CPU time limit for the verdict and a larger wall-time limit as backstop; cap output size', 'Disposable workers with no credentials; microVM if kernel escape is in scope'] },
+    { q: 'How do you make verdicts deterministic?', level: 'SDE-2', hint: 'Fix inputs, fix environment, make the measurement robust.', answer: ['Immutable test versions and pinned toolchain images recorded per submission', 'CPU time, one core per run, same machine class, no oversubscription', 'Limits with slack; rerun TLE once on another worker and take the better result', 'Be honest that time is only approximately deterministic; correctness can be exact'] },
+    { q: 'Handle the burst at the start and end of a contest.', level: 'SDE-2', hint: 'The start time is known, so use it.', answer: ['Pre-warm and reserve a contest pool; practice traffic gets leftover capacity', 'Queue ordered by submission time with per-user fairness caps', 'Accept always, show queue position, shed custom runs first', 'Watch queue age, not length'] },
+    { q: 'Polling versus push for the verdict, and how do you keep it correct?', level: 'SDE-2', hint: 'Compare request load and failure modes.', answer: ['Estimate: polling ~3,000 requests per second vs ~600 events per second at peak', 'SSE for push with automatic reconnect; polling as a fallback with backoff', 'Publish only after commit; the stored record is the truth and the push is a hint'] },
+    { q: 'Design the contest standings so it is fast and correct under rejudges.', level: 'SDE-2', hint: 'Derived index over a durable source.', answer: ['contest_results rows are the source; recompute a user\'s solved and penalty from them', 'Composite score in a sorted set: solved * 10^9 - penalty, overwritten with ZADD', 'One shared snapshot per second for the top page; own rank from the index', 'Freeze serves an older snapshot; rejudge increments attempt and recomputes'] }
+  ],
+  quiz: [
+    {
+      q: 'A contestant submits a program that calls fork in a loop. The judge limits memory to 256 MB per process using an rlimit on each process. The host slows to a crawl. What was the design mistake?',
+      options: ['The time limit was too long', 'The program should have been run as root so it could be killed', 'The queue should have been FIFO', 'Limits were per process rather than per group, so many processes each stay under the limit while together they exhaust the machine; use a cgroup with memory and pids limits for the whole group'],
+      answer: 3,
+      explain: 'Per-process limits do not bound the sum. A cgroup caps the total memory and the number of tasks for everything the program starts. Running as root is the opposite of the fix, and queue order does not affect isolation.'
+    },
+    {
+      q: 'The same accepted solution gets TLE on one run and AC on the next. Workers are shared with other submissions at 150% CPU oversubscription. Which change most directly fixes the cause?',
+      options: ['Increase the wall-clock limit tenfold', 'Switch the queue to LIFO', 'Run one submission per core, measure CPU time, and rerun a borderline TLE on another worker', 'Cache compiled binaries in Redis'],
+      answer: 2,
+      explain: 'Oversubscription makes timings depend on neighbours. One core per run plus CPU-time measurement removes most of that noise, and a rerun policy handles the rest. A tenfold wall limit just lets infinite loops run longer; caching binaries does not touch the timing noise.'
+    },
+    {
+      q: 'A worker finishes judging, writes nothing yet, and crashes before sending the verdict. What should happen?',
+      options: ['The submission is lost and the user must resubmit', 'The queue message becomes visible again after the visibility timeout and another worker judges it; the idempotent verdict write makes a double judge harmless', 'The API server polls every worker and finds the result', 'The standings table is updated with a provisional win'],
+      answer: 1,
+      explain: 'Acknowledge only after the verdict is stored, so a crash leads to redelivery. The upsert by submission and attempt means two judgements overwrite with equal values. Losing the submission would violate the durability requirement.'
+    },
+    {
+      q: 'Standings are updated by incrementing a user\'s wrong-attempt counter on every Wrong Answer event. The event bus redelivers some events. What is the effect, and the fix?',
+      options: ['Penalties are inflated by duplicates; recompute the row from the durable per-problem results, or dedupe by submission id', 'No effect; the counter is idempotent', 'The leaderboard becomes sorted in reverse', 'Only the first redelivery matters, so it is safe'],
+      answer: 0,
+      explain: 'Increments are not idempotent, so redelivery double counts. Overwriting a row computed from source results (or deduplicating by submission id) converges. The counter is exactly the thing that fails when events repeat.'
+    },
+    {
+      q: 'For a free practice site where the main risk is students trying tricks, which sandbox choice is the best default?',
+      options: ['A full virtual machine booted per submission', 'No sandbox, but a short time limit', 'A process sandbox with namespaces, cgroups and a custom seccomp allowlist on disposable workers, with a microVM only if the threat model grows', 'Run the code in the web server process with a try block'],
+      answer: 2,
+      explain: 'Process sandboxes start in milliseconds and provide the needed limits; a microVM or full VM costs much more per run for a threat that is mostly curiosity. No sandbox at all is never acceptable, and the web process would expose everything.'
+    },
+    {
+      q: 'To reduce load, a team removes the per-user in-flight cap and orders contest jobs strictly FIFO. One user scripts 5,000 submissions in the first minute. What results?',
+      options: ['Nothing; FIFO is fair by definition', 'That user fills the queue and delays everyone else; add a per-user cap on in-flight jobs and rate limits, and order by per-user backlog or round-robin', 'The database refuses the writes', 'The workers crash because FIFO is unsafe'],
+      answer: 1,
+      explain: 'FIFO is fair per submission, not per user, so a flood from one account starves others. Per-user caps and fair scheduling keep the pool shared.'
+    }
+  ],
+  flashcards: [
+    { front: 'Layers of a judge sandbox', back: 'Namespaces (PID, mount, network, user), cgroup limits (memory, pids, CPU), seccomp allowlist after no-new-privileges, unprivileged user, no network, disposable workers.' },
+    { front: 'cgroup v2 files for limits', back: '`memory.max` for hard memory, `pids.max` for task count, `cpu.max` for CPU bandwidth; `memory.peak` reports the highest usage seen.' },
+    { front: 'CPU time vs wall time', back: 'CPU time counts only time on the processor and is the fair verdict measure; wall time also counts waiting and is the backstop against sleeping or blocked programs.' },
+    { front: 'Why one core per running submission?', back: 'Oversubscription makes timings depend on neighbours, so the same code can pass or fail by luck.' },
+    { front: 'Why compile in its own sandbox?', back: 'Compilers can read files, expand templates endlessly or run long; the step needs its own time, memory, output and no-network limits.' },
+    { front: 'Why a queue per language?', back: 'Different toolchains, memory and compile costs, so pools scale and are tuned independently and one language cannot starve another.' },
+    { front: 'Safe verdict delivery', back: 'Persist submission first, enqueue the id, ack after storing the verdict, upsert by (submission, attempt), push after commit.' },
+    { front: 'Polling vs push load in the estimate', back: 'About 3,000 polls per second against about 600 events per second at the same 600 submissions per second peak.' },
+    { front: 'Contest composite score', back: 'solved * 10^9 - penalty_seconds in a sorted set; higher is better, doubles are exact to 2^53.' },
+    { front: 'Why recompute standings rows instead of incrementing?', back: 'Recomputing from durable per-problem results is idempotent, so redelivery, out-of-order verdicts and rejudges converge.' },
+    { front: 'Determinism levers', back: 'Immutable test versions, pinned toolchain images, CPU time, same machine class, slack in limits, rerun policy for borderline TLE.' },
+    { front: 'When use a microVM', back: 'When a kernel escape is unacceptable (customer code at scale); costs boot or restore time and memory per run.' }
+  ],
+  resources: [
+    { title: 'Isolate: sandbox for programming contests (manual)', url: 'https://www.ucw.cz/moe/isolate.1.html', type: 'docs', author: 'Martin Mares and Bernard Blackham', why: 'The reference for CPU time, wall time, memory, process and file-size limits in a contest sandbox.', free: true },
+    { title: 'Linux cgroup v2 documentation', url: 'https://docs.kernel.org/admin-guide/cgroup-v2.html', type: 'docs', author: 'Linux kernel', why: 'Exact semantics of memory.max, pids.max, cpu.max, memory.peak and OOM events.', free: true },
+    { title: 'Seccomp BPF (SECure COMPuting with filters)', url: 'https://docs.kernel.org/userspace-api/seccomp_filter.html', type: 'docs', author: 'Linux kernel', why: 'How filters are installed, why no_new_privs is required, and the available actions.', free: true },
+    { title: 'gVisor documentation', url: 'https://gvisor.dev/docs/', type: 'docs', author: 'gVisor authors', why: 'A user-space application kernel as a stronger isolation layer for containers.', free: true },
+    { title: 'Firecracker', url: 'https://github.com/firecracker-microvm/firecracker', type: 'repo', author: 'Firecracker authors', why: 'MicroVMs on KVM with a minimal device model; read the overview for the isolation story.', free: true },
+    { title: 'Judge0', url: 'https://github.com/judge0/judge0', type: 'repo', author: 'Judge0', why: 'An open-source code execution system built on Isolate; a real design to compare with.', free: true },
+    { title: 'Server-sent events (HTML Standard)', url: 'https://html.spec.whatwg.org/multipage/server-sent-events.html', type: 'docs', author: 'WHATWG', why: 'The EventSource model, automatic reconnection and Last-Event-ID resume.', free: true }
+  ],
+  viz: ['estimation-calculator'],
+  checked: '2026-12-15',
+  sources: [
+    { title: 'Isolate manual', url: 'https://www.ucw.cz/moe/isolate.1.html', supports: 'Options for CPU time (--time), wall time (--wall-time), cgroup memory (--cg-mem), process count and file size; a new network namespace by default with --share-net to opt out; CPU time excludes time waiting for the processor; per-process limits do not work with multiple processes' },
+    { title: 'Linux kernel: Control Group v2', url: 'https://docs.kernel.org/admin-guide/cgroup-v2.html', supports: 'memory.max is the main hard memory limit with OOM handling inside the group; pids.max limits tasks; cpu.max takes a quota and period; memory.peak; oom_kill counter in memory.events' },
+    { title: 'Linux kernel: Seccomp BPF', url: 'https://docs.kernel.org/userspace-api/seccomp_filter.html', supports: 'no_new_privs or CAP_SYS_ADMIN required to install a filter; actions include killing the process and returning an errno' },
+    { title: 'Docker: Seccomp security profiles', url: 'https://docs.docker.com/engine/security/seccomp/', supports: 'The default profile disables around 44 of 300+ system calls and is intended as a moderate default' },
+    { title: 'Docker: Resource constraints', url: 'https://docs.docker.com/engine/containers/resource_constraints/', supports: 'Containers take --memory and --memory-swap limits' },
+    { title: 'gVisor documentation', url: 'https://gvisor.dev/docs/', supports: 'Application kernel implementing a Linux-like interface, written in Go and running in user space' },
+    { title: 'Firecracker README', url: 'https://github.com/firecracker-microvm/firecracker', supports: 'Uses KVM to run microVMs; minimal device model reduces attack surface and start time' },
+    { title: 'Judge0 README', url: 'https://github.com/judge0/judge0', supports: 'Credits Isolate as a foundation of the system' },
+    { title: 'HTML Standard: Server-sent events', url: 'https://html.spec.whatwg.org/multipage/server-sent-events.html', supports: 'Clients reconnect when the connection closes; Last-Event-ID header' },
+    { title: 'Redis: ZADD', url: 'https://redis.io/docs/latest/commands/zadd/', supports: 'Sorted-set scores are doubles; exact integers up to 2^53' },
+    { title: 'Stripe API: Idempotent requests', url: 'https://docs.stripe.com/api/idempotent_requests', supports: 'Idempotency keys let a client retry safely; reusing a key with different parameters is detected' }
+  ]
+});
+
+} catch (e) { console.error('[bundle] cs-coding-judge.js:', e); } })();
+
+/* content/case-studies/cs-stock-price-alerts.js */
+;(function(){ try {
+SDH.addTopic({
+  id: 'cs-stock-price-alerts',
+  track: 'case-studies',
+  kind: 'case-study',
+  title: 'Design Stock Price Alerts',
+  subtitle: 'Match a million price ticks a second against a hundred million user rules, and tell each person once.',
+  level: 2,
+  minutes: 45,
+  importance: 2,
+  tags: ['alerts', 'stream-processing', 'kafka', 'sliding-window', 'heap', 'idempotency', 'thundering-herd', 'time-series'],
+  prereqs: ['pub-sub', 'message-queues', 'back-of-envelope'],
+  related: ['cs-notification-system', 'kafka-deep-dive', 'stream-processing', 'time-series-dbs', 'delivery-semantics', 'idempotency-exactly-once', 'cs-stock-exchange', 'cs-leaderboard', 'change-data-capture', 'outbox-pattern', 'retries-backoff-jitter', 'sharding-partitioning'],
+  summary: 'A stock alert system holds a very large set of user rules and a very fast stream of prices, and must fire each rule once when its condition becomes true. This walkthrough indexes rules per symbol in sorted structures so a tick touches only rules that fire, conflates ticks to bound the work, evaluates percentage moves from the previous close and over a rolling window, makes notification effectively once with a compare-and-set state change and idempotent delivery, absorbs the herd when a popular stock crosses a round number, compares Kafka with RabbitMQ, and computes top-K movers.',
+  sections: [
+    {
+      id: 'problem',
+      title: 'The problem',
+      blocks: [
+        { t: 'p', text: "Users create alert rules on stocks: tell me when ACME goes above 150, when it falls below 120, when it moves 5 percent from yesterday's close, or when it rises 3 percent within an hour. When the condition becomes true the user gets a push notification or an email, once. A market-data feed delivers every trade and quote update, which at busy moments is hundreds of thousands to a million messages per second." },
+        { t: 'p', text: "The naive design is a loop that, for every tick, scans every rule. With a hundred million rules and a million ticks a second that is far beyond any machine. The whole case study is about making the work per tick proportional to the number of alerts that actually fire, not the number of alerts that exist, and then making sure those firings are delivered once even though every component in the chain can fail and retry." }
+      ]
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements',
+      blocks: [
+        { t: 'table', head: ['Area', 'Requirement'], rows: [
+          ['Functional', 'Create, list, edit and delete alert rules per user and symbol.'],
+          ['Functional', 'Rule types: price above or below a target; percentage move versus the previous close; percentage move within a rolling window (for example 5 minutes, 1 hour, 1 day).'],
+          ['Functional', 'Notify when the condition first becomes true, through push, email or SMS, exactly one logical notification per rule (one-shot). Optional re-arm is a separate rule.'],
+          ['Functional', 'Show a list of top movers (gainers and losers) over a chosen window.'],
+          ['Non-functional: latency', 'Alert within a couple of seconds of the crossing tick (assumption, to be agreed with product). Alerts are not trading signals, so milliseconds are not required.'],
+          ['Non-functional: correctness', 'Never miss a crossing, even if the price touches the target for an instant and returns. Never send the same alert twice to a user.'],
+          ['Non-functional: scale', 'Millions of users, on the order of 100 million active rules, thousands of symbols, up to about a million ticks per second at peak.'],
+          ['Non-functional: availability', 'Evaluator failure or restart must not lose rules or silently skip a crossing. A short delay is acceptable.'],
+          ['Out of scope', 'Order placement, the feed handler internals, charting, and the notification channels themselves, which are covered by [[cs-notification-system]].']
+        ], caption: 'Clarify the exact definitions early: which price counts (last trade or mid quote), which session (regular hours or extended) and what previous close means after a split.' },
+        { t: 'callout', kind: 'interview', title: 'Questions to ask', text: 'Is delay of a few seconds acceptable? Are rules one-shot or recurring? Which price source and does it include pre-market? How many rules per user and per symbol? Are there rules on derived values such as portfolio value (out of scope here)?' }
+      ]
+    },
+    {
+      id: 'estimation',
+      title: 'Capacity estimation',
+      blocks: [
+        { t: 'p', text: "Every figure follows from the assumptions listed. They are plausible planning numbers, not measurements of any real market or product. In an interview, state them and invite the interviewer to change them." },
+        { t: 'calc', title: 'Back-of-envelope: stock price alerts', lines: [
+          { label: 'Symbols tracked', expr: 'assumption', result: '8,000' },
+          { label: 'Trading session (6.5 hours)', expr: '6.5 x 3,600', result: '23,400 s' },
+          { label: 'Average / peak tick rate (ticks = trades and quote updates)', expr: 'assumption', result: '200,000 /s; 1,000,000 /s' },
+          { label: 'Ticks per day', expr: '2e5 x 23,400', result: '4.68e9' },
+          { label: 'Tick size on the wire', expr: 'assumption', result: '100 B' },
+          { label: 'Feed bandwidth at peak', expr: '1e6 x 100 B', result: '100 MB/s = 800 Mbps' },
+          { label: 'Raw tick storage, compressed to 50 B each', expr: '4.68e9 x 50 B', result: '~234 GB /day; ~7 TB for 30 days' },
+          { label: 'Users with alerts; active rules per user', expr: 'assumption', result: '20M; 5' },
+          { label: 'Active rules', expr: '2e7 x 5', result: '1e8' },
+          { label: 'Rule size in memory (id, user, symbol, type, target, state)', expr: 'assumption', result: '100 B' },
+          { label: 'Rule data', expr: '1e8 x 100 B', result: '10 GB' },
+          { label: 'With index overhead (heap or tree pointers), 3x', expr: '10 GB x 3', result: '~30 GB across the evaluator fleet' },
+          { label: 'Skew: top 100 symbols hold 40% of rules', expr: '1e8 x 0.4 / 100', result: '~400,000 rules per hot symbol' },
+          { label: 'Remaining symbols (60% over 7,900)', expr: '6e7 / 7,900', result: '~7,600 rules per ordinary symbol' },
+          { label: 'Scanning every rule per tick (the naive way) at peak', expr: '1e6 x 1e8', result: '1e14 comparisons /s' },
+          { label: 'Conflate to the latest price plus min and max per 100 ms per symbol', expr: '8,000 x 10', result: '<= 80,000 evaluations /s (vs 1,000,000)' },
+          { label: 'Rule firing rate: 2% of rules fire per day', expr: '1e8 x 0.02', result: '2e6 /day, ~85 /s average over the session' },
+          { label: 'Herd: rules at one round number on a hot symbol (half of its rules)', expr: '4e5 x 0.5', result: '200,000 fire within one evaluation' },
+          { label: 'Time to deliver the herd at 20,000 notifications /s', expr: '200,000 / 20,000', result: '10 s' },
+          { label: 'Rolling-window state: 1-second bars for 1 hour, 16 B each', expr: '8,000 x 3,600 x 16 B', result: '~461 MB' },
+          { label: 'One-day window with 1-minute bars (390 per session), 16 B each', expr: '8,000 x 390 x 16 B', result: '~50 MB' },
+          { label: 'Top-movers index updates if each symbol updates once a second', expr: '8,000 x 1', result: '8,000 writes /s' }
+        ], note: "Consequences: (1) Scanning all rules per tick means 1e14 comparisons per second. Even at an assumed billion simple comparisons per second per core, that is about 100,000 cores, so indexing is not an optimisation, it is the design. (2) Conflation cuts evaluations by more than ten times and costs nothing if each window also tracks its minimum and maximum. (3) Rules fit in memory: 30 GB spread over a few evaluator nodes, so the evaluator can be an in-memory service sharded by symbol. (4) The average firing rate is small (about 85 per second) but the herd case is 200,000 firing at once, so the delivery path, not evaluation, is the stress point. (5) Rolling-window state is small because it is kept as time bars, not as raw ticks. Raw ticks (about 234 GB a day) are an archive concern, not an alert concern." },
+        { t: 'viz', id: 'estimation-calculator', caption: 'Change the number of rules and the tick rate to see why a scan per tick cannot work.' }
+      ]
+    },
+    {
+      id: 'api',
+      title: 'API design',
+      blocks: [
+        { t: 'code', lang: 'text', caption: 'Alert API (JSON over HTTPS; user from the session)', code: "POST /v1/alerts\n  headers: Idempotency-Key: <client uuid>\n  body: { symbol: 'ACME', type: 'PRICE_ABOVE' | 'PRICE_BELOW' | 'PCT_FROM_CLOSE' | 'PCT_IN_WINDOW',\n          target: 150.00,            // for PRICE_*\n          pct: 5.0, direction: 'UP'|'DOWN'|'ANY',   // for percentage types\n          window: '1h',              // for PCT_IN_WINDOW\n          channels: ['push','email'], expires_at?: '2027-01-31' }\n  -> 201 { alert_id: 'a_77c1', state: 'ACTIVE' }\n     or 200 { alert_id, state: 'FIRED', note: 'already true at creation' }\n  errors: 400 invalid rule, 409 key reused with different body, 422 per-user alert limit reached, 429\n\nGET    /v1/alerts?state=ACTIVE&cursor=...     // paginated\nPATCH  /v1/alerts/{id}    { target: 155.00 }  // re-arms the rule from now\nDELETE /v1/alerts/{id}                        // idempotent; deleting a deleted alert is a 204\n\nGET /v1/movers?window=1d&direction=gainers&limit=20\n  -> 200 { as_of, rows: [ { symbol, pct_change, last } ] }\n\nGET /v1/quotes?symbols=ACME,FOO   // last price for the UI; WebSocket stream for live views" },
+        { t: 'list', items: [
+          "**Idempotency**: creation carries an `Idempotency-Key`, so a client retry after a timeout does not create two rules ([[idempotency-exactly-once]]). A deterministic `alert_id` is also derived server-side from the key.",
+          "**Creation semantics**: if the condition is already true when the rule is created, either reject with a message or fire at once. Decide and document it; silently waiting for a future crossing surprises users.",
+          "**Limits**: a cap on rules per user (for example 100) and a rate limit on creation, to bound index growth and abuse ([[rate-limiting-algorithms]]).",
+          "**Live prices in the app** are a separate path from alerting: a quote stream over WebSocket ([[realtime-comms]]) that the app uses for display. The alert path never depends on a client being connected."
+        ] }
+      ]
+    },
+    {
+      id: 'data-model',
+      title: 'Data model and storage',
+      blocks: [
+        { t: 'table', head: ['Store', 'Contents', 'Why'], rows: [
+          ['Rules database (sharded relational, key user_id)', 'alerts(alert_id PK, user_id, symbol, type, target, pct, direction, window, state, created_at, fired_at, fired_price, expires_at, version)', 'Source of truth for rule state. Needs conditional updates (compare-and-set on state), transactions with an outbox row, and user-centric queries (my alerts). Sharded by user so a user\'s list is one shard.'],
+          ['Rule change stream', 'Create, update, delete events keyed by symbol, from the database via change data capture or an outbox', 'Feeds evaluators so they can rebuild and maintain in-memory indexes. Keyed by symbol so each evaluator sees changes for its own symbols ([[change-data-capture]], [[outbox-pattern]]).'],
+          ['Evaluator memory', 'Per symbol: last price, previous close, thresholds in sorted structures, window bars', 'The hot path must not touch a database per tick.'],
+          ['Time-series store', '1-second and 1-minute bars per symbol (open, high, low, close, volume); raw ticks archived for a limited time', 'Append-mostly, time-ordered, queried by symbol and range. Suited to a time-series database or columnar store ([[time-series-dbs]]). Also used to rebuild window state after a restart.'],
+          ['Movers index', 'Sorted set per window: symbol scored by percentage change', 'Top-K by score with a bounded size of 8,000 members. A cache-like store is enough; it can be rebuilt from bars.'],
+          ['Notification outbox and log', 'alert_id, user_id, channels, payload, state', 'Hand-off to the delivery system, see [[cs-notification-system]].']
+        ], caption: 'Rules are authoritative in the database; evaluators hold a derived, rebuildable copy.' },
+        { t: 'p', text: "**Why two copies of the rules.** The database answers user queries and records state transitions durably. The evaluator needs to answer \"which rules does this price satisfy\" in microseconds, which requires sorted in-memory structures partitioned by symbol. The two are linked by a change stream, so the evaluator is a materialised view. If an evaluator dies, it reloads a snapshot of its symbols' rules from the database and replays changes from its saved stream offset." },
+        { t: 'p', text: "**Alert state machine**: `ACTIVE -> FIRED` (condition met), `ACTIVE -> CANCELED` (user deleted), `ACTIVE -> EXPIRED` (time ran out). `FIRED`, `CANCELED` and `EXPIRED` are terminal for a one-shot rule. Transitions are conditional updates such as `UPDATE alerts SET state='FIRED', fired_at=?, fired_price=? WHERE alert_id=? AND state='ACTIVE'`; the number of rows changed tells the caller whether it won." }
+      ]
+    },
+    {
+      id: 'high-level-design',
+      title: 'High-level design',
+      blocks: [
+        { t: 'diagram', caption: 'Ticks flow through a partitioned stream into evaluators that hold the rule index; fired rules go to the notification system.', dir: 'LR',
+          nodes: [
+            { id: 'feed', label: 'Market data feed', kind: 'external' },
+            { id: 'fh', label: 'Feed handler', kind: 'service', sub: 'normalise, dedupe' },
+            { id: 'ticks', label: 'Tick stream', kind: 'stream', sub: 'partition by symbol' },
+            { id: 'ev', label: 'Evaluators', kind: 'worker', sub: 'in-memory rule index' },
+            { id: 'bars', label: 'Time-series store', kind: 'db', sub: 'bars, archive' },
+            { id: 'rdb', label: 'Rules DB', kind: 'db', sub: 'source of truth' },
+            { id: 'chg', label: 'Rule change stream', kind: 'stream', sub: 'by symbol' },
+            { id: 'api', label: 'Alert API', kind: 'service' },
+            { id: 'ob', label: 'Fire events', kind: 'queue', sub: 'outbox to queue' },
+            { id: 'ns', label: 'Notification system', kind: 'service', sub: 'push, email, SMS' },
+            { id: 'mv', label: 'Movers index', kind: 'cache', sub: 'sorted set' }
+          ],
+          edges: [
+            { from: 'feed', to: 'fh' },
+            { from: 'fh', to: 'ticks', label: 'publish' },
+            { from: 'ticks', to: 'ev', label: 'consume' },
+            { from: 'ev', to: 'bars', label: 'bars', dashed: true },
+            { from: 'ev', to: 'mv', label: 'pct change', dashed: true },
+            { from: 'api', to: 'rdb', label: 'write rules' },
+            { from: 'rdb', to: 'chg', label: 'CDC' },
+            { from: 'chg', to: 'ev', label: 'rule changes' },
+            { from: 'ev', to: 'rdb', label: 'ACTIVE to FIRED (CAS)' },
+            { from: 'rdb', to: 'ob', label: 'outbox' },
+            { from: 'ob', to: 'ns' }
+          ] },
+        { t: 'sequence', caption: 'From a tick to one notification.', actors: [
+          { id: 'f', label: 'Feed handler' }, { id: 't', label: 'Tick stream' }, { id: 'e', label: 'Evaluator' }, { id: 'd', label: 'Rules DB' }, { id: 'o', label: 'Fire queue' }, { id: 'n', label: 'Notification system' }, { id: 'u', label: 'User device' }
+        ], steps: [
+          { from: 'f', to: 't', text: 'publish tick (ACME, 150.02, t) keyed by symbol' },
+          { from: 't', to: 'e', text: 'deliver to the evaluator that owns ACME' },
+          { from: 'e', to: 'e', text: 'conflate: update last, min, max for the 100 ms interval', note: 'min and max catch an instant touch of the target' },
+          { from: 'e', to: 'e', text: 'pop every rule in the above-heap with target <= max (and below-heap with target >= min)', note: 'cost is proportional to rules that fire' },
+          { from: 'e', to: 'd', text: 'batch: UPDATE state=FIRED WHERE alert_id IN (...) AND state=ACTIVE, insert outbox rows', note: 'one transaction; only rows actually changed produce a fire event' },
+          { from: 'd', to: 'o', text: 'outbox relay publishes fire events (alert_id is the idempotency key)' },
+          { from: 'o', to: 'n', text: 'consume at a bounded rate; retry with backoff on failure' },
+          { from: 'n', to: 'u', text: 'push or email', dashed: true, note: 'dedupe on alert_id before sending' },
+          { from: 'e', to: 't', text: 'commit offset after the batch is stored', dashed: true }
+        ] },
+        { t: 'steps', title: 'Walkthrough', items: [
+          { title: 'Feed handler', text: 'Receives the raw feed, normalises symbols and formats, drops duplicates and out-of-order junk, and publishes each tick to a stream partitioned by symbol. All ticks for one symbol therefore reach one evaluator in order.' },
+          { title: 'Evaluators own symbols', text: 'Each evaluator owns a set of symbols (a set of partitions). It holds in memory every active rule for those symbols and the symbol\'s state: last price, previous close, window bars.' },
+          { title: 'Conflate and test', text: 'Within each small interval the evaluator keeps only last, min and max. At the end of the interval it tests the rule structures against the extremes, not against every tick.' },
+          { title: 'Fire once', text: 'A match triggers a conditional database update. Only if the update changed the row does the rule produce a notification event. The event goes through an outbox to the delivery system.' },
+          { title: 'Rule changes', text: 'When a user creates or deletes a rule, the change flows to the owning evaluator through the change stream, which updates the in-memory structure. The same stream is replayed at startup.' }
+        ] },
+        { t: 'p', text: "The tick stream is a log: it can be replayed after an evaluator crash ([[kafka-deep-dive]], [[pub-sub]]). Ordering is per symbol, which is all that is needed because a rule concerns one symbol. [[stream-processing]] covers the general model of keyed state plus a log." }
+      ]
+    },
+    {
+      id: 'deep-dive-1',
+      title: 'Deep dive 1: evaluating many rules per tick',
+      blocks: [
+        { t: 'h', text: 'Index by symbol, then by threshold' },
+        { t: 'p', text: "A tick names a symbol, so the first level of the index is a map from symbol to that symbol's rules: this removes all but one symbol's rules from consideration at no cost (more than 99.99 percent of rules for an ordinary symbol, about 99.6 percent for one of the hottest, by the estimate). Within a symbol there can still be hundreds of thousands of rules (the hot symbols), so the second level must avoid scanning too." },
+        { t: 'p', text: "For an above-rule the condition is `price >= target`. Keep the above-rules of a symbol ordered by target ascending. When the price becomes p, every rule whose target is at most p fires, and those rules are exactly a prefix of the ordering. Rules with larger targets are untouched. So per tick you look at the smallest target: if it is above p, stop after one comparison; otherwise remove it and look at the next. Symmetrically, below-rules are kept ordered by target descending and fire when `price <= target`." },
+        { t: 'compare', title: 'Structures for the per-symbol threshold index', items: [
+          { name: 'Scan a list', pros: ['Trivial'], cons: ['O(n) per tick: with 400,000 rules on a hot symbol and thousands of ticks a second this is impossible'], useWhen: 'Never at this scale.' },
+          { name: 'Min-heap for above, max-heap for below', pros: ['Peek at the next rule to fire is O(1); popping k fired rules costs O(k log n)', 'Simple, compact, cache friendly (array based)', 'One-shot rules are removed when they fire, which suits heaps'], cons: ['Deleting an arbitrary rule (user cancels) is O(n) unless indexed; handle with lazy deletion (mark cancelled, skip on pop) or a handle index', 'No range queries or iteration in order without popping'], useWhen: 'Default for one-shot rules with infrequent cancellation.' },
+          { name: 'Balanced tree or skip list (ordered map by target)', pros: ['Insert, delete and range scan are all O(log n), so cancels and edits are cheap', 'Can answer questions like how many rules sit between two prices (useful for the herd and for diagnostics)'], cons: ['More memory per entry (pointers) and slower constants than an array heap'], useWhen: 'Frequent edits, or you need ordered iteration. A Redis sorted set is this structure, queried with a score range, if you keep the index in a shared store rather than in process memory.' },
+          { name: 'Price buckets (hash from rounded target to a list)', pros: ['O(1) lookup of rules at a given price level; natural for round numbers'], cons: ['Needs a bucket for every tick-size level between the old and new price on a jump; awkward for arbitrary percentages'], useWhen: 'A supplement for exact-level rules on coarse grids, not the general case.' }
+        ] },
+        { t: 'callout', kind: 'tip', title: 'Say the key idea in one sentence', text: 'Compute one number per symbol per interval, the current price or the current percent move, and compare it against sorted thresholds; the matches are a prefix of the sorted order, so the cost is proportional to the number of alerts that fire.' },
+        { t: 'h', text: 'Conflation and not missing a touch' },
+        { t: 'p', text: "At a million ticks a second the evaluator does not need to test every tick. Per symbol and per short interval (say 100 milliseconds) keep the **last price, the minimum and the maximum**. At the interval's end test above-rules against the maximum and below-rules against the minimum. A price that spiked through 150.00 for a single tick and fell back is still caught, because the maximum saw it. This reduces evaluations from up to 1,000,000 per second to at most 80,000 (8,000 symbols times 10 intervals) with no loss of correctness. The cost is up to one interval of added latency, which fits a two-second budget." },
+        { t: 'p', text: "Policy question to settle with the product: does the user get an alert for a one-tick wick that the feed later corrects or cancels (a bad print)? Many systems filter obvious bad ticks in the feed handler (for example prices far outside the recent range, or ticks flagged as cancelled or out of sequence) before the evaluator sees them. State this as a design choice rather than pretending the feed is clean." },
+        { t: 'h', text: 'Percentage from the previous close' },
+        { t: 'p', text: "\"Up 5 percent from yesterday's close\" looks dynamic but the reference is a constant for the whole day. At the start of the session (or when the previous close is known) convert it to an absolute rule: `target = prev_close * (1 + pct/100)`, and place it in the same above or below structure. No extra machinery is needed, and the percent rule costs the same as a price rule. The conversion needs care: a split or dividend adjustment changes the previous close, so a corporate-action event recomputes the affected targets. In the database the rule stays stored as a percentage; the absolute target is derived state in the evaluator." },
+        { t: 'h', text: 'Percentage within a rolling window' },
+        { t: 'p', text: "\"Rises 3 percent within an hour\" has a moving reference, so the thresholds cannot be fixed numbers. Instead maintain one statistic per symbol and window, and compare it to sorted **percentage** thresholds. Two common definitions:" },
+        { t: 'list', items: [
+          "**Move versus the price one window ago**: keep a ring buffer of per-second bars (close prices) covering the window. The reference is the bar at `now - W`; the statistic is `p / ref - 1`. Advancing time just moves the pointer, so each second costs O(1).",
+          "**Move from the window's low (or high)**: keep the minimum of the window with a **monotonic deque**: a queue of (time, price) candidates in which prices increase from front to back. On a new price, pop from the back every entry that is greater than or equal to it, push the new one, and pop from the front entries older than the window. The front is the minimum in the last W seconds. Each element enters and leaves once, so cost is amortised O(1) per update. The statistic is `p / window_min - 1`; a mirrored deque tracks the maximum for falls."
+        ] },
+        { t: 'p', text: "Then percent rules are sorted by threshold (3 percent, 5 percent, 10 percent) for each window length, in the same heap structure as before: if the statistic is 4.2 percent, every rise-rule at or below 4.2 percent fires. Window state is small: 1-second bars for an hour is about 461 MB across all 8,000 symbols (see the estimate), and longer windows use coarser bars. A restarted evaluator rebuilds its bars from the time-series store or by replaying the tick stream for the window length." },
+        { t: 'callout', kind: 'warn', title: 'Pitfall: re-arming', text: 'A rule that fires and is then re-armed while the statistic is still above threshold fires again immediately. For a recurring variant require the statistic to drop below the threshold (hysteresis) before the rule can fire again.' }
+      ]
+    },
+    {
+      id: 'deep-dive-2',
+      title: 'Deep dive 2: notify once, and the thundering herd',
+      blocks: [
+        { t: 'h', text: 'What exactly-once can mean here' },
+        { t: 'p', text: "No network system can guarantee that a message is delivered exactly once to a human: the push provider may accept the message and the acknowledgement may be lost, so a retry sends it twice. What can be built is **effectively once**: at-least-once delivery plus idempotent processing, so duplicates are detected and dropped before they reach the user wherever the system controls it ([[delivery-semantics]], [[idempotency-exactly-once]]). We use three layers." },
+        { t: 'steps', items: [
+          { title: 'Layer 1: a single writer decides', text: 'The evaluator that owns the symbol is the only component evaluating its rules. When a rule matches, the transition ACTIVE to FIRED is a conditional database update. If two evaluators ever overlap (a rebalance, a zombie after a pause), only the one whose update changes the row emits the event; the other sees zero rows changed and drops the match.' },
+          { title: 'Layer 2: the event is written with the transition', text: 'The fire event is inserted into an outbox table in the same transaction as the state change, then relayed to the queue ([[outbox-pattern]]). There is no window in which the rule is FIRED but the event is lost, or the event sent but the rule still ACTIVE.' },
+          { title: 'Layer 3: delivery is idempotent on the alert id', text: 'The alert id is the natural idempotency key for a one-shot rule. The notification system records it and skips repeats, and retries use backoff with jitter ([[retries-backoff-jitter]]). Its design is in [[cs-notification-system]].' }
+        ] },
+        { t: 'p', text: "Failure walk-through. Evaluator crashes after the database update but before committing its stream offset: on restart it replays the tick, matches the rule again, and the conditional update changes zero rows (already FIRED), so nothing is sent twice. Crashes before the update: the replay fires it normally. Relay crashes after publishing but before marking the outbox row sent: the event is published twice and the notification system's dedupe on alert id absorbs it. The user gets one notification, possibly delayed." },
+        { t: 'callout', kind: 'tip', title: 'At-most-once is a choice, not a default', text: 'If a late alert is useless (price alert two hours after the crossing), you might choose at-most-once with a short expiry on the event: send once, never retry past a deadline. State the choice. For most alerts, a delayed message beats a missing one, so use at-least-once plus dedupe, and drop events older than a staleness bound with a clear status.' },
+        { t: 'h', text: 'The herd: a popular stock crosses a round number' },
+        { t: 'p', text: "Users cluster on round numbers: 100, 150, 200. When a hot symbol crosses 150.00, our estimate has 200,000 rules for that symbol firing in a single evaluation. Everything downstream sees a step function of load: 200,000 database updates, 200,000 events, 200,000 push requests at one instant, and a notification system that sized for 85 per second on average." },
+        { t: 'list', items: [
+          "**Batching in the evaluator**: pop all fired rules for the interval as one batch and write them with a handful of multi-row transactions, not one per rule. Chunks of a few thousand keep transactions short.",
+          "**Absorb in the queue**: the fire stream is a buffer. Consumers drain it at the rate the delivery side can sustain (the estimate assumes 20,000 per second, so 10 seconds for 200,000). The queue length is the herd, and queue age is the metric to watch ([[dead-letter-backpressure]]).",
+          "**Priorities and fairness**: keep a separate lane for rules with short expiry or paid tiers; do not let a 200,000-message burst delay unrelated alerts on other symbols. Partition the fire queue by user id, not by symbol, so one symbol's herd spreads over all consumers instead of landing on one.",
+          "**Spread, deliberately**: add small random delay (jitter) within the allowed latency budget (for example up to a second or two) so downstream provider rate limits are met without drops. A uniform jitter over two seconds turns 200,000 simultaneous requests into about 100,000 per second.",
+          "**Coalesce per user**: a user with several alerts firing together (for instance three rules on the same stock) gets one message listing them, which cuts volume and annoyance.",
+          "**Protect the database**: the herd's 200,000 state updates are bounded by batching, and if needed by a token bucket on the writer ([[rate-limiting-algorithms]]). The evaluator keeps state in memory so it can continue to evaluate while writes drain.",
+          "**Provider limits**: push and email providers throttle. Respect them, retry with backoff, and degrade to the cheapest channel under pressure ([[timeouts-load-shedding]])."
+        ] }
+      ]
+    },
+    {
+      id: 'deep-dive-3',
+      title: 'Deep dive 3: tick transport, push versus pull, and top movers',
+      blocks: [
+        { t: 'h', text: 'Push or pull?' },
+        { t: 'compare', title: 'How rules meet prices', items: [
+          { name: 'Pull: poll rules or prices on a timer', pros: ['Simple to build; stateless workers', 'Natural for slow signals such as daily percent change'], cons: ['Each poll round touches all rules or all symbols; latency equals the polling period', 'A touch between two polls is invisible, so crossings can be missed'], useWhen: 'Low-volume systems, or a periodic sweep as a safety net.' },
+          { name: 'Push: ticks drive evaluation', pros: ['Work is proportional to ticks and firings, latency is the processing delay', 'Crossings are seen as they happen (with min and max, even instantaneous ones)', 'Fits an event stream and keyed state'], cons: ['Needs a stateful evaluator, a stream, and recovery from replay', 'More moving parts to operate'], useWhen: 'This problem: high tick rate, many rules, short latency. Keep a slow periodic reconciliation sweep as defence in depth (it also catches a rule whose in-memory index was lost).' },
+          { name: 'Client-side evaluation', pros: ['Zero server cost for rules the app can see while open'], cons: ['Does not work when the app is closed, which is the whole point of alerts'], useWhen: 'Only for live on-screen indicators.' }
+        ] },
+        { t: 'h', text: 'Stream or pub-sub for ticks, and Kafka versus RabbitMQ' },
+        { t: 'p', text: "A plain publish-subscribe channel with no storage, such as Redis Pub/Sub, has at-most-once delivery: if the subscriber is slow or disconnected the message is gone. That is wrong for the tick path, where a lost tick can be a missed crossing and where recovery needs replay. We want a **log**: durable, ordered per key, replayable from an offset, with several independent readers (evaluator, bar writer, movers calculator, archiver)." },
+        { t: 'compare', title: 'Kafka versus RabbitMQ for this system', items: [
+          { name: 'Kafka (partitioned log)', pros: ['Topics are split into ordered partitions, each read by one consumer in a group; keying by symbol gives per-symbol order and parallelism', 'Messages are retained, so a restarted evaluator replays from its committed offset and a new consumer group can read the same ticks independently', 'Consumer state is one offset per partition, which keeps broker work small at high throughput', 'Idempotent producer option removes duplicate writes on producer retry'], cons: ['Ordering is per partition only; partition count is a capacity planning decision', 'A consumer processes in order, so one slow record delays the partition behind it', 'Operational weight: brokers, partitions, rebalancing'], useWhen: 'The tick stream and the rule-change stream. See [[kafka-deep-dive]].' },
+          { name: 'RabbitMQ (broker with queues, acknowledgements)', pros: ['Per-message acknowledgement, negative acknowledgement, requeue, flexible routing, per-queue prefetch limits to control in-flight work', 'A good fit for task-style work where each message is handled by one of many competing workers', 'Streams in recent versions provide non-destructive, replayable reads'], cons: ['Classic queues delete messages once acknowledged, so replay after a crash is not available there', 'Per-message acknowledgement and routing add overhead at a million messages per second; ordering across competing consumers is not preserved'], useWhen: 'The fire-event and notification lane, where each message is a unit of work with retries and dead-lettering. See [[message-queues]].' }
+        ] },
+        { t: 'p', text: "A sensible split: a log for ticks and rule changes (replay and ordered state are needed), and a work queue for deliveries (acknowledge, retry, dead-letter per message). Many teams use one system for both and that also works; the point is to name the requirement that decides each, not to claim one broker is better. Do not quote throughput numbers from memory: they depend on message size, replication and hardware, so measure." },
+        { t: 'h', text: 'Partitioning and ownership' },
+        { t: 'p', text: "Partition the tick stream by symbol. With 64 partitions and a peak of 1,000,000 ticks a second, an average partition sees about 15,600 ticks a second, or about 1.6 MB per second at 100 bytes per tick. Hot symbols make some partitions heavier than others; assign symbols to partitions with a table that can be rebalanced rather than a pure hash, and consider giving the very hottest symbols their own partition ([[sharding-partitioning]], [[resharding-hotspots]]). One consumer per partition means each evaluator owns its symbols exclusively, which is what makes layer 1 of the once-only argument work. The rule-change stream uses the same partitioning, so rule updates and ticks for one symbol reach the same evaluator." },
+        { t: 'h', text: 'Top-K movers over sliding windows' },
+        { t: 'p', text: "Movers are a ranking by percentage change over a window: another job for a sorted index ([[cs-leaderboard]]). Each symbol has a statistic from the same window state used for alerts: `pct = last / reference - 1` where the reference is the bar at the start of the window. Once per second (not per tick) the evaluator writes each changed symbol's pct to a sorted set for that window (at most 8,000 writes per second in the estimate). The top gainers are the highest scores, the top losers the lowest, and a request reads K entries from either end of the set, which costs O(log N + K) for N = 8,000." },
+        { t: 'list', items: [
+          "**Sliding window**: because the reference is the bar at `now - W`, sliding costs nothing extra; the window advances as time bars rotate. Updating every symbol each second also refreshes symbols whose price did not move but whose reference changed.",
+          "**Several windows** (5 minutes, 1 hour, 1 day) are separate sorted sets over the same state.",
+          "**Filters** that matter in practice: minimum volume or price, to avoid thinly traded symbols dominating the list. Apply before writing to the index.",
+          "**Large universes**: with millions of instruments, keep a bounded structure instead: per shard maintain a local top-K, and merge the shard results, because every global top-K member is in its shard's top K. A heap of size K per shard with lazy replacement is enough.",
+          "**Alternative**: a windowed aggregation in a stream processor produces the same result with managed state ([[stream-processing]]), at the price of another system to run."
+        ] }
+      ]
+    },
+    {
+      id: 'scaling-bottlenecks',
+      title: 'Scaling bottlenecks and failure handling',
+      blocks: [
+        { t: 'table', head: ['At 10x or 100x, or on failure', 'What breaks', 'Response'], rows: [
+          ['10x rules (1 billion)', 'Evaluator memory: about 300 GB with overhead', 'More evaluator nodes by symbol; compact rule encoding; move rarely-near-target rules to a cold structure checked less often (rules far from the price cannot fire soon).'],
+          ['10x ticks (10 million per second)', 'Feed handler and stream partitions', 'More partitions and handlers; conflate earlier, in the feed handler, per symbol before publishing; drop non-price fields.'],
+          ['Hot symbol', 'One evaluator owns 400,000 rules and the busiest tick stream', 'Dedicated partition and node; split the symbol\'s rules by hash across two evaluators that each see the same ticks (replicate ticks for that symbol, partition rules), keeping the single-writer property per rule.'],
+          ['Herd on round numbers', '200,000 simultaneous fires', 'Batched writes, queue buffering, jitter, coalescing, rate-limited delivery (deep dive 2).'],
+          ['Evaluator crash or rebalance', 'In-memory index lost, ticks missed', 'Reload rules snapshot, replay change stream and ticks from committed offsets, rebuild window bars from the time-series store. On catch-up use bar high and low so a crossing during downtime is still found. Duplicate fires are absorbed by the conditional update.'],
+          ['Feed outage or stale data', 'No ticks arrive', 'Detect by per-symbol staleness; do not fire from stale prices; expose feed health; fail over to a secondary feed.'],
+          ['Bad ticks', 'A faulty price triggers thousands of alerts', 'Sanity filters in the feed handler (reject prices far outside the recent range unless confirmed by a second tick or a second source), and a circuit breaker that pauses firing if the number of fires in a second exceeds a bound ([[circuit-breaker-bulkhead]]).'],
+          ['Rules database', 'Large batch updates from a herd; lag in the change stream', 'Shard by user; batch; the evaluator treats the database as asynchronous to evaluation; monitor change-stream lag, because a rule created but not yet visible to the evaluator can miss a crossing.'],
+          ['Time and the clock', 'Windows depend on time; skew between feed and evaluators', 'Use the tick\'s exchange timestamp for windows, not the processing clock ([[time-and-clocks]]).']
+        ] },
+        { t: 'p', text: "Operational signals: end-to-end alert latency (tick time to notification sent), stream consumer lag per partition, number of rules per evaluator, fires per second, and the conditional-update loss rate (a nonzero rate means overlapping owners, worth investigating). Add a periodic **reconciliation sweep**: every few minutes, check ACTIVE rules against current prices from a different path and fire any that should have fired. It is cheap insurance against index bugs ([[observability]])." }
+      ]
+    },
+    {
+      id: 'tradeoffs-alternatives',
+      title: 'Trade-offs and alternatives',
+      blocks: [
+        { t: 'list', items: [
+          "**Database-only evaluation** (a query such as `WHERE symbol=? AND target<=?` per tick) is easy to explain and keeps no in-memory state, but a million queries a second against a rules table is a heavy load, and every herd becomes a heavy range update. A hybrid is possible: rules in a database with an index on (symbol, target), evaluated every second per symbol after conflation, which needs 8,000 range queries a second at most. It works at modest scale and is a valid first version; the in-memory design removes the database from the hot path.",
+          "**Rules in a shared in-memory store** (a sorted set per symbol and direction, queried with a score range) gives the same algorithm without writing your own index and lets evaluators be stateless. The costs are network round trips per symbol per interval and the store becoming a shared hot spot for the biggest symbols.",
+          "**Stream processor with managed state** (keyed windows and timers) replaces the hand-written evaluator, with state backup and rescaling provided. It is attractive for the window logic. You trade control over the in-memory structures and the herd path for less code to own.",
+          "**Per-rule timers or per-rule subscriptions** (each rule subscribes to its symbol) multiplies fan-out by the number of rules and wastes work; shared per-symbol evaluation is the point.",
+          "**Alert on every tick, no conflation** has the lowest latency and the highest cost. Conflation with min and max keeps correctness and costs one interval of latency.",
+          "**Exactly-once through distributed transactions** across the stream, the database and the provider is not available (the provider is outside your transaction). Effectively-once through idempotency is the achievable design.",
+          "**Recurring alerts** add re-arm state and hysteresis, and change the idempotency key to alert id plus fire sequence number."
+        ] }
+      ]
+    },
+    {
+      id: 'followups',
+      title: 'Follow-up questions',
+      blocks: [
+        { t: 'h', text: 'Why a heap instead of a sorted list or a scan?' },
+        { t: 'p', text: "The access pattern is: look at the next rule to fire, and remove rules from that end. A heap gives the next rule in O(1) and removes it in O(log n), so a tick that fires nothing costs one comparison. A scan costs O(n) every time. A sorted array has the same prefix property but inserts cost O(n); a heap, tree or skip list keeps inserts at O(log n)." },
+        { t: 'h', text: 'How do you handle a user deleting an alert that is in a heap?' },
+        { t: 'p', text: "Mark it cancelled in a side map and skip it when it reaches the top (lazy deletion), compacting the heap occasionally. If cancels are common, use an ordered tree keyed by (target, alert_id), which supports delete in O(log n). Either way the database state check at fire time is the final guard: the conditional update fails if the rule is no longer ACTIVE." },
+        { t: 'h', text: 'Will the user get the alert twice if the evaluator restarts?' },
+        { t: 'p', text: "No. A replayed tick matches the rule again, but the conditional update from ACTIVE to FIRED changes no rows the second time, so no event is created. If the event itself is published twice, the delivery side dedupes on the alert id." },
+        { t: 'h', text: 'The price touched 150 for one tick and went back. Do you alert?' },
+        { t: 'p', text: "By requirement, yes: we track min and max per interval so an instantaneous touch is not lost. If the product prefers confirmed crossings, add a rule such as the price must hold for N seconds or two consecutive intervals. Filter obviously bad ticks first." },
+        { t: 'h', text: 'How do you rebuild the rolling window after a restart?' },
+        { t: 'p', text: "Read the last W of bars for the symbol from the time-series store, or replay the tick stream for the window length from an earlier offset. Until the window is full, either do not evaluate window rules for that symbol, or mark them as warming. Bars are small, so rebuilding is fast." },
+        { t: 'h', text: 'A new rule is created while the price is already past the target.' },
+        { t: 'p', text: "Evaluate it against the last price at creation. Either return an immediate response saying the condition is already true, or fire right away. Without this the rule would wait for the next crossing, which can surprise the user. Also make sure the rule reaches the evaluator before its next interval, so a crossing right after creation is not lost: the change stream's lag matters." },
+        { t: 'h', text: 'How would you scale to many exchanges and time zones?' },
+        { t: 'p', text: "Treat each market's feed as its own stream and set of evaluators, with per-market calendars controlling when windows and previous-close references roll. Rules carry their symbol's market. The only global component is the user-facing API and the delivery system." }
+      ]
+    },
+    {
+      id: 'sde2-bar',
+      title: 'What the SDE-2 bar looks like',
+      blocks: [
+        { t: 'compare', title: 'Adequate vs strong', items: [
+          { name: 'Adequate answer', pros: ['Rules in a database, a stream of ticks, a consumer that checks rules and sends a notification', 'Mentions a queue and retries'], cons: ['Evaluation is a query or scan per tick with no complexity argument', 'No discussion of duplicate alerts or of the herd', 'Treats percent-from-window as the same as price rules'], useWhen: 'A first pass, not a hire.' },
+          { name: 'Strong answer', pros: ['Computes the scan cost (1e14 comparisons a second) to motivate indexing', 'Index by symbol then sorted thresholds with heaps or trees; fires cost O(k log n)', 'Conflation with min and max to bound work without missing a touch', 'Previous-close percent converted to absolute targets; rolling window via bars or a monotonic deque with sorted percent thresholds', 'Single owner per symbol through partitioning, conditional ACTIVE to FIRED update, outbox, and idempotency key on the notification, with the failure walk-through', 'The herd handled by batching, queue buffering, jitter, per-user coalescing and partitioning the delivery queue by user', 'Log for ticks, work queue for deliveries, with the deciding requirements named', 'Top-K via a sorted index fed from the same window state, with shard-merge for large universes'], cons: [], useWhen: 'This is the target.' }
+        ] },
+        { t: 'callout', kind: 'sde2', title: 'Signals interviewers look for', text: 'You turn an O(rules) problem into an O(fires) problem and say why, you are honest that exactly-once to a human is not possible and describe effectively-once with the specific mechanisms, and you anticipate the round-number herd without being asked.' }
+      ]
+    }
+  ],
+  takeaways: [
+    'Scanning every rule per tick is impossible at this scale; index rules by symbol, then keep thresholds sorted so a tick costs time proportional to the alerts that fire.',
+    'Use a min-heap for above-rules and a max-heap for below-rules (or an ordered tree if cancels are frequent); the fired rules are a prefix of the order.',
+    'Conflate ticks per interval but keep min and max, so work drops by an order of magnitude and an instant touch of a target is still caught.',
+    'Percent-from-previous-close becomes an absolute target for the day; a rolling-window percent needs window state (time bars or a monotonic deque) compared against sorted percent thresholds.',
+    'Effectively-once notification is single-owner evaluation, a conditional ACTIVE to FIRED update, an outbox event, and an idempotency key (the alert id) at delivery.',
+    'A popular round number creates a herd: batch writes, buffer in a queue, add jitter, coalesce per user, and partition the delivery queue by user, not symbol.',
+    'Use a replayable log, partitioned by symbol, for ticks and rule changes; use a work queue with per-message acknowledgement for deliveries.',
+    'Top movers are a sorted-set ranking of percent change over a window, updated about once a second per symbol from the same window state.'
+  ],
+  interviewQuestions: [
+    { q: 'Design a stock price alert system with a very high tick rate.', level: 'SDE-2', hint: 'Do the scan cost first, then the index.', answer: ['Estimate ticks and rules; show scan is 1e14 comparisons a second', 'Partition ticks by symbol; evaluators hold per-symbol sorted thresholds in memory', 'Conflate with min and max; fire the prefix of matching rules', 'Conditional state change plus outbox; idempotent delivery via the notification system', 'Herd, failure and recovery, storage of rules and bars'] },
+    { q: 'How do you evaluate millions of rules per tick efficiently?', level: 'SDE-2', hint: 'Fired rules are a prefix of a sorted order.', answer: ['Map by symbol, then heap or ordered structure by target', 'Pop while the next target is satisfied; one comparison when nothing fires', 'Lazy deletion or tree for cancels', 'Conflate to bound evaluations'] },
+    { q: 'How do you implement a rule such as up 3 percent within an hour?', level: 'SDE-2', hint: 'Make the moving reference a statistic, then compare to sorted thresholds.', answer: ['Per symbol ring buffer of 1-second bars, or monotonic deque for window min and max', 'Statistic = price over reference minus 1', 'Rules for the window sorted by percent threshold; fire the prefix', 'Rebuild bars from the time-series store after restart'] },
+    { q: 'How do you guarantee an alert is sent once?', level: 'SDE-2', hint: 'Say what exactly-once can and cannot mean.', answer: ['At-least-once plus idempotency', 'Single owner per symbol by partitioning', 'ACTIVE to FIRED conditional update; outbox in the same transaction', 'Alert id as the dedupe key at delivery; retries with backoff', 'Walk through crash points'] },
+    { q: 'What happens when a very popular stock crosses a round number?', level: 'SDE-2', hint: 'Load arrives as a step, not a curve.', answer: ['Batch the state updates', 'Queue as a buffer and drain at provider rate', 'Jitter within the latency budget; coalesce per user', 'Partition the delivery queue by user; priorities for time-sensitive alerts'] },
+    { q: 'Kafka or RabbitMQ for this system?', level: 'SDE-2', hint: 'Name the requirement that decides.', answer: ['Ticks need per-symbol order, replay and several readers: a log', 'Deliveries need per-message ack, retry and dead-letter: a work queue', 'Either can serve both with trade-offs; avoid unverified throughput claims'] }
+  ],
+  quiz: [
+    {
+      q: 'An evaluator checks a tick against every rule for its symbol. A hot symbol has 400,000 rules and 5,000 ticks a second. What is the best change?',
+      options: ['Keep above-rules in a min-heap and below-rules in a max-heap, test only the top, and conflate ticks to the interval extremes', 'Add more consumer threads that scan in parallel', 'Cache the result of each scan in Redis', 'Reduce the number of users allowed to create alerts'],
+      answer: 0,
+      explain: 'The scan is O(n) per tick (2e9 comparisons a second here). With sorted thresholds the fired rules are a prefix, so a tick that fires nothing costs one comparison. More threads only divide a hopeless total; caching a scan result does not help because the price changes.'
+    },
+    {
+      q: 'To save work you evaluate only the last price in each 100 ms interval. A stock spikes through a user\'s target 150.00 for one tick and returns inside the interval. What happens?',
+      options: ['The alert is correctly skipped because the last price is below the target', 'The alert fires, because each tick is always evaluated', 'The crossing is missed; track the interval maximum (and minimum) and test against those', 'The evaluator crashes'],
+      answer: 2,
+      explain: 'Last-price-only conflation loses touches. Keeping min and max per interval preserves them at the same cost. Whether to alert on a one-tick wick is a product policy, but the system must at least see it.'
+    },
+    {
+      q: 'After firing a rule, the evaluator crashes before committing its stream offset. On restart it re-reads the same tick. What prevents a duplicate notification?',
+      options: ['Nothing; duplicates are expected and users accept them', 'The conditional update from ACTIVE to FIRED changes zero rows the second time, so no event is produced', 'Kafka guarantees exactly-once to the user', 'The push provider always rejects repeats'],
+      answer: 1,
+      explain: 'The state transition is the guard: only the update that changes the row produces an event. The stream and the provider do not give an end-to-end once guarantee, and the provider may accept a retry.'
+    },
+    {
+      q: 'Which design is the best fit for the rolling-window rule: up 3 percent from the lowest price in the last hour?',
+      options: ['Store every tick for an hour and scan it on each update', 'Convert to a fixed absolute target at the start of the day', 'A monotonic deque of window minimum candidates per symbol, with percent thresholds kept sorted and compared against p over min minus 1', 'Poll the database once a minute for the hourly low'],
+      answer: 2,
+      explain: 'The reference moves, so a fixed target does not exist. The deque gives the window minimum in amortised O(1) per update, and a sorted set of percent thresholds fires a prefix. Scanning stored ticks is O(window) per update and polling adds up to a minute of delay.'
+    },
+    {
+      q: 'Two hundred thousand rules fire at one round number and the delivery queue is partitioned by symbol, with one consumer per partition. What goes wrong?',
+      options: ['Nothing, partitioning by symbol keeps order', 'The queue rejects messages above 100,000', 'The idempotency key collides', 'All 200,000 land on one partition and one consumer, so delivery crawls while other consumers idle; partition by user id instead'],
+      answer: 3,
+      explain: 'Per-symbol ordering is not needed for notifications, which are independent. Keying by user spreads the herd across all consumers. The evaluator keeps symbol partitioning because it needs ordered ticks.'
+    },
+    {
+      q: 'The team picks a Redis Pub/Sub channel to carry ticks to evaluators. An evaluator restarts for 20 seconds. What is lost?',
+      options: ['Nothing, Pub/Sub replays from the last position', 'Only ticks older than an hour', 'All ticks published while it was down, since Pub/Sub delivers at most once with no storage; a crossing in that gap can be missed', 'The rules, because they are stored in the channel'],
+      answer: 2,
+      explain: 'Pub/Sub is fire-and-forget: a disconnected subscriber misses messages. A durable log with offsets lets the evaluator resume and replay. Rules are in the database, not the channel.'
+    }
+  ],
+  flashcards: [
+    { front: 'Why not scan all rules per tick?', back: '1e6 ticks per second times 1e8 rules is 1e14 comparisons per second. Index by symbol, then sorted thresholds, so cost follows the number of fires.' },
+    { front: 'Heap choice for threshold rules', back: 'Min-heap by target for above-rules, max-heap for below-rules; peek is O(1), popping k fired rules is O(k log n).' },
+    { front: 'Conflation with min and max', back: 'Keep last, min and max per symbol per short interval; test above-rules against max and below-rules against min so an instant touch is not lost.' },
+    { front: 'Percent from previous close', back: 'Convert to an absolute target for the day: prev_close times (1 + pct/100); recompute after a split.' },
+    { front: 'Rolling window percent', back: 'Per-symbol time bars or a monotonic deque give the reference; compare p over reference minus 1 with sorted percent thresholds.' },
+    { front: 'Monotonic deque', back: 'Queue of candidates with increasing prices; pop the back while greater or equal, pop the front when too old; the front is the window minimum in amortised O(1).' },
+    { front: 'Effectively-once notification', back: 'Single owner per symbol, conditional ACTIVE to FIRED update, outbox event, alert id as idempotency key at delivery.' },
+    { front: 'Why can exactly-once to a human not be guaranteed?', back: 'The provider may accept a message and the acknowledgement may be lost, so a retry can send twice; dedupe reduces but cannot remove this.' },
+    { front: 'Thundering herd on round numbers', back: 'Batch writes, buffer in the queue, jitter within the latency budget, coalesce per user, partition delivery by user id.' },
+    { front: 'Kafka vs RabbitMQ here', back: 'Log with per-symbol order and replay for ticks; per-message ack, retry and dead-letter queue for deliveries.' },
+    { front: 'Redis Pub/Sub guarantee', back: 'At-most-once with no storage: a slow or disconnected subscriber misses messages.' },
+    { front: 'Top-K movers', back: 'Sorted set of percent change per window, refreshed about once a second per symbol; read K from either end; merge shard top-Ks for huge universes.' }
+  ],
+  resources: [
+    { title: 'Apache Kafka: Design', url: 'https://kafka.apache.org/41/design/design/', type: 'docs', author: 'Apache Kafka', why: 'Partitions, consumer groups, offsets, delivery semantics and the idempotent producer.', free: true },
+    { title: 'Redis Pub/Sub', url: 'https://redis.io/docs/latest/develop/pubsub/', type: 'docs', author: 'Redis', why: 'States the at-most-once delivery model and points to Streams for stronger guarantees.', free: true },
+    { title: 'Redis sorted sets', url: 'https://redis.io/docs/latest/develop/data-types/sorted-sets/', type: 'docs', author: 'Redis', why: 'The ordered structure behind score-range queries and top-K rankings.', free: true },
+    { title: 'RabbitMQ: Consumer Acknowledgements and Publisher Confirms', url: 'https://www.rabbitmq.com/docs/confirms', type: 'docs', author: 'RabbitMQ', why: 'Manual acknowledgement, requeue and redelivery loops for work queues.', free: true },
+    { title: 'RabbitMQ Streams', url: 'https://www.rabbitmq.com/docs/streams', type: 'docs', author: 'RabbitMQ', why: 'Non-destructive, replayable reads, the log-like option inside RabbitMQ.', free: true },
+    { title: 'Stripe API: Idempotent requests', url: 'https://docs.stripe.com/api/idempotent_requests', type: 'docs', author: 'Stripe', why: 'A concrete idempotency-key contract and its expiry, to model the alert API on.', free: true }
+  ],
+  viz: ['estimation-calculator'],
+  checked: '2026-12-15',
+  sources: [
+    { title: 'Apache Kafka: Design', url: 'https://kafka.apache.org/41/design/design/', supports: 'Topics are divided into totally ordered partitions, each consumed by one consumer per group; consumer position is a single offset; at-most-once, at-least-once and exactly-once definitions; idempotent producer deduplicates resends since 0.11.0.0' },
+    { title: 'Redis: Pub/Sub', url: 'https://redis.io/docs/latest/develop/pubsub/', supports: 'Pub/Sub has at-most-once delivery; Streams persist messages and support at-most-once and at-least-once' },
+    { title: 'Redis: Sorted sets', url: 'https://redis.io/docs/latest/develop/data-types/sorted-sets/', supports: 'Ordered by score; suited to ranking and range queries' },
+    { title: 'Redis: ZRANGE', url: 'https://redis.io/docs/latest/commands/zrange/', supports: 'ZRANGE supports BYSCORE since 6.2.0 (replacing ZRANGEBYSCORE, deprecated)' },
+    { title: 'RabbitMQ: Consumer Acknowledgements and Publisher Confirms', url: 'https://www.rabbitmq.com/docs/confirms', supports: 'Manual positive and negative acknowledgements; requeued messages can cause redelivery loops' },
+    { title: 'RabbitMQ: Streams', url: 'https://www.rabbitmq.com/docs/streams', supports: 'Streams give non-destructive consumer semantics: messages can be read repeatedly until they expire; classic queues consume destructively' },
+    { title: 'Stripe API: Idempotent requests', url: 'https://docs.stripe.com/api/idempotent_requests', supports: 'Idempotency keys make retries safe; keys are removed after at least 24 hours' }
+  ]
+});
+
+} catch (e) { console.error('[bundle] cs-stock-price-alerts.js:', e); } })();
+
 /* content/toolkit/tradeoff-cheat-sheet.js */
 ;(function(){ try {
 SDH.addTopic({
@@ -65442,7 +70761,7 @@ SDH.addGlossary([
   R(A, 'amazon-sde-2-interview-experience-alexa-devices-28-yoe-mayjune-2026', 'SDE 2, 2.8 years', '2026-10-04', [
     [L, 'Design a delivery estimation service', 'requirements, scale, accuracy, latency, reliability'],
     [H, 'Design a job scheduler that runs a job only after its dependencies finish', 'topological order, queues, partitioning, retries with backoff', ['cs-job-scheduler']],
-    [L, 'Design a Netflix-style subscription system', 'users, plans, catalog, streaming, scale', ['cs-youtube-netflix']],
+    [L, 'Design a Netflix-style subscription system', 'users, plans, catalog, streaming, scale'],
     [L, 'Migrate users from an old database to a new one behind the same API, using a saga', 'saga steps, context and orchestrator classes']]);
   R(A, 'my-amazon-sde-2-interview-experience-hyderabad', 'SDE-2', '2026-11-04', [
     [L, 'Design an e-commerce system: entities, classes, interfaces and patterns', ''],
@@ -65463,7 +70782,7 @@ SDH.addGlossary([
     [L, 'Design a logging framework', '', ['lld-logger']]]);
   R(A, 'amazon-sde-2-interview-experience-selected', 'SDE-2', '2026-09-15', [
     [H, 'Design attendance management for hourly employees', 'data model, event flow, consistency, failures, observability'],
-    [L, 'Design a file search utility with AND/OR filters on attributes', 'extensible filter design']]);
+    [L, 'Design a file search utility with AND/OR filters on attributes', 'extensible filter design', ['lld-file-system']]]);
   R(A, 'amazon-sde-2-l5-spain-9-yoe', 'SDE 2 (L5), 9 years', '2026-09-10', [
     [L, 'Design publish-subscribe with subscribe and unsubscribe per event type', '']]);
   R(A, 'amazon-sde2-interview-experience-aug-26-blr-33-yoe', 'SDE2, 3.3 years', '2026-09-09', [
@@ -65474,7 +70793,7 @@ SDH.addGlossary([
     [H, 'Design configuration sync across devices', '']]);
 
   R(S, 'microsoft-sde-2-interview-experience-3-yoe-offer-received', 'SWE II, 3 years', '2026-10-14', [
-    [L, 'Implement a music player like Spotify', 'shuffle, state management, offline support']]);
+    [L, 'Implement a music player like Spotify', 'shuffle, state management, offline support', ['lld-music-player']]]);
   R(S, 'sde-2-microsoft-interview-experience', 'SDE-2', '2026-08-15', [
     [L, 'Design a desktop notification system for apps (AI-assisted round)', 'APIs, priority, persistence', ['lld-notification']],
     [H, 'Find restaurants within 10 km for food delivery', '', ['cs-proximity-service']]]);
@@ -65500,11 +70819,11 @@ SDH.addGlossary([
     [L, 'Design undo/redo for a text editor with a history limit', 'choice of data structure']]);
   R(S, 'microsoft-swe-ii', 'SWE-II', '2026-03-02', [
     [L, 'Design a multi-level parking lot', 'a basic working implementation', ['lld-parking-lot']],
-    [L, 'Design a Snake and Food game', 'strategy and factory, extensibility'],
+    [L, 'Design a Snake and Food game', 'strategy and factory, extensibility', ['lld-snake-game']],
     [H, 'Design a notification service', '', ['cs-notification-system']]]);
   R(S, 'microsoft-sde-2-l6162-interview-experience', 'SDE 2 (L61/62), 4 years', '2026-02-02', [
     [H, 'Design a URL shortener deployed in several regions', 'ID generation, Snowflake and base62', ['cs-url-shortener']],
-    [L, 'Design the classes for a music app like Spotify', 'pseudocode only'],
+    [L, 'Design the classes for a music app like Spotify', 'pseudocode only', ['lld-music-player']],
     [H, 'Where would you enforce idempotency during checkout?', 'cache plus unique index, transactions', ['cs-payment-system']]]);
   R(S, 'microsoft-sde-2-interview', 'SDE-2, 3.5 years', '2026-01-23', [
     [L, 'Design a chat application: schema, classes and client code', 'offline updates, server connection', ['cs-chat-system']],
@@ -65517,48 +70836,48 @@ SDH.addGlossary([
   R(U, 'uber-sde-ii-interview-experience-1', 'SDE II, 3 years', '2026-07-27', [
     [M, 'Design a parking lot with runnable code', 'data structures, code quality', ['lld-parking-lot']],
     [L, 'Design Uber ride hailing with runnable code', 'concurrency, Kafka failures and dead-letter queue', ['cs-uber']],
-    [H, 'Alert stock users when price moves by a percentage over a rolling window', 'storage, latency']]);
+    [H, 'Alert stock users when price moves by a percentage over a rolling window', 'storage, latency', ['cs-stock-price-alerts']]]);
   R(U, 'uber-interview-experience-sde-ii-6-rounds', 'SDE II', '2026-04-20', [
-    [L, 'Design a file system with wildcard search', 'extensibility, search efficiency'],
+    [L, 'Design a file system with wildcard search', 'extensibility, search efficiency', ['lld-file-system']],
     [H, 'Design a real-time monitoring system', 'push vs pull, time-series database, windows', ['cs-metrics-monitoring']]]);
   R(U, 'uber-sde-2-rejected', 'SDE 2', '2026-04-09', [
     [L, 'Design food-order pricing: toppings, surge, discounts and coupons', 'narrowing requirements, working code', ['lld-food-ordering']],
-    [H, 'Alert users when a stock moves more than 5% from its close', 'schema, queues, at-most-once, retries', ['cs-notification-system']]]);
+    [H, 'Alert users when a stock moves more than 5% from its close', 'schema, queues, at-most-once, retries', ['cs-notification-system', 'cs-stock-price-alerts']]]);
   R(U, 'uber-l4-sde-2-backend-interview-experience-offer-received', 'SDE-2 backend (L4)', '2026-03-28', [
-    [M, 'Design a circuit breaker that opens on a request-count threshold', 'closed, open and half-open states, concurrency'],
-    [H, 'Track stock prices and notify subscribers of changes', 'top-K over sliding windows', ['cs-notification-system']]]);
+    [M, 'Design a circuit breaker that opens on a request-count threshold', 'closed, open and half-open states, concurrency', ['lld-circuit-breaker']],
+    [H, 'Track stock prices and notify subscribers of changes', 'top-K over sliding windows', ['cs-notification-system', 'cs-stock-price-alerts']]]);
   R(U, 'interview-experience-sde2-uber-nov-2025', 'SDE II', '2026-03-20', [
-    [M, 'Implement mkdir, cd, ls and pwd for an in-memory file system', 'tree of folders, error handling'],
+    [M, 'Implement mkdir, cd, ls and pwd for an in-memory file system', 'tree of folders, error handling', ['lld-file-system']],
     [H, 'Design Splitwise', 'fewest transactions, concurrent expenses, consistency', ['lld-splitwise']]]);
   R(U, 'uber-sde-2-l4-interview-2026-pending-results', 'SDE-2 (L4), 3 years', '2026-03-11', [
     [M, 'Build an in-memory Twitter: users, tweets, follows and feed', 'fan-out on write, bounded heaps', ['cs-twitter', 'cs-news-feed']],
-    [H, 'Notify users about stock exchange price changes', 'Kafka vs RabbitMQ, push vs pull, thundering herd', ['cs-notification-system']]]);
+    [H, 'Notify users about stock exchange price changes', 'Kafka vs RabbitMQ, push vs pull, thundering herd', ['cs-notification-system', 'cs-stock-price-alerts']]]);
 
   R(T, 'atlassian-interview-experience-p40-5-yoe-awaiting-team-match', 'P40 backend, 5 years', '2026-01-15', [
     [H, 'Find the top-K popular pages, excluding ones the user has already seen', '']]);
   R(T, 'atlassian-interview-experience-interview-experience-sde-2-backend-reject', 'SDE-2 backend', '2025-07-22', [
-    [M, 'Design the classic Snake game', ''],
+    [M, 'Design the classic Snake game', '', ['lld-snake-game']],
     [H, 'Design a tagging system', '']]);
   R(T, 'atlassian-p40-sde-2', 'SDE 2, 5 years', '2025-04-16', [
     [L, 'Design a ticket management system', ''],
     [H, 'Design a clickstream system, then extend it to tag management', '', ['cs-ad-click-aggregator']]]);
 
   R(F, 'flipkart-sde2-interview-experience-september-2026-selected', 'SDE2, 4.3 years', '2026-10-11', [
-    [M, 'Build in-memory buy-now-pay-later: inventory, credit limits, orders and dues', 'race for the last unit, credit consistency, locking'],
+    [M, 'Build in-memory buy-now-pay-later: inventory, credit limits, orders and dues', 'race for the last unit, credit consistency, locking', ['lld-bnpl']],
     [H, 'Design a flash sale that neither oversells nor undersells', '', ['cs-flash-sale']]]);
   R(F, 'flipkart-sde-2-interview-experience-jan-2026-offline-drive-selected', 'SDE-2, 2.5 years', '2026-08-12', [
-    [M, 'Build in-memory buy-now-pay-later', 'blacklisting, exceptions, a new strategy added live, UML']]);
+    [M, 'Build in-memory buy-now-pay-later', 'blacklisting, exceptions, a new strategy added live, UML', ['lld-bnpl']]]);
   R(F, 'flipkart-sde-2-rejected', 'SDE 2, 3.2 years', '2026-06-13', [
     [M, 'Build a gym management system using SOLID and design patterns', ''],
-    [H, 'Design a coding-judge platform: problems, submissions and contests', 'non-functional requirements, schema, APIs']]);
+    [H, 'Design a coding-judge platform: problems, submissions and contests', 'non-functional requirements, schema, APIs', ['cs-coding-judge']]]);
   R(F, 'flipkart-interview-experience-sde-2-bangalore', 'SDE 2', '2026-03-04', [
     [L, 'Design the schema and search for train booking like IRCTC', '']]);
   R(F, 'flipkart-sde-2-interview-experience', 'SDE 2', '2026-02-19', [
     [M, 'Build a distributed task scheduler with dynamic load management', 'tasks arriving together, priority queue vs sorting', ['cs-job-scheduler']],
-    [L, 'Design airline ticket management: entities, schema and APIs', 'flight search, booking service']]);
+    [L, 'Design airline ticket management: entities, schema and APIs', 'flight search, booking service', ['lld-flight-booking']]]);
   R(F, 'flipkart-sde-2-interview-expierience', 'SDE-2, 2 years', '2025-10-11', [
-    [M, 'Build flight booking with cheapest and fewest-hop search', 'meal filter, BFS over flights'],
-    [H, 'Design a coding-judge platform like LeetCode', 'entities and APIs']]);
+    [M, 'Build flight booking with cheapest and fewest-hop search', 'meal filter, BFS over flights', ['lld-flight-booking']],
+    [H, 'Design a coding-judge platform like LeetCode', 'entities and APIs', ['cs-coding-judge']]]);
   R(F, 'flipkart-sde-2-interview-experience-2025', 'SDE 2', '2025-07-08', [
     [M, 'Build e-commerce billing with discounts, points and levels', 'class design, swapping the database'],
     [H, 'Design a tournament racing game with a lag-free leaderboard', 'leaderboard and push latency', ['cs-leaderboard']]]);
@@ -65580,10 +70899,10 @@ SDH.addGlossary([
 // Study paths. Plain browser JS; topics are curriculum ids in dependency order.
 SDH.addPath({
  "id": "complete-90",
- "title": "Complete Mastery: all 167 topics in 90 days",
+ "title": "Complete Mastery: the 167 core topics in 90 days",
  "days": 90,
  "audience": "Anyone with 2 to 3 hours a day who wants the full curriculum, from first principles to hard case studies, ideal for a 3-month runway to SDE-2 interviews.",
- "description": "Every topic on the hub exactly once, ordered by prerequisites: foundations, networking, scaling blocks, storage, distributed theory, messaging, reliability, architecture, then LLD, with a classic case study each week to apply what you just learned and the hardest case studies at the end. Every 7th day is a review day with flashcards and a timed mock interview; day 90 is your final-week revision.",
+ "description": "Every topic on the hub exactly once, ordered by prerequisites: foundations, networking, scaling blocks, storage, distributed theory, messaging, reliability, architecture, then LLD, with a classic case study each week to apply what you just learned and the hardest case studies at the end. Every 7th day is a review day with flashcards and a timed mock interview; day 90 is your final-week revision. Eight problems added later from reported interview questions (six LLD, two HLD) are not scheduled here: do them after day 90 or swap one in for a day you already know.",
  "outcome": "You can design any standard HLD or LLD interview problem end to end, justify each trade-off with numbers, and have finished every lesson, quiz and case study in the curriculum.",
  "plan": [
   {

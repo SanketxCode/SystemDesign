@@ -29,7 +29,7 @@
           h('span', { class: 'trow-body' }, h('span', { class: 'trow-title' }, e.title), t && t.summary ? h('span', { class: 'trow-sum' }, SDH.plain(t.summary)) : null));
         const bm = SDH.engine.isBookmarked(e.id);
         list.append(h('li', { class: 'trow' + (e.written ? '' : ' soon') + (s === 'done' ? ' done' : '') }, main,
-          h('span', { class: 'trow-meta' }, ui.levelBadge(e.level), ui.importance(e.importance), e.written ? h('span', { class: 'meta' }, ui.icon('clock', 13), e.minutes + ' min') : ui.badge('Coming soon', 'soon-b'), e.written ? (bm ? h('span', { class: 'bm-on', title: 'Bookmarked' }, ui.icon('bookmark-fill', 15)) : null) : null, s !== 'todo' ? ui.status(s) : null)));
+          h('span', { class: 'trow-meta' }, ui.levelBadge(e.level), ui.importance(e.importance), SDH.companies(e.id).map(c => ui.badge(c, 'company', 'Reported in interviews at ' + c)), e.written ? h('span', { class: 'meta' }, ui.icon('clock', 13), e.minutes + ' min') : ui.badge('Coming soon', 'soon-b'), e.written ? (bm ? h('span', { class: 'bm-on', title: 'Bookmarked' }, ui.icon('bookmark-fill', 15)) : null) : null, s !== 'todo' ? ui.status(s) : null)));
       });
       count.textContent = n + ' of ' + tr.topics.length + ' topics';
       if (!n) list.append(h('li', {}, ui.empty('No topics match', 'Try clearing a filter.')));
