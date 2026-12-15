@@ -172,7 +172,12 @@ enum MemberType {
     }
 }
 
-record Book(String isbn, String title, List<String> authors, Set<String> subjects) {}
+record Book(String isbn, String title, List<String> authors, Set<String> subjects) {
+    Book { // defensive copies: a record does not make its collections immutable
+        authors = List.copyOf(authors);
+        subjects = Set.copyOf(subjects);
+    }
+}
 
 record Reservation(String memberId, String isbn, LocalDate createdOn) {}
 
@@ -308,10 +313,11 @@ final class Books {
     private final Map<String, Inventory> inventories = new ConcurrentHashMap<>();
     private final Map<String, Member> members = new ConcurrentHashMap<>();
     private final Map<String, Loan> loansByBarcode = new ConcurrentHashMap<>();
+    private final Set<String> barcodes = ConcurrentHashMap.newKeySet();
     private final List<LibraryObserver> observers = new CopyOnWriteArrayList<>();
     private final FineStrategy fineStrategy;
     private final Supplier<LocalDate> clock;
-    private int loanSeq = 0;
+    private final AtomicInteger loanSeq = new AtomicInteger(); // shared by all titles
 
     Library(FineStrategy fineStrategy, Supplier<LocalDate> clock) {
         this.fineStrategy = fineStrategy;
@@ -325,6 +331,7 @@ final class Books {
 
     void addCopy(String isbn, String barcode) {
         Inventory inv = inventory(isbn);
+        if (!barcodes.add(barcode)) throw new IllegalArgumentException("Duplicate barcode " + barcode);
         LibraryEvent event;
         synchronized (inv) {
             BookCopy copy = new BookCopy(barcode, isbn);
@@ -361,7 +368,7 @@ final class Books {
                 inv.holds.removeIf(r -> r.memberId().equals(memberId)); // fulfils their reservation, if any
                 copy.markLoaned();
                 LocalDate today = clock.get();
-                Loan loan = new Loan("L" + (++loanSeq), copy, member, today, today.plusDays(member.type().loanDays));
+                Loan loan = new Loan("L" + loanSeq.incrementAndGet(), copy, member, today, today.plusDays(member.type().loanDays));
                 loansByBarcode.put(copy.barcode(), loan);
                 success = true;
                 return loan;
@@ -394,6 +401,9 @@ final class Books {
             for (BookCopy c : inv.copies) {
                 if (c.status() == CopyStatus.AVAILABLE) {
                     throw new IllegalStateException("A copy is available; borrow it instead");
+                }
+                if (memberId.equals(c.heldFor())) {
+                    throw new IllegalStateException("A copy is already held for you; borrow it");
                 }
             }
             for (Reservation r : inv.holds) {
@@ -435,7 +445,13 @@ final class Books {
 
     private void publish(LibraryEvent event) {
         if (event == null) return;
-        for (LibraryObserver o : observers) o.onEvent(event);
+        for (LibraryObserver o : observers) {
+            try {
+                o.onEvent(event);
+            } catch (RuntimeException e) { // the loan or return already happened; do not fail the caller
+                System.err.println("observer failed: " + e);
+            }
+        }
     }
 
     private Member member(String id) {
@@ -508,7 +524,7 @@ bob got DUNE-1
 alice: alice has unpaid fines of 12.00
 */`
         },
-        { t: 'callout', kind: 'note', title: 'Where the lock boundaries are', text: "Lending state for one title is guarded by one monitor (`Inventory`). The member's loan limit is an atomic counter. Active loans are a `ConcurrentHashMap` whose `remove` makes a return happen once. We never hold an inventory lock while calling observers or while touching a second inventory." }
+        { t: 'callout', kind: 'note', title: 'Where the lock boundaries are', text: "Lending state for one title is guarded by one monitor (`Inventory`). The member's loan limit is an atomic counter, and so is the loan id sequence, because different titles' locks do not protect anything they share. Active loans are a `ConcurrentHashMap` whose `remove` makes a return happen once. We never hold an inventory lock while calling observers or while touching a second inventory." }
       ]
     },
     {
@@ -575,8 +591,9 @@ alice: alice has unpaid fines of 12.00
           ['Last copy borrowed twice', "Two members check `status == AVAILABLE` on the same copy and both mark it loaned.", "The check and the `markLoaned` happen under the title's `Inventory` monitor, so they are one atomic step."],
           ['Member exceeds loan limit', "A member with two loans borrows two different titles at the same time; each check sees 2 of 3.", "`tryTakeSlot()` is a compare-and-set loop on an `AtomicInteger`; only one wins the third slot. The slot is released if the borrow fails (try/finally)."],
           ['Copy given to the wrong person', "A return puts the copy on the shelf; a stranger borrows it in the instant before the first reserver does.", "`handOff` runs under the same lock as the return and sets `ON_HOLD` for the first in the queue; `findCopyFor` only gives a held copy to its member."],
-          ['Double return', "Two threads (a double click, two desks) return the same barcode: double fine, slot decremented twice.", "`ConcurrentHashMap.remove(barcode)` returns the loan to one caller only."],
-          ['Slow observer blocks lending', "An observer sends email while the inventory lock is held; every borrow for that title waits.", "Events are created inside the lock but published after it is released."],
+          ['Shared counter under per-title locks', "`++loanSeq` inside an inventory monitor looks protected, but two titles hold two different monitors, so both can read the same number.", "Use an `AtomicInteger`: data shared across titles needs its own protection."],
+          ['Double return', "Two threads (a double click, two desks) return the same barcode: double fine, slot decremented twice.", "`ConcurrentHashMap.remove(barcode)` returns the loan to one caller only. (A very late duplicate, after the copy has been lent again, would need the loan id in the request.)"],
+          ['Slow observer blocks lending', "An observer sends email while the inventory lock is held; every borrow for that title waits.", "Events are created inside the lock but published after it is released, so two events may arrive out of order. An observer's exception is caught so it cannot fail a completed return."],
           ['Queue order violated', "Two reservations arrive simultaneously.", "`holds.addLast` is inside the inventory lock; the lock defines the order."]
         ] },
         { t: 'p', text: "**Granularity.** One lock per title keeps unrelated titles independent. A single library-wide lock is simpler but makes a popular title's slow path block everyone. A lock per copy is too fine: the hand-off has to look at the whole queue and all copies of the title, so the unit of consistency is the title. Cross-title invariants (the member limit) use an atomic counter rather than nested locks, which avoids lock-ordering problems entirely. If the library were backed by a database, the same ideas become a transaction with `SELECT ... FOR UPDATE` on the inventory row, or an optimistic version column on each copy (see [[transactions-acid]])." }
@@ -593,7 +610,7 @@ alice: alice has unpaid fines of 12.00
         { t: 'h', text: '3. How would you design search for a million books?' },
         { t: 'p', text: "Keep `Book` metadata in a database and index title/author/subject in a search engine with an inverted index and prefix support. The `Library.search` signature stays; the implementation delegates. See [[search-engines]]. Cache popular queries." },
         { t: 'h', text: '4. Why is money a BigDecimal and why compare with signum()?' },
-        { t: 'p', text: "Binary floating point cannot represent 0.10 exactly, so sums drift. `BigDecimal` is exact decimal; compare with `compareTo`/`signum`, never `equals` (which treats 2.0 and 2.00 as different)." },
+        { t: 'p', text: "Binary floating point cannot represent 0.10 exactly, so sums drift. `BigDecimal` is exact decimal (when built from a string); compare with `compareTo`/`signum`, never `equals` (which treats 2.0 and 2.00 as different)." },
         { t: 'h', text: '5. Make it distributed: many branches sharing one catalog.' },
         { t: 'p', text: "The catalog (metadata) is read-heavy and replicates well. Copies and loans belong to a branch, so shard by branch and keep each branch's inventory consistent locally with a database transaction. Cross-branch holds ('any branch') become a saga or an asynchronous transfer request ([[saga-pattern]]); users see 'in transit' as a copy status." },
         { t: 'h', text: '6. What if an interviewer says a Book can have different editions?' },
@@ -631,7 +648,7 @@ alice: alice has unpaid fines of 12.00
     { q: 'Two members try to borrow the last copy simultaneously. What happens in your design?', level: 'SDE-2', hint: 'Check-then-act under the inventory lock.',
       answer: ['Both threads call borrow; the copy lookup and markLoaned happen under the title Inventory monitor.', 'First wins; second finds no copy and gets an error suggesting a reservation.', 'The loser releases its member slot in a finally block.', 'Different titles do not block each other.'] },
     { q: 'How do you guarantee that a reserved copy goes to the first person waiting?', level: 'SDE-2', hint: 'Hand-off inside the return operation.',
-      answer: ['On return, under the inventory lock, poll the FIFO queue.', 'If someone is waiting, mark the copy ON_HOLD for that member rather than AVAILABLE.', 'findCopyFor gives a held copy only to its member.', 'Publish HOLD_READY after the lock is released; expiry sweeper moves unclaimed holds on.'] },
+      answer: ['On return, under the inventory lock, poll the FIFO queue.', 'If someone is waiting, mark the copy ON_HOLD for that member rather than AVAILABLE.', 'findCopyFor gives a held copy only to its member.', 'Publish HOLD_READY after the lock is released.', 'An unclaimed hold blocks the copy (the member may be at their limit or fined), so add a hold expiry that passes it to the next person; the reference code does not include it.'] },
     { q: 'How would you add a new fine policy and a new notification channel?', level: 'SDE-2', hint: 'Open/Closed with interfaces.',
       answer: ['Implement FineStrategy (or wrap with a decorator) and inject it.', 'Implement LibraryObserver and subscribe it.', 'No change to Library borrow/return code.', 'Mention testing with fakes.'] }
   ],
@@ -669,5 +686,13 @@ alice: alice has unpaid fines of 12.00
     { title: 'BigDecimal (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html', type: 'docs', author: 'Oracle', why: 'Why compareTo differs from equals and how scale and rounding work for money.', free: true },
     { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', type: 'docs', author: 'Oracle', why: 'Documents the atomic remove and putIfAbsent operations used for loans and inventories.', free: true }
   ],
+  sources: [
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'A monitor only excludes threads that lock the same object, so state shared across titles needs its own protection.' },
+    { title: 'Java SE 17 API: AtomicInteger', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicInteger.html', supports: 'compareAndSet and incrementAndGet are atomic read-modify-write operations.' },
+    { title: 'Java SE 17 API: ConcurrentHashMap', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'Single-key operations such as remove and putIfAbsent are atomic.' },
+    { title: 'Java SE 17 API: BigDecimal', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html', supports: 'equals is scale sensitive while compareTo is not; construct from strings for exact decimal values.' },
+    { title: 'Oracle Java Tutorials: Primitive Data Types', url: 'https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html', supports: 'float and double should not be used for currency.' }
+  ],
+  checked: '2026-12-13',
   viz: []
 });

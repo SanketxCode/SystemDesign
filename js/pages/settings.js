@@ -33,7 +33,7 @@
       else {
         const key = h('input', { type: 'password', class: 'input', placeholder: 'Sync passcode', 'aria-label': 'Sync passcode', autocomplete: 'current-password', id: 'sync-key' });
         box.append(h('p', { class: 'muted' }, 'Enter your passcode to save progress to the database and share it between your devices. Progress already on this device is combined with what is saved.'),
-          h('form', { class: 'row gap wrap', onSubmit: e => { e.preventDefault(); if (!key.value) return; C.connect(key.value).then(() => { ui.toast(C.error || 'Sync is on', { kind: C.error ? 'bad' : 'good' }); draw(); }, err => ui.toast(err.message, { kind: 'bad' })); } }, key, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Turn on sync')));
+          h('form', { class: 'row gap wrap', onSubmit: e => { e.preventDefault(); const pass = key.value.trim(); if (!pass) return; C.connect(pass).then(() => { ui.toast(C.error || 'Sync is on', { kind: C.error ? 'bad' : 'good' }); draw(); }, err => ui.toast(err.message, { kind: 'bad' })); } }, key, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Turn on sync')));
       }
       root.append(box);
 

@@ -120,6 +120,15 @@
     setNote(id, text) { Store.mutate(s => { if (text) { if (!s.notes[id]) s.counters.notes++; s.notes[id] = text; } else delete s.notes[id]; }, { quiet: true }); E.checkAchievements(); },
 
     /* ---- quiz ---- */
+    finishPractice(id) {          // counts for the streak only if something was really written
+      Store.mutate(s => {
+        const r = s.practice[id]; if (!r || r.done) return;
+        r.done = true; r.at = SDH.now().getTime();
+        if (Object.values(r.answers).join('').trim().length < 200) return;
+        const day = today(); markActive(s, day); addXP(s, 40, day); afterActivity(s, day);
+      });
+      E.checkAchievements();
+    },
     submitQuiz(id, correct, total) {
       const pct = total ? Math.round(100 * correct / total) : 0; let gained = 0, best = false;
       Store.mutate(s => {

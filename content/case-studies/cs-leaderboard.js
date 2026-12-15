@@ -91,7 +91,7 @@ SDH.addTopic({
         { t: 'list', ordered: false, items: [
           '**Idempotency**: match_id dedupes retries; points are added at most once (see deep dive 1). See [[idempotency-exactly-once]].',
           '**Pagination**: rank offsets are acceptable here, because a rank range is a native O(log N + K) read. Positions move while paging, which users accept on a live board; cap offset to the first few thousand and use the around-me query elsewhere.',
-          '**Errors**: 404 for a player not yet on a board (return rank null rather than an error in the UI), 409 if the same match_id arrives with different results (the score service keeps a small match_id to payload-hash record and checks it before appending), 429 for read abuse ([[rate-limiting-algorithms]]).',
+          '**Errors**: 404 for a player not yet on a board (return rank null rather than an error in the UI), 409 if the same match_id arrives with different results (the score service keeps a small match_id to payload-hash record, written only after all appends succeed and checked before appending, so a half-finished submission is retried rather than lost and the duplicate events are dropped downstream), 429 for read abuse ([[rate-limiting-algorithms]]).',
           '**Freshness**: as_of tells the client how old a cached answer is.'
         ] }
       ]
@@ -196,7 +196,7 @@ SDH.addTopic({
         ] },
         { t: 'p', text: "Check the precision. A Redis score is a double, which represents integers exactly only up to 2^53. A week has 604,800 seconds, which fits under 2^20 (1,048,576), leaving 33 bits for points: up to about 8.5 billion. For an all-time board spanning years, 20 bits of seconds run out after 12 days, so pass hours since launch instead (2^20 hours is more than a century) and accept that ties within the same hour are ordered arbitrarily. Saying this limit out loud shows you know the structure is not magic." },
         { t: 'h', text: 'Idempotency: ZINCRBY is not safe to retry' },
-        { t: 'p', text: "The log delivers at least once, so the same event can be processed twice (a consumer crashes after writing to Redis but before committing its offset). ZADD with an absolute value is idempotent; ZINCRBY is not. With a composite score we also cannot just increment, because the time part must be rewritten. Both problems are solved by one small server-side script that runs atomically." },
+        { t: 'p', text: "A log consumer that commits offsets after processing gets at-least-once delivery, so the same event can be processed twice (a consumer crashes after writing to Redis but before committing its offset). ZADD with an absolute value is idempotent; ZINCRBY is not. With a composite score we also cannot just increment, because the time part must be rewritten. Both problems are solved by one small server-side script that runs atomically." },
         { t: 'code', lang: 'text', code: "-- KEYS[1] = lb:{g1:daily:2026-12-13}   KEYS[2] = seen:{g1:daily:2026-12-13}:m_98121:p_42\n-- ARGV[1] = player id  ARGV[2] = points  ARGV[3] = seconds since window start\nif redis.call('SET', KEYS[2], 1, 'NX', 'EX', 3600) == false then\n  return 0                                   -- already applied: do nothing\nend\nlocal old = redis.call('ZSCORE', KEYS[1], ARGV[1])\nlocal pts = 0\nif old then pts = math.floor(tonumber(old) / 1048576) end\nlocal total = pts + tonumber(ARGV[2])\nlocal composite = total * 1048576 + (1048575 - tonumber(ARGV[3]))\nredis.call('ZADD', KEYS[1], composite, ARGV[1])\nreturn 1", caption: 'Lua script: dedupe marker and score update in one atomic step. The hash tag in braces is the same in both keys, so they share a cluster slot, while each board still gets its own tag and can live on a different primary.' },
         { t: 'p', text: "Memory for markers is real: 1 billion player results a day across three boards is 3 billion markers a day. With the one-hour expiry above, about 125 million are alive on average, on the order of 10 GB; keeping them for a week would cost more than the boards. One hour covers ordinary redelivery, and a longer replay after an outage should rebuild from absolute totals instead. Alternatively, dedupe upstream with the consumer's committed offsets plus a per-player last-applied event sequence stored next to the score. A clean alternative: have the updater consume **player totals** computed by a stream processor with exactly-once state ([[stream-processing]]) and write absolute values with ZADD, which is naturally idempotent. That is often the best production answer; the script is the simplest one to explain." },
         { t: 'h', text: 'Time-windowed boards' },
@@ -210,7 +210,7 @@ SDH.addTopic({
           { title: 'Grace period', text: 'At midnight UTC new matches go to the new key. Matches that ended before midnight may still be in the log, so keep accepting them into the old key for a few minutes.' },
           { title: 'Freeze and validate', text: 'After the grace period, stop writes to the old key, run anti-cheat checks on the top ranks and remove disqualified players with ZREM.' },
           { title: 'Snapshot', text: 'Write final standings to the database (page through the set in chunks to avoid long blocking), then publish rewards from that immutable snapshot, not from Redis.' },
-          { title: 'Expire', text: 'Set a TTL on the old key. Deleting a huge key synchronously stalls Redis, so use UNLINK or lazy expiry, which free memory in the background.' }
+          { title: 'Expire', text: 'Retire the old key once the snapshot is verified. Deleting a huge key synchronously stalls Redis, so remove it with UNLINK, which reclaims memory in another thread. Expiry only does that if `lazyfree-lazy-expire` is enabled (it is off by default).' }
         ] }
       ]
     },
@@ -254,7 +254,7 @@ SDH.addTopic({
           ['Total Redis loss', 'No boards', 'Bulk load from player totals in the database (about 17 minutes for 200M at 200k/s), then re-read database totals for players who played during the load; serve cached top-K meanwhile.']
         ], caption: 'Scaling and failures.' },
         { t: 'h', text: 'Persistence and recovery' },
-        { t: 'p', text: "Redis offers snapshots (RDB) and an append-only file (AOF, fsynced every second by default, so up to about a second of writes can be lost). Use both plus replicas for fast recovery, and treat them as optimisations: correctness comes from the durable event log and totals table. The database consumer stores the last applied log offset per partition in the same transaction as the totals. When repairing or rebuilding with increment-based updaters, pause the updater for that partition, load totals only once the database has reached at least the updater position, then resume the updater from the database offset. Otherwise increments already inside a loaded total are added again, or ones the database has not seen yet are overwritten. Snapshotting a large instance forks the process and copies memory pages under write load, so leave memory headroom or snapshot on replicas." },
+        { t: 'p', text: "Redis offers snapshots (RDB) and an append-only file (AOF, off by default; its default fsync policy when enabled is once per second, so up to about a second of writes can be lost). Use both plus replicas for fast recovery, and treat them as optimisations: correctness comes from the durable event log and totals table. The database consumer stores the last applied log offset per partition in the same transaction as the totals. When repairing or rebuilding with increment-based updaters, pause the updater for that partition, load totals only once the database has reached at least the updater position, then resume the updater from the database offset. Otherwise increments already inside a loaded total are added again, or ones the database has not seen yet are overwritten. Snapshotting a large instance forks the process and copies memory pages under write load, so leave memory headroom or snapshot on replicas." },
         { t: 'h', text: 'Consistency' },
         { t: 'p', text: "Boards are eventually consistent with the game by the lag of the pipeline, typically under a second. Replica reads can be slightly stale, which is fine for top-K. For a player's own rank right after a match, read from the primary or accept a brief delay with a 'updating' indicator ([[replication-lag-patterns]]). Money or prizes must come from the frozen snapshot in the database, never from a live Redis read." },
         { t: 'h', text: 'Multi-region' },
@@ -385,5 +385,16 @@ SDH.addTopic({
     { title: 'Building a real-time gaming leaderboard with Amazon ElastiCache for Redis', url: 'https://aws.amazon.com/blogs/database/building-a-real-time-gaming-leaderboard-with-amazon-elasticache-for-redis/', type: 'article', author: 'AWS', why: 'A practical managed-Redis leaderboard example.', free: true },
     { title: 'Skip list', url: 'https://en.wikipedia.org/wiki/Skip_list', type: 'article', author: 'Wikipedia', why: 'Understand the structure, including the indexable variant that stores link widths for rank.', free: true }
   ],
-  viz: ['estimation-calculator']
+  viz: ['estimation-calculator'],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Redis: Sorted sets", url: "https://redis.io/docs/latest/develop/data-types/sorted-sets/", supports: "Equal scores are ordered lexicographically; sorted sets suit leaderboards" },
+    { title: "Redis: ZADD", url: "https://redis.io/docs/latest/commands/zadd/", supports: "Hash table plus skip list, O(log N) updates, GT option, exact integers only up to 2^53" },
+    { title: "Redis source: t_zset.c", url: "https://raw.githubusercontent.com/redis/redis/unstable/src/t_zset.c", supports: "Skip-list links store spans, which is how rank is computed" },
+    { title: "Redis: Persistence", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/", supports: "RDB and AOF, fsync every second, fork cost of snapshots" },
+    { title: "Redis: Replication", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/", supports: "Replication is asynchronous by default" },
+    { title: "Redis: Benchmarks", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/", supports: "Command execution is mostly single-threaded; throughput on the order of 100,000 requests per second" },
+    { title: "Redis: Cluster specification", url: "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/", supports: "Keys map to hash slots; hash tags keep related keys in one slot" },
+    { title: "Redis: UNLINK", url: "https://redis.io/docs/latest/commands/unlink/", supports: "UNLINK reclaims memory in a different thread" }
+  ]
 });

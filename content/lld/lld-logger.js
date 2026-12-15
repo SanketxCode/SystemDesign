@@ -521,8 +521,8 @@ file: app.log.2
     { front: 'Distributed logging architecture', back: 'Write structured lines locally, let an agent ship them through a queue to an index; the app never calls the network on the request path.' }
   ],
   resources: [
+    { title: 'Chain of Responsibility', url: 'https://refactoring.guru/design-patterns/chain-of-responsibility', type: 'article', author: 'Refactoring.Guru', why: 'Beginner-friendly explanation of the pattern and its variants, including the non-terminating handler used here.', free: true },
     { title: 'Logback architecture', url: 'https://logback.qos.ch/manual/architecture.html', type: 'docs', author: 'QOS.ch', why: 'Loggers, appenders, layouts and levels: the real-world model your design mirrors, including appender additivity.', free: true },
     { title: 'Log4j 2 asynchronous loggers', url: 'https://logging.apache.org/log4j/2.x/manual/async.html', type: 'docs', author: 'Apache Logging Services', why: 'How a production framework achieves low-latency async logging with a ring buffer instead of a locked queue.', free: true },
-    { title: 'Chain of Responsibility', url: 'https://refactoring.guru/design-patterns/chain-of-responsibility', type: 'article', author: 'Refactoring.Guru', why: 'Beginner-friendly explanation of the pattern and its variants, including the non-terminating handler used here.', free: true }
   ]
 });

@@ -104,7 +104,7 @@ SDH.addTopic({
   "pay_by": "2026-12-13T12:10:04Z", "poll_after_ms": 1000 }
 
 409 Conflict
-{ "error": "SOLD_OUT" }                 // final: client must stop retrying
+{ "error": "SOLD_OUT" }                 // client must stop retrying; released units are announced via /status
 
 429 Too Many Requests
 { "error": "SLOW_DOWN", "retry_after_ms": 3000 }` },
@@ -118,10 +118,10 @@ SDH.addTopic({
         { t: "p", text: "Two stores with distinct jobs. **Redis** holds the fast, disposable admission state: remaining stock, who already claimed, and a stream of accepted claims. The **relational database** is the source of truth for sales, stock and orders, with constraints that make overselling impossible regardless of what Redis says." },
         { t: "table", head: ["Redis key", "Type", "Meaning"], rows: [
           ["sale:{77}:stock", "string (integer)", "Units still claimable"],
-          ["sale:{77}:buyers", "set", "User ids that already hold a claim"],
+          ["sale:{77}:buyers", "hash", "User id -> claim id for users that hold a claim"],
           ["sale:{77}:claims", "stream", "Accepted claims to be turned into orders"],
           ["sale:{77}:reservations", "sorted set by expiry", "Unpaid reservations to release"],
-          ["sale:{77}:status", "string", "UPCOMING, LIVE, PAUSED, SOLD_OUT"]
+          ["sale:{77}:status", "string", "UPCOMING, LIVE, PAUSED (sold out is derived from stock, so released units can be claimed again)"]
         ], caption: "The braces are a Redis Cluster hash tag so all keys of a sale live in one slot and a script can touch them atomically." },
         { t: "code", lang: "sql", caption: "Source of truth. The stock check and the unique key are the final guards.", code: `CREATE TABLE sale_stock (
   sale_id   BIGINT PRIMARY KEY,
@@ -205,9 +205,9 @@ CREATE TABLE orders (
           { from: "p", to: "u", text: "202 RESERVED, poll order", dashed: true },
           { from: "r", to: "w", text: "XREADGROUP claim", dashed: true },
           { from: "w", to: "d", text: "TX: insert order PENDING_PAYMENT; sold++ if sold < total, else ROLLBACK", note: "idempotent on claim_id" },
-          { from: "w", to: "r", text: "XACK; add to reservations with pay_by", dashed: true }
+          { from: "w", to: "r", text: "add to reservations (or record rejection), then XACK", dashed: true }
         ] },
-        { t: "p", text: "Narration. The gateway rejects requests without a valid admission token, over the rate limit, or after sold-out. The purchase service runs one script that is atomic because Redis executes scripts without interleaving other commands. Winners get `202` at once; an order worker then writes the order to the database at a controlled pace. The client polls until the order is visible. The database never sees losers." },
+        { t: "p", text: "Narration. The gateway rejects requests without a valid admission token, over the rate limit, or after sold-out. The purchase service runs one script that is atomic because Redis executes scripts without interleaving other commands. Winners get `202` at once; an order worker then writes the order to the database at a controlled pace. If the database refuses a claim (`sold = total`), the worker records it as rejected so that polling returns sold out, and does not give the unit back to Redis. The client polls until the order is visible. The database never sees losers." },
         { t: "h", text: "Core flow 2: pay, or release" },
         { t: "sequence", caption: "Payment success or expiry, with stock returned exactly once.", actors: [{ id: "u", label: "User" }, { id: "p", label: "Payment" }, { id: "d", label: "DB" }, { id: "e", label: "Expiry job" }, { id: "r", label: "Redis" }], steps: [
           { from: "u", to: "p", text: "pay(order_id) with idempotency key" },
@@ -231,26 +231,28 @@ CREATE TABLE orders (
           { name: "Lua script: check status, buyer set, stock, then decrement and record", pros: ["All rules atomic in one round trip", "Enforces one per user and emits the claim together"], cons: ["Scripts block the shard while running, so keep them tiny; all keys must be in one hash slot"], useWhen: "Our choice." },
           { name: "Database conditional update", pros: ["Durable and exact"], cons: ["Hot row limits throughput to about thousands per second at best"], useWhen: "As the authoritative second check, fed at a controlled rate." }
         ] },
-        { t: "code", lang: "text", caption: "claim.lua (Lua run by Redis, shown as text). KEYS: status, stock, buyers, claims. ARGV: user_id.", code: `if redis.call('GET', KEYS[1]) ~= 'LIVE' then return 'NOT_LIVE' end
-if redis.call('SISMEMBER', KEYS[3], ARGV[1]) == 1 then return 'ALREADY' end
+        { t: "code", lang: "text", caption: "claim.lua (Lua run by Redis, shown as text). KEYS: status, stock, buyers, claims. ARGV: user_id.", code: `local prev = redis.call('HGET', KEYS[3], ARGV[1])      -- retry: hand back the same claim
+if prev then return {'ALREADY', prev} end
+if redis.call('GET', KEYS[1]) ~= 'LIVE' then return {'NOT_LIVE'} end
 local left = tonumber(redis.call('GET', KEYS[2]) or '0')
-if left <= 0 then return 'SOLD_OUT' end
+if left <= 0 then return {'SOLD_OUT'} end
 redis.call('DECR', KEYS[2])
-redis.call('SADD', KEYS[3], ARGV[1])
-return redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])` },
+local id = redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])
+redis.call('HSET', KEYS[3], ARGV[1], id)
+return {'OK', id}` },
         { t: "p", text: "Because the decrement and the claim record happen in the same script, we cannot lose a claim between two separate calls. An `ALREADY` result lets a retrying client fetch its existing purchase, so retries are harmless ([[idempotency-exactly-once]])." },
         { t: "h", text: "What Redis does not guarantee" },
         { t: "p", text: "Redis persistence and replication are asynchronous by default. If the primary fails, the replica may be missing the last writes: claims acknowledged to users may vanish, and the stock counter may be **higher** than it should be, which invites overselling. With `appendfsync everysec` up to about a second of writes can be lost. Therefore:" },
         { t: "list", ordered: false, items: [
           "**The database check is mandatory.** Order creation decrements `sale_stock` only if `sold < total`. Even if Redis admits too many claims, the database rejects the extra ones and the user is told sold out.",
-          "**After a failover, pause and rebuild.** Set status PAUSED, compute `remaining = total - sold` from the database (minus any recovered claims still waiting to be persisted, which already own a unit), repopulate the buyers set from active orders and those claims, then resume.",
+          "**After a failover, pause and rebuild.** Set status PAUSED, compute `remaining = total - sold` from the database (minus any recovered claims still waiting to be persisted, which already own a unit), repopulate the buyers hash from active orders and those claims, then resume.",
           "**Accept brief underselling.** Losing a claim means a unit remains unsold for a while; it returns to the pool by reconciliation. That is far better than overselling.",
           "**WAIT or synchronous replication** reduces loss at the cost of latency, but does not make Redis a consensus system; do not claim it does."
         ] },
         { t: "h", text: "Beating the single-key limit: split stock" },
         { t: "p", text: "If admitted load still exceeds one shard, split 10,000 units into 10 buckets of 1,000, each a separate key on a different shard. Route each user to bucket `hash(user_id) mod 10`. The invariant still holds because each bucket only decrements itself. The costs: a bucket can sell out while others have units (let the client be redirected once to another bucket, or rebalance with a controller moving stock), and the one-per-user check must be in the same bucket, which user-based routing provides until a redirect breaks it (the home bucket does not know about a claim made elsewhere, so also record it there, or let the database unique key reject the second order). The database remains the global authority. Prefer filtering upstream before splitting: a waiting room that admits 50,000 users per second makes splitting unnecessary." },
         { t: "h", text: "Database write path" },
-        { t: "p", text: "Workers consume the stream with a consumer group. Each order is one transaction: insert the order, then the conditional update of `sale_stock`. Contention on the `sale_stock` row is bounded by the number of workers; at about a thousand orders per second the 10,000 orders drain in ten seconds. Batching several claims into one transaction reduces commits. If a worker crashes after committing but before acking, the redelivery hits `UNIQUE (sale_id, claim_id)` and is ignored, and the worker acks ([[delivery-semantics]]). Poison entries go to a dead letter stream and raise an alert ([[dead-letter-backpressure]])." }
+        { t: "p", text: "Workers consume the stream with a consumer group. Each order is one transaction: insert the order, then the conditional update of `sale_stock`. Contention on the `sale_stock` row is bounded by the number of workers; at about a thousand orders per second (which needs the row lock held only about 1 ms) the 10,000 orders drain in ten seconds; at 5 ms per lock hold it is about 200 per second and 50 seconds, still acceptable. Batching several claims into one transaction reduces commits. If a worker crashes after committing but before acking, the redelivery hits `UNIQUE (sale_id, claim_id)` and is ignored, and the worker acks ([[delivery-semantics]]). Poison entries go to a dead letter stream and raise an alert ([[dead-letter-backpressure]])." }
       ]
     },
     {
@@ -298,11 +300,11 @@ return redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])` },
       title: "Deep dive 3: orders, payment, reconciliation and degradation",
       blocks: [
         { t: "h", text: "Idempotent order creation" },
-        { t: "p", text: "Three keys prevent duplicates: the client's `Idempotency-Key` (user plus sale), the script's buyers set (one active claim per user), and the database uniqueness on claim id and active user. Payment uses the order id as its provider idempotency key. Each protects a different retry: a client retry, a second device, and a redelivered stream entry." },
+        { t: "p", text: "Three keys prevent duplicates: the client's `Idempotency-Key` (user plus sale), the script's buyers hash (one active claim per user), and the database uniqueness on claim id and active user. Payment uses the order id as its provider idempotency key. Each protects a different retry: a client retry, a second device, and a redelivered stream entry." },
         { t: "h", text: "Payment window and release" },
         { t: "p", text: "Give winners a fixed window (for example 10 minutes) to pay. Short windows free stock quickly; long windows are kinder to users with slow banking apps. The expiry job scans a sorted set or an index on `pay_by`, flips the order to EXPIRED with a state-conditional update, restores the database count, and then releases the unit in Redis. A released unit may be offered to the next person in the queue, or to everyone who is still waiting. Communicate honestly: 'more units may become available in 10 minutes'." },
         { t: "h", text: "Reconciliation" },
-        { t: "p", text: "Run a periodic check during and after the sale: `redis_stock + claims not yet persisted + database sold` should equal `total`. Discrepancies mean lost claims (stock too low in Redis: add back), duplicate releases (too high: subtract and investigate), or stuck stream entries (redrive). The database always wins. After the sale, reconcile orders against payment provider records so every paid order exists and every captured payment has an order." },
+        { t: "p", text: "Run a periodic check during and after the sale: `redis_stock + claims not yet persisted + database sold` should equal `total`. Discrepancies mean lost claims (stock too low in Redis: add back), duplicate releases (too high: subtract and investigate), or stuck stream entries (redrive). The two stores cannot be read at one instant, so act only on differences that persist, ideally with the sale paused, and add stock back through the same per-order release marker so a late release cannot add it twice. The database always wins. After the sale, reconcile orders against payment provider records so every paid order exists and every captured payment has an order." },
         { t: "h", text: "Graceful degradation" },
         { t: "table", head: ["Failure", "Behavior"], rows: [
           ["Redis primary fails", "Pause the sale, fail over, rebuild counters from the database, resume"],
@@ -363,7 +365,7 @@ return redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])` },
         { t: "h", text: "How do you guarantee you do not oversell if Redis loses data?" },
         { t: "p", text: "Redis only admits; the database commits. The order transaction increments `sold` only while `sold < total`, and the CHECK constraint backs it. Extra admitted claims are rejected there and users are told it sold out. After a failover we pause and rebuild counters from the database." },
         { t: "h", text: "A user double-clicks Buy on two devices. What happens?" },
-        { t: "p", text: "The script checks the buyers set, so the second call returns ALREADY without decrementing and the client fetches the existing purchase. The database's unique active-user key protects against any path that bypasses Redis." },
+        { t: "p", text: "The script checks the buyers hash, so the second call returns ALREADY with the same claim id without decrementing and the client fetches the existing purchase. The database's unique active-user key protects against any path that bypasses Redis." },
         { t: "h", text: "Why not decrement in the database with optimistic locking?" },
         { t: "p", text: "Optimistic retries under heavy contention on one row mostly fail and retry, multiplying load. Optimistic concurrency suits low contention; a flash sale is the worst case ([[isolation-levels-mvcc]])." },
         { t: "h", text: "How would you sell 1,000 units to 10 million users?" },
@@ -445,5 +447,16 @@ return redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])` },
     { title: "How to do distributed locking", url: "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html", type: "article", author: "Martin Kleppmann", why: "Useful warning about relying on Redis for correctness without a fencing authority.", free: true },
     { title: "Shopify Engineering", url: "https://shopify.engineering/", type: "article", author: "Shopify", why: "Posts on handling large sale events in production.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "Redis: Scripting with Lua", url: "https://redis.io/docs/latest/develop/programmability/eval-intro/", supports: "Scripts execute atomically, block the server while running, and must declare their keys" },
+    { title: "Redis: Cluster specification", url: "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/", supports: "Hash slots and hash tags; acknowledged writes can be lost on failover" },
+    { title: "Redis: Replication", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/", supports: "Asynchronous replication; WAIT does not give strong consistency" },
+    { title: "Redis: Persistence", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/", supports: "appendfsync everysec can lose about a second of writes" },
+    { title: "Redis: XAUTOCLAIM", url: "https://redis.io/docs/latest/commands/xautoclaim/", supports: "Another consumer must claim idle pending stream entries" },
+    { title: "Redis: Benchmarks", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/", supports: "Order of magnitude of single-instance throughput without pipelining" },
+    { title: "MySQL: CREATE INDEX", url: "https://dev.mysql.com/doc/refman/8.4/en/create-index.html", supports: "A unique index permits multiple NULLs" },
+    { title: "Cloudflare Waiting Room: About", url: "https://developers.cloudflare.com/waiting-room/about/", supports: "Admission by active-user and new-user thresholds with a virtual queue" }
+  ]
 });

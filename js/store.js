@@ -26,7 +26,7 @@
       progress: { topics: {}, sections: {} },
       activity: {},
       streak: { current: 0, longest: 0, lastActiveDate: null, freezes: 0, freezeUsedDates: [] },
-      flashcards: {}, bookmarks: [], notes: {},
+      flashcards: {}, bookmarks: [], notes: {}, practice: {},
       settings: { theme: 'dark', fontScale: 1, dailyGoalMinutes: 20, dailyGoalXP: 60, activePath: null, startedAt: util.dateKey(), reduceMotion: false, hideCompleted: false, autoDeck: true },
       xp: 0, achievements: {}, counters: { cards: 0, quizzes: 0, perfect: 0, notes: 0 },
       paths: { started: {}, progress: {} }, lastTopic: null,
@@ -72,6 +72,11 @@
     if (util.isObj(s.flashcards)) for (const k of Object.keys(s.flashcards)) {
       const c = s.flashcards[k]; if (!util.isObj(c)) continue;
       out.flashcards[k] = { box: Math.floor(num(c.box, 1, 1, 5)), due: util.isKey(c.due) ? c.due : util.dateKey(), lapses: num(c.lapses, 0, 0), seen: num(c.seen, 0, 0) };
+    }
+    if (util.isObj(s.practice)) for (const k of Object.keys(s.practice)) {
+      const p = s.practice[k]; if (!util.isObj(p)) continue;
+      const pick = (o, ok) => Object.fromEntries(Object.entries(util.isObj(o) ? o : {}).filter(e => typeof e[1] === ok));
+      out.practice[k] = { started: num(p.started, 0, 0), at: num(p.at, 0, 0), done: !!p.done, answers: pick(p.answers, 'string'), checks: pick(p.checks, 'boolean') };
     }
     if (Array.isArray(s.bookmarks)) out.bookmarks = s.bookmarks.filter(x => typeof x === 'string');
     if (util.isObj(s.notes)) for (const k of Object.keys(s.notes)) if (typeof s.notes[k] === 'string' && s.notes[k]) out.notes[k] = s.notes[k];

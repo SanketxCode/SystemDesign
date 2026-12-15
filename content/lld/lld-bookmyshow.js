@@ -42,7 +42,7 @@ SDH.addTopic({
           "Pay for the held seats; on success the booking is confirmed and the seats become permanently booked for that show.",
           "If the user does not pay in time, the hold expires and the seats return to the pool.",
           "Cancel a confirmed booking: seats are freed, payment refunded.",
-          "Exactly one of several concurrent buyers wins a given seat."
+          "At most one of several concurrent buyers gets a given seat."
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
@@ -65,7 +65,7 @@ SDH.addTopic({
           ['Theater, Screen', '`class Theater`, `class Screen`', 'Physical hierarchy. A Screen owns its list of physical `Seat`s. Theater is mostly a grouping with a city.'],
           ['Seat (row, number, type)', '`record Seat` + `enum SeatType`', 'Static layout. Identity A1, B3. No state: the same Seat is reused by every show.'],
           ['Show (movie at time on a screen)', '`class Show`', 'The unit of inventory. Owns the price table and one `ShowSeat` per physical seat.'],
-          ['Seat in a show: free / held / sold', '`class ShowSeat` + `enum SeatState`', 'The contended resource. Carries state, holder and lock expiry. All concurrency control sits here.'],
+          ['Seat in a show: free / held / sold', '`class ShowSeat` + `enum SeatState`', 'The contended resource. Carries state, holder (the booking id, not the user) and lock expiry. Seat-level concurrency control sits here.'],
           ['Select seats, hold', '`BookingService.hold`', 'Atomic all-or-nothing acquisition of ShowSeats.'],
           ['Booking', '`class Booking` + `enum BookingStatus`', 'Aggregates seats, amount, owner and a lifecycle: PENDING, CONFIRMED, CANCELLED, EXPIRED.'],
           ['Pay', '`interface PaymentGateway`', 'Cards, UPI, wallets: strategy. Also needs `refund`.'],
@@ -107,7 +107,7 @@ SDH.addTopic({
             { id: 'bk', label: 'Booking', kind: 'db', sub: 'BookingStatus' },
             { id: 'ss', label: 'ShowSeat', kind: 'cache', sub: 'tryLock, confirm, release' },
             { id: 'pg', label: 'PaymentGateway', kind: 'external', sub: 'interface' },
-            { id: 'card', label: 'CardGateway', kind: 'service' }
+            { id: 'card', label: 'FakeGateway', kind: 'service' }
           ],
           edges: [
             { from: 'svc', to: 'bk', label: 'creates' },
@@ -149,7 +149,7 @@ SDH.addTopic({
       id: 'code',
       title: 'Reference implementation (Java 17)',
       blocks: [
-        { t: 'p', text: "The invariant 'a ShowSeat is sold at most once' is enforced by three small synchronized methods on `ShowSeat` (`tryLock`, `confirm`, `release`). Multi-seat holds are made **all-or-nothing** by acquiring seats in a fixed sorted order and releasing everything acquired so far on the first failure. No code ever holds two seat monitors at once, so seat locking cannot deadlock." },
+        { t: 'p', text: "The invariant 'a ShowSeat is sold at most once' is enforced by three small synchronized methods on `ShowSeat` (`tryLock`, `confirm`, `release`). Multi-seat holds are made **all-or-nothing** by checking every seat id first, acquiring the seats in a fixed sorted order and releasing everything acquired so far on the first failure. The holder of a seat is the **booking id**, not the user: if it were the user, cancelling or expiring an old booking could free a seat the same user had since booked again, and that seat would be sold twice. No code ever holds two seat monitors at once, so seat locking cannot deadlock." },
         { t: 'code', lang: 'java', caption: '1. Model: layout, show inventory, the contended ShowSeat',
           code: `import java.math.BigDecimal;
 import java.time.Duration;
@@ -158,8 +158,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
@@ -208,27 +210,27 @@ class ShowSeat {
 
     ShowSeat(Seat seat) { this.seat = seat; }
 
-    synchronized boolean tryLock(String user, Instant now, Duration ttl) {
+    synchronized boolean tryLock(String bookingId, Instant now, Duration ttl) {
         if (state == SeatState.BOOKED) return false;
-        boolean heldByOther = state == SeatState.LOCKED && now.isBefore(lockedUntil) && !user.equals(holder);
-        if (heldByOther) return false; // an expired lock counts as free
+        if (state == SeatState.LOCKED && now.isBefore(lockedUntil)) return false; // expired = free
         state = SeatState.LOCKED;
-        holder = user;
+        holder = bookingId;
         lockedUntil = now.plus(ttl);
         return true;
     }
 
-    synchronized boolean confirm(String user, Instant now) {
-        if (state == SeatState.LOCKED && user.equals(holder) && now.isBefore(lockedUntil)) {
+    synchronized boolean confirm(String bookingId, Instant now) {
+        if (state == SeatState.BOOKED) return bookingId.equals(holder); // safe to retry
+        if (state == SeatState.LOCKED && bookingId.equals(holder) && now.isBefore(lockedUntil)) {
             state = SeatState.BOOKED;
             return true;
         }
         return false;
     }
 
-    /** Frees a lock held by user, or a booking owned by user (used for cancel and rollback). */
-    synchronized void release(String user) {
-        if ((state == SeatState.LOCKED || state == SeatState.BOOKED) && user.equals(holder)) {
+    /** Frees the seat only if this booking still owns it (cancel, expiry, rollback). */
+    synchronized void release(String bookingId) {
+        if (state != SeatState.AVAILABLE && bookingId.equals(holder)) {
             state = SeatState.AVAILABLE;
             holder = null;
             lockedUntil = null;
@@ -255,7 +257,10 @@ class Show {
         this.movie = movie;
         this.startTime = startTime;
         this.prices = Map.copyOf(prices);
-        for (Seat s : screen.seats()) seats.put(s.id(), new ShowSeat(s));
+        for (Seat s : screen.seats()) {
+            if (!this.prices.containsKey(s.type())) throw new IllegalArgumentException("No price for " + s.type());
+            seats.put(s.id(), new ShowSeat(s));
+        }
     }
 
     ShowSeat seat(String seatId) {
@@ -358,6 +363,7 @@ class SeatUnavailableException extends IllegalStateException {
     private final Supplier<Instant> clock;
     private final Map<String, Booking> bookings = new ConcurrentHashMap<>();
     private final AtomicLong seq = new AtomicLong(500);
+    private final Queue<String> refundsToRetry = new ConcurrentLinkedQueue<>();
 
     BookingService(PaymentGateway gateway, Supplier<Instant> clock) {
         this.gateway = gateway;
@@ -367,24 +373,30 @@ class SeatUnavailableException extends IllegalStateException {
     /** All-or-nothing: either every requested seat is locked for the user, or none is. */
     Booking hold(String userId, Show show, List<String> requestedSeatIds) {
         Instant now = clock.get();
-        List<ShowSeat> acquired = new ArrayList<>();
-        // Sorted, de-duplicated order. Not needed for deadlock-freedom here (each tryLock is
-        // non-blocking) but it makes behaviour deterministic and ready for lock-based stores.
+        if (requestedSeatIds.isEmpty()) throw new IllegalArgumentException("Pick at least one seat");
+        if (!now.isBefore(show.startTime())) throw new IllegalStateException("Show has started");
+        // Resolve and price every seat BEFORE locking any, so a bad id cannot strand a partial hold.
+        // Sorted and de-duplicated: not needed for deadlock-freedom (tryLock never waits), but it
+        // makes behaviour deterministic and ready for lock-based stores.
+        List<ShowSeat> wanted = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
         for (String seatId : new TreeSet<>(requestedSeatIds)) {
             ShowSeat ss = show.seat(seatId);
-            if (!ss.tryLock(userId, now, HOLD_TTL)) {
-                for (ShowSeat done : acquired) done.release(userId); // roll back partial holds
-                throw new SeatUnavailableException(seatId);
+            wanted.add(ss);
+            ids.add(seatId);
+            total = total.add(show.priceOf(ss.seat().type()));
+        }
+        String bookingId = "BK" + seq.incrementAndGet(); // the hold token: who owns each seat
+        List<ShowSeat> acquired = new ArrayList<>();
+        for (ShowSeat ss : wanted) {
+            if (!ss.tryLock(bookingId, now, HOLD_TTL)) {
+                for (ShowSeat done : acquired) done.release(bookingId); // roll back partial holds
+                throw new SeatUnavailableException(ss.seat().id());
             }
             acquired.add(ss);
         }
-        BigDecimal total = BigDecimal.ZERO;
-        List<String> ids = new ArrayList<>();
-        for (ShowSeat ss : acquired) {
-            total = total.add(show.priceOf(ss.seat().type()));
-            ids.add(ss.seat().id());
-        }
-        Booking booking = new Booking("BK" + seq.incrementAndGet(), userId, show, ids, total, now.plus(HOLD_TTL));
+        Booking booking = new Booking(bookingId, userId, show, ids, total, now.plus(HOLD_TTL));
         bookings.put(booking.id(), booking);
         return booking;
     }
@@ -401,21 +413,20 @@ class SeatUnavailableException extends IllegalStateException {
                 b.transition(BookingStatus.EXPIRED);
                 throw new IllegalStateException("Hold expired for " + b.id());
             }
+            // The booking id is the gateway's idempotency key. If charge() throws, the outcome is
+            // unknown: a real system records that and reconciles by booking id before giving up.
             if (!gateway.charge(b.id(), b.amount())) {
                 throw new IllegalStateException("Payment declined; seats remain held until expiry");
             }
-            List<ShowSeat> confirmed = new ArrayList<>();
             for (String seatId : b.seatIds()) {
                 ShowSeat ss = b.show().seat(seatId);
-                if (!ss.confirm(b.userId(), clock.get())) {
+                if (!ss.confirm(b.id(), clock.get())) {
                     // lost the hold while paying (slow gateway): undo and refund, never double sell
-                    for (ShowSeat c : confirmed) c.release(b.userId());
-                    gateway.refund(b.id(), b.amount());
-                    releaseSeats(b);
+                    releaseSeats(b); // includes the seats already confirmed
                     b.transition(BookingStatus.EXPIRED);
+                    refund(b);
                     throw new IllegalStateException("Seats lost during payment; refunded " + b.id());
                 }
-                confirmed.add(ss);
             }
             b.transition(BookingStatus.CONFIRMED);
             return b;
@@ -426,9 +437,12 @@ class SeatUnavailableException extends IllegalStateException {
         Booking b = find(bookingId);
         synchronized (b) {
             BookingStatus before = b.status();
+            if (before == BookingStatus.CONFIRMED && !clock.get().isBefore(b.show().startTime())) {
+                throw new IllegalStateException("Too late to cancel: show has started");
+            }
             b.transition(BookingStatus.CANCELLED); // throws if EXPIRED or CANCELLED
             releaseSeats(b);
-            if (before == BookingStatus.CONFIRMED) gateway.refund(b.id(), b.amount());
+            if (before == BookingStatus.CONFIRMED) refund(b);
         }
     }
 
@@ -449,7 +463,16 @@ class SeatUnavailableException extends IllegalStateException {
     }
 
     private void releaseSeats(Booking b) {
-        for (String seatId : b.seatIds()) b.show().seat(seatId).release(b.userId());
+        for (String seatId : b.seatIds()) b.show().seat(seatId).release(b.id());
+    }
+
+    /** A refund that fails must not be forgotten; in production this queue is a durable table. */
+    private void refund(Booking b) {
+        try {
+            gateway.refund(b.id(), b.amount());
+        } catch (RuntimeException e) {
+            refundsToRetry.add(b.id());
+        }
     }
 
     private Booking find(String id) {
@@ -504,11 +527,11 @@ alice holds: BK501 PENDING seats=[A1, A2] amount=400
 bob failed: Seat not available: A2
 available now: [B1]
 available after 6 min: [A1, A2, B1]
-bob holds: BK502 PENDING seats=[A1, B1] amount=550
+bob holds: BK503 PENDING seats=[A1, B1] amount=550
 alice pay: Hold expired for BK501
-  charged 550 for BK502
-bob pays: BK502 CONFIRMED seats=[A1, B1] amount=550
-  refunded 550 for BK502
+  charged 550 for BK503
+bob pays: BK503 CONFIRMED seats=[A1, B1] amount=550
+  refunded 550 for BK503
 after cancel: [A1, A2, B1]
 */`
         }
@@ -533,7 +556,7 @@ after cancel: [A1, A2, B1]
             { from: 'u', to: 'svc', text: 'pay(bookingId)' },
             { from: 'svc', to: 'pg', text: 'charge(bookingId, amount)' },
             { from: 'pg', to: 'svc', text: 'ok', dashed: true },
-            { from: 'svc', to: 'ss', text: 'confirm(user) for each seat', note: 'LOCKED by user and not expired -> BOOKED' },
+            { from: 'svc', to: 'ss', text: 'confirm(bookingId)', note: 'each seat: LOCKED by this booking and not expired -> BOOKED' },
             { from: 'svc', to: 'u', text: 'Booking CONFIRMED', dashed: true }
           ] },
         { t: 'sequence', caption: 'Contention: two users select the same seat; and an expiry that frees it.',
@@ -543,14 +566,14 @@ after cancel: [A1, A2, B1]
             { id: 'ss', label: 'ShowSeat A2' }
           ],
           steps: [
-            { from: 'a', to: 'ss', text: 'tryLock(alice, t0)' },
+            { from: 'a', to: 'ss', text: 'tryLock(BK1, t0)', note: 'BK1 is Alice' },
             { from: 'ss', to: 'a', text: 'true (LOCKED until t0+5m)', dashed: true },
-            { from: 'b', to: 'ss', text: 'tryLock(bob, t0+1m)' },
-            { from: 'ss', to: 'b', text: 'false: held by other, not expired', dashed: true },
-            { from: 'b', to: 'ss', text: 'tryLock(bob, t0+6m)' },
+            { from: 'b', to: 'ss', text: 'tryLock(BK2, t0+1m)', note: 'BK2 is Bob' },
+            { from: 'ss', to: 'b', text: 'false: live lock held', dashed: true },
+            { from: 'b', to: 'ss', text: 'tryLock(BK3, t0+6m)', note: 'Bob retries' },
             { from: 'ss', to: 'b', text: 'true: previous lock expired, treated as free', dashed: true },
-            { from: 'a', to: 'ss', text: 'confirm(alice, t0+7m)' },
-            { from: 'ss', to: 'a', text: 'false: holder is bob', dashed: true, note: 'alice must be refunded, never double sold' }
+            { from: 'a', to: 'ss', text: 'confirm(BK1, t0+7m)' },
+            { from: 'ss', to: 'a', text: 'false: holder is BK3', dashed: true, note: 'if Alice was charged, refund; never double sell' }
           ] }
       ]
     },
@@ -573,9 +596,10 @@ after cancel: [A1, A2, B1]
       id: 'concurrency',
       title: 'Concurrency: the races in this design',
       blocks: [
-        { t: 'p', text: "This problem is chosen precisely because concurrency is the core. A strong answer **names the race before being asked** and gives an invariant to protect: *a ShowSeat is BOOKED by at most one booking, and a LOCKED seat has exactly one live holder.*" },
+        { t: 'p', text: "This problem is chosen precisely because concurrency is the core. A strong answer **names the race before being asked** and gives an invariant to protect: *a ShowSeat is BOOKED by at most one booking, and a LOCKED seat has at most one live holder.*" },
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
           ['Double booking of one seat', "Alice and Bob read AVAILABLE for A2 and both write LOCKED/BOOKED (check-then-act).", "`tryLock` is a single synchronized read-modify-write on that `ShowSeat`. Exactly one of two simultaneous callers sees AVAILABLE."],
+          ['Old booking releases a newer hold', "The same user holds A1 twice; expiring or cancelling the first booking frees the seat that the second one paid for.", "Ownership is the booking id: `release` and `confirm` act only if that booking still holds the seat."],
           ['Partial multi-seat hold (A1 ok, A2 taken)', "Bob wants A1+A2, gets A1, fails on A2, leaves A1 locked for 5 minutes for nothing.", "All-or-nothing: on the first failure release every seat acquired so far. Two buyers wanting overlapping sets may both fail (livelock-ish) but the failure is fast, no one blocks, and a retry resolves it."],
           ['Deadlock on overlapping seat sets', "Alice locks A1 then waits for A2; Bob locks A2 then waits for A1.", "Never wait while holding. `tryLock` is non-blocking, so there is no hold-and-wait. If seats were locked in a blocking store, acquire in a global sorted order."],
           ['Payment completes after lock expiry', "Gateway is slow; lock expires; another user locks the seat; the first payment returns success.", "`confirm` re-checks holder and expiry atomically. If it fails after charging, refund and expire the booking. Payment and seat confirmation are not atomic, so compensation is mandatory (the saga idea in [[saga-pattern]])."],
@@ -589,7 +613,7 @@ after cancel: [A1, A2, B1]
           { name: 'Global lock', pros: ['Simplest'], cons: ['Cannot scale beyond one core of throughput', 'Payment I/O inside would freeze the platform'], useWhen: 'never in production' },
           { name: 'Optimistic version check', pros: ['No lock held; works in any database'], cons: ['Retries under heavy contention', 'Needs a version column and conditional update'], useWhen: 'database-backed inventory' }
         ] },
-        { t: 'callout', kind: 'sde2', title: 'The database translation', text: "`tryLock` becomes: `UPDATE show_seat SET state='LOCKED', holder=:u, locked_until=:t WHERE show_id=:s AND seat_id=:x AND (state='AVAILABLE' OR (state='LOCKED' AND locked_until < now()))`. If rows affected is 1 you own the seat. This is an atomic compare-and-set in SQL; no explicit lock needed. For multiple seats, run all updates in one transaction and roll back if any updates fewer rows than expected ([[transactions-acid]])." }
+        { t: 'callout', kind: 'sde2', title: 'The database translation', text: "`tryLock` becomes: `UPDATE show_seat SET state='LOCKED', holder=:u, locked_until=:t WHERE show_id=:s AND seat_id=:x AND (state='AVAILABLE' OR (state='LOCKED' AND locked_until < now()))`. If rows affected is 1 you own the seat (`holder` is the booking id). This is an atomic compare-and-set in SQL; no explicit lock needed. For multiple seats, run all updates in one transaction and roll back if any updates fewer rows than expected ([[transactions-acid]]). Row locks are held until commit, so update seats in a fixed order to avoid database deadlocks." }
       ]
     },
     {
@@ -597,11 +621,11 @@ after cancel: [A1, A2, B1]
       title: 'Follow-up questions interviewers ask',
       blocks: [
         { t: 'h', text: '1. How do you release expired locks: timer, sweeper or lazy check?' },
-        { t: 'p', text: "Lazy check is the source of truth: every read and every lock attempt compares `now` with `lockedUntil`, so an expired lock is simply treated as free. A periodic sweeper is optional housekeeping (it flips abandoned bookings to EXPIRED and keeps counters tidy). Per-hold timers are the worst option: many objects, lost on restart, and they still need the lazy check to be correct." },
+        { t: 'p', text: "Lazy check is the source of truth: every read and every lock attempt compares `now` with `lockedUntil`, so an expired lock is simply treated as free. A periodic sweeper is optional housekeeping (it flips abandoned bookings to EXPIRED and keeps counters tidy). In the code above `pay` holds the booking's monitor during the gateway call, so a sweeper reaching that booking waits; give the gateway call a timeout, or move to a PAYMENT_IN_PROGRESS status and call it outside the lock. Per-hold timers are the worst option: many objects, lost on restart, and they still need the lazy check to be correct." },
         { t: 'h', text: '2. Now make it distributed: 20 service instances, 1 million users, one hot show.' },
-        { t: 'p', text: "The seat state moves to a shared store. Options: a relational row per ShowSeat with the conditional UPDATE above (simple, correct, limited by one primary), or Redis `SET key value NX PX 300000` per seat with a Lua script for multi-seat all-or-nothing, with the database as the final authority on BOOKED. For a flash sale, put a virtual waiting room/queue in front to meter users into the booking flow and partition inventory by show id so each show maps to one shard. Full treatment in [[cs-ticket-booking]] and [[distributed-locks]]; fencing tokens matter if a slow client acts after its lock expired." },
+        { t: 'p', text: "The seat state moves to a shared store. Options: a relational row per ShowSeat with the conditional UPDATE above (simple, correct, limited by one primary), or Redis `SET key bookingId NX PX 300000` per seat (release with a script that deletes only if the value still matches) plus a script for multi-seat all-or-nothing, with the database as the final authority on BOOKED. For a flash sale, put a virtual waiting room/queue in front to meter users into the booking flow and partition inventory by show id so each show maps to one shard. Full treatment in [[cs-ticket-booking]] and [[distributed-locks]]; fencing tokens matter if a slow client acts after its lock expired." },
         { t: 'h', text: '3. Payment succeeded but the confirmation call crashed. What now?' },
-        { t: 'p', text: "Make `pay` idempotent: the booking id is the idempotency key sent to the gateway, and the confirm step is retryable because `confirm` on a seat already BOOKED by the same user can be treated as success. A recovery job scans bookings that are PENDING with a successful charge and completes or refunds them. See [[idempotency-exactly-once]]." },
+        { t: 'p', text: "Make `pay` idempotent: the booking id is the idempotency key sent to the gateway, and the confirm step is retryable because `confirm` on a seat already BOOKED by the same booking returns true. A recovery job scans bookings that are PENDING with a successful charge and completes or refunds them. See [[idempotency-exactly-once]]." },
         { t: 'h', text: '4. How would you show live seat availability to thousands of viewers?' },
         { t: 'p', text: "Read path is separate from the write path: publish seat state changes as events, maintain a cached seat map per show, and push diffs to clients (polling or WebSocket). The map can be slightly stale; `hold` is authoritative." },
         { t: 'h', text: '5. What if two users each want 4 adjacent seats in the same row?' },
@@ -630,7 +654,7 @@ after cancel: [A1, A2, B1]
   takeaways: [
     "Separate the static Seat from the per-show ShowSeat; the ShowSeat is the contended resource and carries state, holder and expiry.",
     "Selecting is not buying: a temporary lock with a TTL holds seats while the user pays, and expired locks are simply treated as free.",
-    "Make every ShowSeat transition (tryLock, confirm, release) one atomic operation; that alone prevents double booking.",
+    "Make every ShowSeat transition (tryLock, confirm, release) one atomic operation, and let only the booking that owns a seat confirm or release it.",
     "Multi-seat holds are all-or-nothing: on the first failure release the seats already acquired. Non-blocking tryLock cannot deadlock.",
     "Payment and seat confirmation are not atomic. Re-check the hold at confirm time and refund if it was lost; never double sell.",
     "Model BookingStatus as a state machine with allowed transitions so illegal jumps throw.",
@@ -638,8 +662,8 @@ after cancel: [A1, A2, B1]
     "In a database the same idea is a conditional UPDATE whose affected row count tells you whether you won."
   ],
   interviewQuestions: [
-    { q: 'Design the seat-selection and booking flow of a movie ticket system so no seat is sold twice.', level: 'SDE-2', hint: 'ShowSeat, atomic tryLock with expiry, confirm re-check.',
-      answer: ['Separate Seat (layout) from ShowSeat (per-show state AVAILABLE/LOCKED/BOOKED, holder, lockedUntil).', 'hold: atomic tryLock per seat, all-or-nothing with rollback; booking PENDING with expiry.', 'pay: charge, then confirm each seat requiring still-valid holder lock; else refund and expire.', 'Expiry is lazy (compare timestamps), sweeper optional.'] },
+    { q: 'Design the seat-selection and booking flow of a movie ticket system so no seat is sold twice.', level: 'SDE-2', hint: 'ShowSeat, atomic tryLock with expiry, confirm re-check, ownership by booking.',
+      answer: ['Separate Seat (layout) from ShowSeat (per-show state AVAILABLE/LOCKED/BOOKED, holder, lockedUntil).', 'hold: atomic tryLock per seat with the booking id as holder, all-or-nothing with rollback; booking PENDING with expiry.', 'pay: charge, then confirm each seat requiring still-valid holder lock; else refund and expire.', 'Expiry is lazy (compare timestamps), sweeper optional.'] },
     { q: 'How do you implement the 5-minute seat hold without a timer per seat?', level: 'SDE-2', hint: 'Store lockedUntil and compare on access.',
       answer: ['Store holder and lockedUntil with the lock.', 'tryLock treats an expired lock as free; confirm requires now before lockedUntil.', 'A periodic sweeper only updates booking statuses and metrics.', 'In SQL or Redis, the same: conditional update with locked_until < now() or a key TTL.'] },
     { q: 'A user pays successfully, but their seat lock expired during payment and another user took the seat. What do you do?', level: 'SDE-2', hint: 'Payment and seat confirmation are not atomic.',
@@ -683,5 +707,12 @@ after cancel: [A1, A2, B1]
     { title: 'Redis SET command (NX, PX options)', url: 'https://redis.io/docs/latest/commands/set/', type: 'docs', author: 'Redis', why: 'The primitive behind TTL seat locks in a distributed deployment.', free: true },
     { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', type: 'book', author: 'Martin Kleppmann', why: 'Chapters on transactions and distributed locks explain why check-then-act and lock expiry need fencing.', free: false }
   ],
-  viz: []
+  viz: [],
+  sources: [
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'synchronized methods give mutual exclusion and visibility between threads; final fields set in a constructor are safely visible.' },
+    { title: 'PostgreSQL documentation: Transaction Isolation', url: 'https://www.postgresql.org/docs/current/transaction-iso.html', supports: 'A concurrent UPDATE waits and re-checks its WHERE clause under Read Committed, so a conditional seat update has one winner.' },
+    { title: 'PostgreSQL documentation: Explicit Locking', url: 'https://www.postgresql.org/docs/current/explicit-locking.html', supports: 'Row locks last until the transaction ends and can deadlock; a consistent lock order avoids it.' },
+    { title: 'Redis documentation: SET', url: 'https://redis.io/docs/latest/commands/set/', supports: 'NX with PX creates an expiring lock key; release should delete only when the stored token still matches.' }
+  ],
+  checked: '2026-12-13'
 });

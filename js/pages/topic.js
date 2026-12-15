@@ -32,11 +32,11 @@
 
     const sections = (t.sections || []).filter(s => s && s.id);
     const extras = [];
-    if (t.takeaways && t.takeaways.length) extras.push({ id: 'takeaways', title: 'Key takeaways' });
     if (t.interviewQuestions && t.interviewQuestions.length) extras.push({ id: 'interview', title: 'Interview questions' });
     if (t.flashcards && t.flashcards.length) extras.push({ id: 'flashcards', title: 'Flashcards' });
     if (t.quiz && t.quiz.length) extras.push({ id: 'quiz', title: 'Quiz' });
     if (t.resources && t.resources.length) extras.push({ id: 'resources', title: 'Resources' });
+    if (SDH.asked(id).length) extras.push({ id: 'asked', title: 'Reported in interviews' });
     extras.push({ id: 'notes', title: 'My notes' });
     const sectionIds = sections.map(s => s.id);
     const secRead = () => SDH.store.state.progress.sections[id] || {};
@@ -60,11 +60,11 @@
     const prereqs = (t.prereqs || []).map(p => idx.byId[p]).filter(Boolean);
     const header = h('header', { class: 'topic-head' },
       h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { href: '#/tracks' }, 'Tracks'), ui.icon('right', 12), h('a', { href: ui.trackHref(tr.id) }, tr.title)),
-      h('div', { class: 'badges' }, ui.badge(ui.kindLabel(t.kind), 'kind'), ui.levelBadge(t.level), ui.importance(t.importance), h('span', { class: 'meta' }, ui.icon('clock', 14), (t.minutes || 10) + ' min'), statusSlot),
+      h('div', { class: 'badges' }, ui.levelBadge(t.level), h('span', { class: 'meta' }, ui.icon('clock', 14), (t.minutes || 10) + ' min'), statusSlot),
       h('h1', { id: 'page-title' }, t.title), t.subtitle ? h('p', { class: 'subtitle' }, SDH.inline(t.subtitle)) : null,
+      SDH.asked(id).length ? h('div', { class: 'topic-companies' }, h('small', { class: 'muted' }, 'Reported at'), SDH.companies(id).map(c => h('a', { class: 'chip', href: '#/asked?company=' + encodeURIComponent(c) }, c))) : null,
       prereqs.length ? h('div', { class: 'prereqs' }, h('span', { class: 'muted small' }, 'Prerequisites'), prereqs.map(p => h(p.written ? 'a' : 'span', { class: 'chip' + (SDH.stats.status(p.id) === 'done' ? ' done' : '') + (p.written ? '' : ' soon'), href: p.written ? ui.topicHref(p.id) : null }, SDH.stats.status(p.id) === 'done' ? ui.icon('check', 12) : null, p.title))) : null,
-      h('div', { class: 'actions' }, doneBtn, bmBtn, h('button', { type: 'button', class: 'btn', onClick: () => g.print() }, ui.icon('download', 16), h('span', {}, 'Print')),
-        h('span', { class: 'kbd-hint muted small' }, 'Shortcuts: ', h('kbd', {}, 'j'), ' ', h('kbd', {}, 'k'), ' sections · ', h('kbd', {}, '?'), ' help')));
+      h('div', { class: 'actions' }, doneBtn, bmBtn));
 
     /* ---------- body ---------- */
     const tickBtns = {};
@@ -81,8 +81,8 @@
     });
 
     // takeaways
-    if (t.takeaways && t.takeaways.length) body.append(h('section', { class: 'tsec extra', id: 'sec-takeaways', 'data-sec': 'takeaways' }, h('h2', {}, 'Key takeaways'),
-      h('ul', { class: 'takeaways' }, t.takeaways.map(x => h('li', {}, ui.icon('check', 16), h('span', {}, SDH.inline(x)))))));
+    if (t.takeaways && t.takeaways.length) body.prepend(h('section', { class: 'short', id: 'sec-takeaways' }, h('h2', {}, 'The short version'),
+      h('p', { class: 'muted small' }, 'Know these first. The full lesson below is for depth.'), h('ul', {}, t.takeaways.map(x => h('li', {}, SDH.inline(x))))));
 
     // interview questions
     if (t.interviewQuestions && t.interviewQuestions.length) {
@@ -121,6 +121,14 @@
     // quiz
     if (t.quiz && t.quiz.length) body.append(buildQuiz(t, id, () => maybeAuto()));
 
+    // where candidates reported being asked this
+    const asked = SDH.asked(id);
+    if (asked.length) body.append(h('section', { class: 'tsec extra', id: 'sec-asked', 'data-sec': 'asked' }, h('h2', {}, 'Reported in interviews'),
+      h('p', { class: 'muted small' }, 'From candidates\u2019 write-ups; unverified. ', h('a', { href: '#/asked' }, 'All reported questions')),
+      h('ul', { class: 'asked-list' }, asked.map(x => ui.askedItem(x, id)))));
+    // sources the claims were checked against
+    if (t.sources && t.sources.length) body.append(h('details', { class: 'sources' }, h('summary', {}, 'Facts checked against ' + SDH.util.plural(t.sources.length, 'source') + ' on ' + t.checked),
+      h('ul', {}, t.sources.map(r => h('li', {}, h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, r.title), h('span', { class: 'muted' }, ' — ' + r.supports))))));
     // resources
     if (t.resources && t.resources.length) body.append(h('section', { class: 'tsec extra', id: 'sec-resources', 'data-sec': 'resources' }, h('h2', {}, 'Go deeper'),
       h('ul', { class: 'res-list' }, t.resources.map(r => h('li', { class: 'res' }, h('div', { class: 'res-t' }, ui.badge(r.type || 'link', 'rtype rt-' + r.type), h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer', class: 'ext' }, r.title), r.free ? ui.badge('Free', 'free') : null),
@@ -134,6 +142,15 @@
     ctx.cleanup(() => { if (ta.value !== (SDH.store.state.notes[id] || '')) E.setNote(id, ta.value); });
     body.append(h('section', { class: 'tsec extra', id: 'sec-notes', 'data-sec': 'notes' }, h('h2', {}, 'My notes'), ta, h('div', { class: 'row between' }, saved, h('span', { class: 'muted small' }, 'Stays on this device. Included in backups.'))));
 
+    // fold practice material until asked for
+    body.querySelectorAll('.tsec.extra').forEach(sec => {
+      const head = sec.querySelector('h2'), inner = h('div', { class: 'fold', hidden: '' });
+      while (head.nextSibling) inner.append(head.nextSibling);
+      const btn = h('button', { type: 'button', class: 'fold-btn', 'aria-expanded': 'false' }, head.textContent, ui.icon('right', 16));
+      btn.addEventListener('click', () => { inner.hidden = !inner.hidden; btn.setAttribute('aria-expanded', String(!inner.hidden)); });
+      head.textContent = ''; head.append(btn); sec.append(inner);
+    });
+
     // prev / next + related
     const nb = neighbors(e), related = (t.related || []).map(r => idx.byId[r]).filter(Boolean);
     const pn = h('nav', { class: 'prevnext', 'aria-label': 'Previous and next topic' },
@@ -142,11 +159,11 @@
     const rel = related.length ? h('div', { class: 'related' }, h('span', { class: 'muted small' }, 'Related'), related.map(r => h(r.written ? 'a' : 'span', { class: 'chip' + (r.written ? '' : ' soon'), href: r.written ? ui.topicHref(r.id) : null }, r.title))) : null;
 
     /* ---------- TOC ---------- */
-    const tocItems = sections.map(s => ({ id: s.id, title: SDH.plain(s.title || s.id), read: true })).concat(extras.map(x => ({ id: x.id, title: x.title })));
+    const tocItems = sections.map(s => ({ id: s.id, title: SDH.plain(s.title || s.id), read: true })).concat(extras.length ? [{ id: extras[0].id, title: 'Practice and resources' }] : []);
     const tocLists = [];
     const makeToc = () => { const ol = h('ol', { class: 'toc-list' }); tocItems.forEach(it => ol.append(h('li', { 'data-toc': it.id }, h('a', { href: '#/topic/' + id + '/' + it.id }, h('span', { class: 'toc-tick', 'aria-hidden': 'true' }, ui.icon('check', 11)), h('span', {}, it.title))))); tocLists.push(ol); return ol; };
     const tocPct = h('span', { class: 'toc-pct' }), tocBar = ui.bar(0);
-    const aside = h('aside', { class: 'toc', 'aria-label': 'On this page' }, h('div', { class: 'toc-in' }, h('div', { class: 'toc-head' }, h('strong', {}, 'On this page'), tocPct), tocBar, makeToc(), h('div', { class: 'toc-foot muted small' }, 'Click the check beside a heading to mark it read.')));
+    const aside = h('aside', { class: 'toc', 'aria-label': 'On this page' }, h('div', { class: 'toc-in' }, h('div', { class: 'toc-head' }, h('strong', {}, 'On this page'), tocPct), tocBar, makeToc()));
     const mobileToc = h('details', { class: 'toc-m' }, h('summary', {}, ui.icon('tracks', 16), 'On this page'), makeToc());
 
     const article = h('article', { class: 'article' }, header, mobileToc, body, h('div', { class: 'article-foot' }, rel, pn));
@@ -173,14 +190,14 @@
       const spy = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) setActive(en.target.dataset.sec); }), { rootMargin: '-72px 0px -68% 0px' });
       body.querySelectorAll('.tsec').forEach(el => spy.observe(el)); ctx.cleanup(() => spy.disconnect());
     }
-    function setActive(sid) { tocLists.forEach(ol => ol.querySelectorAll('li').forEach(li => { const on = li.dataset.toc === sid; li.classList.toggle('active', on); if (on) li.firstChild.setAttribute('aria-current', 'true'); else li.firstChild.removeAttribute('aria-current'); })); }
+    function setActive(sid) { if (extras.some(x => x.id === sid)) sid = extras[0].id; tocLists.forEach(ol => ol.querySelectorAll('li').forEach(li => { const on = li.dataset.toc === sid; li.classList.toggle('active', on); if (on) li.firstChild.setAttribute('aria-current', 'true'); else li.firstChild.removeAttribute('aria-current'); })); }
     let ticking = false;
     const onScroll = () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; const d = document.documentElement, f = util.clamp(g.scrollY / Math.max(1, d.scrollHeight - g.innerHeight), 0, 1); progress.firstChild.style.transform = 'scaleX(' + f + ')'; if (f > maxScroll) maxScroll = f; }); };
     g.addEventListener('scroll', onScroll, { passive: true }); ctx.cleanup(() => g.removeEventListener('scroll', onScroll)); onScroll();
 
     /* navigation helpers (also used by keyboard shortcuts) */
     const allSecEls = () => [...body.querySelectorAll('.tsec')];
-    const scrollToSec = sid => { const el = body.querySelector('[data-sec="' + CSS.escape(sid) + '"]'); if (!el) return false; el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); const hd = el.querySelector('h2'); if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: true }); } return true; };
+    const scrollToSec = sid => { const el = body.querySelector('[data-sec="' + CSS.escape(sid) + '"]'); if (!el) return false; const fold = el.querySelector('.fold'); if (fold && fold.hidden) el.querySelector('.fold-btn').click(); el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); const hd = el.querySelector('h2'); if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: true }); } return true; };
     SDH.topicNav = { id, bookmark: () => bmBtn.click(), done: () => doneBtn.click(),
       step(dir) { const els = allSecEls(), y = 90; let cur = els.findIndex(el => el.getBoundingClientRect().top > y + 4); if (dir > 0) cur = cur < 0 ? els.length - 1 : cur; else { const above = els.filter(el => el.getBoundingClientRect().top < y - 4); cur = above.length ? els.indexOf(above[above.length - 1]) : 0; } const el = els[util.clamp(cur, 0, els.length - 1)]; if (el) scrollToSec(el.dataset.sec); } };
     const go = c => { if (c.params.section) { setTimeout(() => scrollToSec(c.params.section), 30); } };

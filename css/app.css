@@ -287,6 +287,19 @@ a.ext::after{content:"\2197";font-size:.75em;margin-left:2px;opacity:.7}
 .reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
 @media (forced-colors:active){.dg-box,.opt,.card{border:1px solid CanvasText}}
+.sources{margin:24px 0;color:var(--muted);font-size:.88rem} .sources summary{cursor:pointer} .sources li{margin:6px 0}
+.practice-clock{position:sticky;top:var(--hdr);z-index:5;background:var(--bg);padding:10px 0;font-weight:700;font-variant-numeric:tabular-nums} .practice-clock.over{color:var(--warn)}
+.practice-step{margin:26px 0} .practice-step textarea{width:100%} .practice-mine{white-space:pre-wrap;border-left:3px solid var(--border);padding:6px 12px;margin-bottom:10px}
+.practice-step details,.practice-problem{margin:10px 0} .practice-score b{font-size:1.4rem} .page-practice{max-width:860px;margin-inline:auto;width:100%} .practice-intro{margin-bottom:24px}
+/* reading layout: one centred column, short line length */
+.page-topic{max-width:none} .topic-layout{grid-template-columns:minmax(0,700px) 200px;justify-content:center;gap:56px} .article{max-width:none;width:100%}
+.tsec>*:not(.wide):not(h2){max-width:none} .tsec>p,.tsec>.list,.tsec>ul,.tsec>ol,.para p{font-size:1.02rem;line-height:1.75} .para p{margin:0 0 1em}
+.toc-tick{display:none} li.read>a .toc-tick{display:grid} .toc-list a{padding-block:4px;font-size:.8rem}
+.short{margin:0 0 48px;padding:20px 24px;background:var(--surface);border:1px solid var(--border);border-radius:14px} .short h2{font-size:1.15rem;margin:0 0 4px} .short p{margin:0 0 10px} .short ul{margin:0;padding-left:1.2em} .short li{margin:8px 0}
+.tsec.extra{margin-bottom:0;border-top:1px solid var(--border)} .tsec.extra>h2{margin:0;padding:0;font-size:1.1rem} .fold{padding-bottom:28px}
+.fold-btn{display:flex;width:100%;justify-content:space-between;align-items:center;padding:18px 0;background:none;border:0;color:var(--text);font:inherit;font-weight:700;cursor:pointer;text-align:left} .fold-btn[aria-expanded=true] .icon{transform:rotate(90deg)}
+@media print{.fold[hidden]{display:block}}
+@media (max-width:1100px){.topic-layout{grid-template-columns:minmax(0,700px)}}
 /* calm home and sidebar */
 #chip-xp{display:none}
 .page-home{max-width:760px;margin-inline:auto;width:100%}
@@ -312,3 +325,9 @@ a.ext::after{content:"\2197";font-size:.75em;margin-left:2px;opacity:.7}
 .page-viz .input,.page-glossary .input,.page-library .filters{margin-bottom:18px}
 .heat{max-width:820px}
 @media (max-width:480px){#chip-xp{display:none}.topsearch{min-width:0}}
+
+/* reported interview questions */
+.asked-list{list-style:none;padding:0;margin:0} .asked{padding:14px 0;border-bottom:1px solid var(--border)} .asked p{margin:6px 0 0;max-width:70ch}
+.asked-tags,.asked-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .asked-links{gap:14px;margin-top:6px}
+.badge.company{color:var(--accent-t);border-color:color-mix(in srgb,var(--accent) 40%,var(--border))} .home-list .badge.company{margin-left:8px}
+.topic-companies{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}

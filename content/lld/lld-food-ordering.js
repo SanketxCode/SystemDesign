@@ -50,7 +50,7 @@ SDH.addTopic({
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
-          "Illegal state transitions are impossible, not merely discouraged.",
+          "Illegal state transitions are rejected at the single place that changes status, not merely discouraged.",
           "A delivery partner is never assigned to two orders; an order is never charged twice.",
           "Pricing and assignment rules change without editing the order flow.",
           "Money is never a floating-point number."
@@ -73,9 +73,9 @@ SDH.addTopic({
           ['assign nearest', '`AssignmentStrategy`', 'The rule most likely to change (nearest, rating-weighted, batching).'],
           ['pay, refund', '`PaymentGateway` interface', 'External system; mocked in tests; idempotency key per order.'],
           ['track, notify', '`OrderListener` interface', 'Observer: customer app, restaurant app, metrics subscribe.'],
-          ['place, confirm, cancel', '`OrderService`', 'Orchestrates the use cases; owns no business rules of its own.']
+          ['place, confirm, cancel', '`OrderService`', 'Orchestrates the use cases: ordering of side effects, locking per order, retries.']
         ], caption: 'Noun/verb extraction.' },
-        { t: 'callout', kind: 'tip', title: 'Snapshot, do not reference', text: "An `Order` stores copies of line items and the prices at purchase time. If the order referenced live `MenuItem` objects, a menu price change next week would rewrite history. Entities that change (menu) and records of events that happened (orders) must be separated." }
+        { t: 'callout', kind: 'tip', title: 'Snapshot, do not reference', text: "An `Order` stores copies of line items and the prices at purchase time. If the order referenced a mutable `MenuItem` (or looked the price up in the menu again), a price change next week would rewrite history. Here `MenuItem` is an immutable record, so holding it keeps the old value; a price change replaces the entry in the menu map. Entities that change (menu) and records of events that happened (orders) must be separated." }
       ]
     },
     {
@@ -126,11 +126,10 @@ SDH.addTopic({
       title: 'Design patterns used',
       blocks: [
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
-          ['State machine / State ([[patterns-behavioral]])', '`OrderStatus.canMoveTo` and `Order.moveTo`', 'Only legal transitions are possible, and the rule lives in one table.', 'A `String status` plus `if` checks scattered over services; someone eventually writes DELIVERED to a cancelled order.'],
+          ['State machine via enum ([[patterns-behavioral]])', '`OrderStatus.canMoveTo` and `Order.moveTo`', 'Illegal transitions are rejected, and the rule lives in one table.', 'A `String status` plus `if` checks scattered over services; someone eventually writes DELIVERED to a cancelled order.'],
           ['Strategy', '`DiscountStrategy`, `AssignmentStrategy`', 'Coupons and assignment algorithms change weekly; the order flow does not.', 'Branching on a coupon type or city inside `OrderService`.'],
           ['Observer', '`OrderListener`', 'Customer app, restaurant app, analytics and notifications ([[lld-notification]]) react to status changes.', '`OrderService` calling each downstream system directly.'],
-          ['Adapter / port', '`PaymentGateway` interface', 'Hides a vendor SDK; swapped for a fake in tests.', 'Calling a vendor class inside the service.'],
-          ['Factory (optional)', 'Static factories for discounts, e.g. `PercentOff.of(10, cap)`', 'Names intent and validates arguments.', 'Public constructors with unlabeled numbers.'],
+          ['Port (dependency inversion)', '`PaymentGateway` interface', 'Hides a vendor SDK; swapped for a fake in tests.', 'Calling a vendor class inside the service.'],
           ['Aggregate boundary (DDD)', '`Restaurant` owns its menu; `Order` owns its lines', 'Clear unit of consistency and locking.', 'A global graph where anything can modify anything.']
         ], caption: 'Patterns, with the rejected alternative.' },
         { t: 'p', text: "State vs a state enum: the full GoF **State pattern** gives each state its own class with behaviour. Here states carry *no distinct behaviour*, only a set of legal successors, so an enum with a transition table is simpler and honest. Mention the upgrade path: if each state starts having different allowed actions (what the restaurant UI shows, timers, side effects), promote it to State classes." }
@@ -148,7 +147,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -192,13 +194,19 @@ class NoDiscount implements DiscountStrategy {
 
 class PercentOff implements DiscountStrategy {
     private final int percent; private final long capCents;
-    PercentOff(int percent, long capCents) { this.percent = percent; this.capCents = capCents; }
+    PercentOff(int percent, long capCents) {
+        if (percent < 0 || percent > 100 || capCents < 0) throw new IllegalArgumentException("bad discount");
+        this.percent = percent; this.capCents = capCents;
+    }
     @Override public long discountOn(long subtotalCents) { return Math.min(capCents, subtotalCents * percent / 100); }
 }
 
 class FlatOff implements DiscountStrategy {
     private final long amountCents; private final long minOrderCents;
-    FlatOff(long amountCents, long minOrderCents) { this.amountCents = amountCents; this.minOrderCents = minOrderCents; }
+    FlatOff(long amountCents, long minOrderCents) {
+        if (amountCents < 0) throw new IllegalArgumentException("bad discount");
+        this.amountCents = amountCents; this.minOrderCents = minOrderCents;
+    }
     @Override public long discountOn(long subtotalCents) { return subtotalCents >= minOrderCents ? Math.min(amountCents, subtotalCents) : 0; }
 }
 
@@ -238,11 +246,14 @@ class Order {
     private final Restaurant restaurant;
     private final List<CartLine> lines;
     private final PriceBreakdown price;
+    private final String paymentKey;            // what the gateway knows this charge as
     private OrderStatus status = OrderStatus.PLACED;
-    private String partnerId;
+    private DeliveryPartner partner;
 
-    Order(String id, String customerId, Restaurant restaurant, List<CartLine> lines, PriceBreakdown price) {
+    Order(String id, String customerId, Restaurant restaurant, List<CartLine> lines, PriceBreakdown price,
+          String paymentKey) {
         this.id = id; this.customerId = customerId; this.restaurant = restaurant; this.lines = lines; this.price = price;
+        this.paymentKey = paymentKey;
     }
 
     String id() { return id; }
@@ -250,8 +261,10 @@ class Order {
     Restaurant restaurant() { return restaurant; }
     PriceBreakdown price() { return price; }
     synchronized OrderStatus status() { return status; }
-    synchronized String partnerId() { return partnerId; }
-    synchronized void assignPartner(String id) { this.partnerId = id; }
+    String paymentKey() { return paymentKey; }
+    synchronized DeliveryPartner partner() { return partner; }
+    synchronized String partnerId() { return partner == null ? null : partner.id; }
+    synchronized void assignPartner(DeliveryPartner p) { this.partner = p; }
 
     /** The only way to change status; atomic check-then-set under the order's own lock. */
     synchronized OrderStatus moveTo(OrderStatus next) {
@@ -311,7 +324,9 @@ class PartnerPool {
     private final PaymentGateway payments;
     private final PartnerPool partners;
     private final Map<String, Order> orders = new ConcurrentHashMap<>();
-    private final Map<String, DeliveryPartner> assigned = new ConcurrentHashMap<>();
+    private final Map<String, CompletableFuture<Order>> requests = new ConcurrentHashMap<>();
+    private final Queue<String> awaitingPartner = new ConcurrentLinkedQueue<>();
+    private final Queue<String> refundsToRetry = new ConcurrentLinkedQueue<>();
     private final List<OrderListener> listeners = new CopyOnWriteArrayList<>();
     private final AtomicInteger sequence = new AtomicInteger();
 
@@ -321,48 +336,104 @@ class PartnerPool {
 
     void subscribe(OrderListener l) { listeners.add(l); }
 
-    Order placeOrder(Cart cart, DiscountStrategy discount) {
-        if (cart.isEmpty()) throw new IllegalStateException("empty cart");
-        PriceBreakdown price = pricing.price(cart.subtotal(), discount);
-        String id = "order-" + sequence.incrementAndGet();
-        if (!payments.charge(cart.customerId(), price.total(), id)) throw new IllegalStateException("payment declined");
-        Order order = new Order(id, cart.customerId(), cart.restaurant(), cart.lines(), price);
-        orders.put(id, order);
-        notifyAll(order, null, OrderStatus.PLACED);
+    /** requestId comes from the client and stays the same on a retry: one request, one order, one charge. */
+    Order placeOrder(String requestId, Cart cart, DiscountStrategy discount) {
+        String key = cart.customerId() + ":" + requestId;
+        CompletableFuture<Order> mine = new CompletableFuture<>();
+        CompletableFuture<Order> first = requests.putIfAbsent(key, mine);
+        if (first != null) return first.join(); // duplicate: wait for, then return, the original
+        try {
+            Order order = createOrder(key, cart, discount);
+            mine.complete(order);
+            return order;
+        } catch (RuntimeException e) {
+            requests.remove(key, mine); // failed, so a retry may try again with the same gateway key
+            mine.completeExceptionally(e);
+            throw e;
+        }
+    }
+
+    private Order createOrder(String key, Cart cart, DiscountStrategy discount) {
+        List<CartLine> lines = cart.lines(); // one snapshot: what we price is what we store
+        if (lines.isEmpty()) throw new IllegalStateException("empty cart");
+        long subtotal = 0;
+        for (CartLine line : lines) {
+            if (!line.item().equals(cart.restaurant().menu().get(line.item().id()))) {
+                throw new IllegalStateException("menu changed, review your cart: " + line.item().name());
+            }
+            subtotal += line.total();
+        }
+        PriceBreakdown price = pricing.price(subtotal, discount);
+        if (!payments.charge(cart.customerId(), price.total(), key)) throw new IllegalStateException("payment declined");
+        Order order = new Order("order-" + sequence.incrementAndGet(), cart.customerId(), cart.restaurant(),
+                lines, price, key);
+        synchronized (order) { // nobody may move it before PLACED is announced
+            orders.put(order.id(), order);
+            publish(order, null, OrderStatus.PLACED);
+        }
         return order;
     }
 
-    /** Restaurant accepts; we then try to reserve the nearest partner. No partner is not an error: it is retried later. */
+    /** Restaurant accepts; then we try to reserve a partner. Having none free is not an error. */
     void confirm(String orderId) {
         Order o = get(orderId);
-        advance(o, OrderStatus.CONFIRMED);
-        partners.reserveNear(o.restaurant().x(), o.restaurant().y()).ifPresentOrElse(p -> {
-            assigned.put(o.id(), p);
-            o.assignPartner(p.id);
-        }, () -> System.out.println(o.id() + ": no partner free, will retry"));
+        synchronized (o) {
+            advance(o, OrderStatus.CONFIRMED);
+            awaitingPartner.add(o.id());
+        }
+        assignWaiting();
     }
 
+    /** Kitchen and rider updates. Confirm and cancel have side effects, so they have their own methods. */
     void advanceTo(String orderId, OrderStatus next) {
+        if (next == OrderStatus.CONFIRMED || next == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("use confirm() or cancel()");
+        }
         Order o = get(orderId);
-        advance(o, next);
-        if (next == OrderStatus.DELIVERED) releasePartner(o);
+        synchronized (o) {
+            if (next == OrderStatus.PICKED_UP && o.partner() == null) {
+                throw new IllegalStateException(o.id() + ": no partner assigned yet");
+            }
+            advance(o, next);
+            if (next == OrderStatus.DELIVERED) partners.release(o.partner());
+        }
+        if (next == OrderStatus.DELIVERED) assignWaiting();
     }
 
     void cancel(String orderId) {
         Order o = get(orderId);
-        advance(o, OrderStatus.CANCELLED);               // throws if too late; refund only after the state change succeeded
-        payments.refund(o.id());
-        releasePartner(o);
+        synchronized (o) {
+            advance(o, OrderStatus.CANCELLED);           // throws if too late; side effects only after this
+            awaitingPartner.remove(o.id());
+            if (o.partner() != null) partners.release(o.partner());
+            try {
+                payments.refund(o.paymentKey());
+            } catch (RuntimeException e) {
+                refundsToRetry.add(o.paymentKey());      // a real system persists this and retries
+            }
+        }
+        assignWaiting();
+    }
+
+    /** Run after every new waiter and every release, holding no order lock on entry. */
+    private void assignWaiting() {
+        for (String id : awaitingPartner) {
+            Order o = get(id);
+            synchronized (o) {
+                OrderStatus s = o.status();
+                if (o.partner() == null && s != OrderStatus.CANCELLED) {
+                    Optional<DeliveryPartner> p = partners.reserveNear(o.restaurant().x(), o.restaurant().y());
+                    if (p.isEmpty()) return;             // stays queued until a partner is released
+                    o.assignPartner(p.get());
+                }
+                awaitingPartner.remove(id);
+            }
+        }
     }
 
     private void advance(Order o, OrderStatus next) {
         OrderStatus from = o.moveTo(next);
-        notifyAll(o, from, next);
-    }
-
-    private void releasePartner(Order o) {
-        DeliveryPartner p = assigned.remove(o.id());
-        if (p != null) partners.release(p);
+        publish(o, from, next);
     }
 
     private Order get(String id) {
@@ -371,8 +442,15 @@ class PartnerPool {
         return o;
     }
 
-    private void notifyAll(Order o, OrderStatus from, OrderStatus to) {
-        for (OrderListener l : listeners) l.onStatusChange(o, from, to);
+    /** A failing observer must not abort the order flow. */
+    private void publish(Order o, OrderStatus from, OrderStatus to) {
+        for (OrderListener l : listeners) {
+            try {
+                l.onStatusChange(o, from, to);
+            } catch (RuntimeException e) {
+                System.err.println("listener failed for " + o.id() + ": " + e);
+            }
+        }
     }
 }` },
         { t: 'code', lang: 'java', caption: '4. Driver.', code: `public class Main {
@@ -400,7 +478,8 @@ class PartnerPool {
         cart.add(pizzeria, "m2", 1);
         try { cart.add(pizzeria, "m3", 1); } catch (IllegalArgumentException e) { System.out.println("rejected: " + e.getMessage()); }
 
-        Order o = svc.placeOrder(cart, new PercentOff(10, 5000));
+        Order o = svc.placeOrder("req-1", cart, new PercentOff(10, 5000));
+        System.out.println("retry returns same order: " + (svc.placeOrder("req-1", cart, new PercentOff(10, 5000)) == o));
         System.out.println("price: " + o.price());
         svc.confirm(o.id());
         System.out.println("partner: " + o.partnerId() + ", free partners: " + pool.freeCount());
@@ -413,17 +492,18 @@ class PartnerPool {
 
         Cart cart2 = new Cart("bob");
         cart2.add(pizzeria, "m2", 1);
-        Order o2 = svc.placeOrder(cart2, new NoDiscount());
+        Order o2 = svc.placeOrder("req-2", cart2, new NoDiscount());
         svc.cancel(o2.id());
         Cart broke = new Cart("broke");
         broke.add(pizzeria, "m2", 1);
-        try { svc.placeOrder(broke, new NoDiscount()); } catch (IllegalStateException e) { System.out.println("failed: " + e.getMessage()); }
+        try { svc.placeOrder("req-3", broke, new NoDiscount()); } catch (IllegalStateException e) { System.out.println("failed: " + e.getMessage()); }
     }
 }
 /* Expected output:
 rejected: item unavailable: m3
-charge alice 56700 key=order-1
+charge alice 56700 key=alice:req-1
 order-1: null -> PLACED
+retry returns same order: true
 price: PriceBreakdown[subtotal=59000, discount=5000, deliveryFee=0, tax=2700, total=56700]
 order-1: PLACED -> CONFIRMED
 partner: near, free partners: 1
@@ -433,11 +513,11 @@ order-1: PREPARING -> READY
 order-1: READY -> PICKED_UP
 order-1: PICKED_UP -> DELIVERED
 free partners after delivery: 2
-charge bob 13450 key=order-2
+charge bob 13450 key=bob:req-2
 order-2: null -> PLACED
 order-2: PLACED -> CANCELLED
-refund key=order-2
-charge broke 13450 key=order-3
+refund key=bob:req-2
+charge broke 13450 key=broke:req-3
 failed: payment declined
 */` }
       ]
@@ -449,16 +529,16 @@ failed: payment declined
         { t: 'sequence', caption: 'Place order and restaurant confirmation, with partner reservation.', actors: [
           { id: 'c', label: 'Customer' }, { id: 's', label: 'OrderService' }, { id: 'p', label: 'PaymentGateway' }, { id: 'o', label: 'Order' }, { id: 'pp', label: 'PartnerPool' }, { id: 'l', label: 'Listeners' }
         ], steps: [
-          { from: 'c', to: 's', text: 'placeOrder(cart, discount)' },
+          { from: 'c', to: 's', text: 'placeOrder(requestId, cart, discount)' },
           { from: 's', to: 's', text: 'price = calculator.price(subtotal, discount)' },
-          { from: 's', to: 'p', text: 'charge(customer, total, orderId)', note: 'orderId is the idempotency key' },
+          { from: 's', to: 'p', text: 'charge(customer, total, key)', note: 'key = customer + requestId' },
           { from: 'p', to: 's', text: 'ok', dashed: true },
           { from: 's', to: 'o', text: 'new Order (PLACED)' },
           { from: 's', to: 'l', text: 'null -> PLACED' },
           { from: 's', to: 'o', text: 'confirm: moveTo(CONFIRMED)', note: 'restaurant accepted' },
+          { from: 's', to: 'l', text: 'PLACED -> CONFIRMED' },
           { from: 's', to: 'pp', text: 'reserveNear(restaurant)', note: 'atomic pick and remove' },
-          { from: 'pp', to: 's', text: 'nearest partner', dashed: true },
-          { from: 's', to: 'l', text: 'PLACED -> CONFIRMED' }
+          { from: 'pp', to: 's', text: 'nearest partner, or none (queued)', dashed: true }
         ] },
         { t: 'sequence', caption: 'Cancel: state change first, then refund and partner release.', actors: [
           { id: 'c', label: 'Customer' }, { id: 's', label: 'OrderService' }, { id: 'o', label: 'Order' }, { id: 'p', label: 'PaymentGateway' }, { id: 'pp', label: 'PartnerPool' }
@@ -466,8 +546,8 @@ failed: payment declined
           { from: 'c', to: 's', text: 'cancel(orderId)' },
           { from: 's', to: 'o', text: 'moveTo(CANCELLED)', note: 'throws if PREPARING or later' },
           { from: 'o', to: 's', text: 'previous status', dashed: true },
-          { from: 's', to: 'p', text: 'refund(orderId)' },
           { from: 's', to: 'pp', text: 'release(partner)' },
+          { from: 's', to: 'p', text: 'refund(paymentKey)', note: 'queued for retry if it fails' },
           { from: 's', to: 'c', text: 'cancelled', dashed: true }
         ] }
       ]
@@ -494,13 +574,14 @@ failed: payment declined
         { t: 'list', ordered: false, items: [
           "**Two orders, one free partner.** If the code did `list.get(0)` and `remove` as two steps, both orders could pick the same partner. `reserveNear` does pick and remove under one lock.",
           "**Cancel races with advance.** The customer taps cancel while the restaurant taps preparing. Without an atomic check-then-set, both succeed and you refund a meal that is cooking. `Order.moveTo` is `synchronized`, so one wins and the other receives an `IllegalStateException`.",
+          "**Cancel races with partner assignment.** Cancel lands after CONFIRMED but before the partner is recorded, so nobody releases that partner. Assignment and cancel both hold the order lock, and assignment re-checks the status inside it.",
           "**Refund before state change.** If you refund first and the transition then fails, the customer got money back for a delivered order. The transition is the gate; side effects happen after it succeeds.",
-          "**Double charge on retry.** A mobile client retries `placeOrder` after a timeout. The gateway call carries an idempotency key; a service-level dedupe on a client-supplied request id prevents the second order from being created.",
-          "**Partner leak.** A cancel that forgets to release the partner permanently shrinks the pool. Release in one place, in a `finally`-style path.",
-          "**Listener threads.** Observers run inline; a slow listener delays the state change. Production: publish events to a queue or executor."
+          "**Double charge on retry.** A mobile client retries `placeOrder` after a timeout. `putIfAbsent` on the client's request id lets only the first call create the order, and the same string is the gateway idempotency key. The map lives in memory, so a real service needs a unique constraint in its database.",
+          "**Partner leak.** A cancel that forgets to release the partner permanently shrinks the pool. Release before the call that can fail (the refund), and remember a failed refund for retry.",
+          "**Listener threads.** Observers run inline while the order lock is held, which keeps events in order but means a slow listener delays that order. Failures are caught. Production: publish events to a queue or executor."
         ] },
         { t: 'compare', title: 'Locking granularity', items: [
-          { name: 'One lock per order (our Order.moveTo)', pros: ['Contention only between actors acting on the same order', 'Short critical sections'], cons: ['Cross-object invariants (order and partner) are not covered by one lock'], useWhen: 'State transitions of an aggregate.' },
+          { name: 'One lock per order (our Order.moveTo)', pros: ['Contention only between actors acting on the same order', 'Short critical sections'], cons: ['Invariants across orders or services are not covered; order and partner stay consistent only because the service holds the order lock while changing both'], useWhen: 'State transitions of an aggregate.' },
           { name: 'One lock for the partner pool', pros: ['Simple; pick and remove are atomic', 'Pool operations are microseconds'], cons: ['All assignments in a city serialise; at scale shard by zone or geohash'], useWhen: 'LLD scope and moderate load.' },
           { name: 'Global lock for the whole service', pros: ['Trivially correct'], cons: ['Kills throughput; unnecessary'], useWhen: 'Never beyond a toy.' }
         ] },
@@ -513,7 +594,7 @@ failed: payment declined
       blocks: [
         { t: 'list', ordered: false, items: [
           "**Now make it distributed.** Split into services: Catalog (restaurants and menus, read-heavy, cacheable with a CDN and [[caching-fundamentals]]), Order (owns order state, strongly consistent store, state transitions as conditional updates `WHERE status = ?`), Payment, Dispatch (partner locations in a geospatial index, see [[geospatial-indexing]]) and Notification. Order service publishes events (via an outbox) to a broker; Dispatch consumes `OrderConfirmed` and replies with `PartnerAssigned`. The place-order flow becomes an orchestrated saga ([[saga-pattern]]) with refund and release as compensations. Partner reservation uses an atomic compare-and-set on the partner record or a per-zone single-writer actor to avoid double assignment.",
-          "**What if no partner is free?** Keep the order CONFIRMED and retry assignment on a timer or when a partner frees up; widen the search radius; notify the customer after a timeout; auto-cancel and refund past a deadline.",
+          "**What if no partner is free?** The code queues the order and retries whenever a partner is released, and refuses PICKED_UP until one is assigned. In production also retry on a timer; widen the search radius; notify the customer after a timeout; auto-cancel and refund past a deadline.",
           "**What if the restaurant never confirms?** A timeout transitions PLACED to CANCELLED and refunds. Timeouts are events, not threads: store `confirmBy` and let a scheduler enforce it.",
           "**How do you compute the nearest partner efficiently at scale?** Geohash or quadtree index of free partners; query the cell and its neighbours; rank by road ETA rather than straight-line distance.",
           "**How would you apply two coupons?** `CompositeDiscount` applies strategies in a fixed order, or choose the best single coupon; define stacking rules explicitly because order changes the total.",
@@ -540,7 +621,7 @@ failed: payment declined
   ],
   takeaways: [
     'Scope hard: menu, cart, priced order, state machine and partner assignment are the spine; ratings, search and maps are extensions.',
-    'Make illegal order states unrepresentable: an enum transition table enforced inside Order.moveTo under the order lock.',
+    'Reject illegal order transitions in one place: an enum transition table enforced inside Order.moveTo under the order lock.',
     'Orders snapshot lines and prices at purchase time; never reference live menu objects from history.',
     'Discounts and partner assignment are Strategies; payment is a port; status updates are Observers.',
     'Partner reservation must be one atomic pick-and-remove; cancel versus advance is decided by the order lock.',
@@ -554,7 +635,7 @@ failed: payment declined
   ],
   quiz: [
     { q: 'Your cancel method calls payments.refund first and then order.moveTo(CANCELLED), which throws because the order is already PREPARING. What is the outcome?', options: ['Nothing happened, the exception undoes the refund', 'The customer is refunded for an order that is still being cooked', 'The order is cancelled without a refund', 'The refund is retried automatically'], answer: 1, explain: 'Exceptions do not roll back external side effects. The state transition is the gate and must succeed first; only then run the refund and release the partner.' },
-    { q: 'Order stores references to MenuItem objects. Next week the restaurant raises the price of a pizza. What goes wrong?', options: ['Nothing, the order is complete', 'The cart rejects the item', 'The partner is reassigned', 'Historical orders and invoices now show the new price'], answer: 3, explain: 'Live references let later edits rewrite history. Orders snapshot name and price (as values) at purchase time.' },
+    { q: 'MenuItem is a mutable class and Order stores references to it. Next week the restaurant raises the price of a pizza. What goes wrong?', options: ['Nothing, the order is complete', 'The cart rejects the item', 'The partner is reassigned', 'Historical orders and invoices now show the new price'], answer: 3, explain: 'References to mutable objects let later edits rewrite history. Orders snapshot name and price as immutable values at purchase time.' },
     { q: 'Partner assignment does: Partner p = free.get(0); free.remove(p); in two steps without a lock. Two orders confirm simultaneously. Likely result?', options: ['Both orders get different partners', 'Both orders may get the same partner, double-booking them', 'Neither order gets a partner', 'The second call blocks forever'], answer: 1, explain: 'Both threads can read the same first element before either removes it. Pick and remove must be one atomic step (a lock or a single-writer queue).' },
     { q: 'What best justifies using an enum with a transition table instead of full State classes here?', options: ['State classes are slower', 'States carry no distinct behaviour, only legal successors, so a table is simpler', 'Enums are thread-safe by default', 'The State pattern cannot model cancellation'], answer: 1, explain: 'Use State classes when each state has its own behaviour (different actions, timers, UI). When all you need is which move is legal, a table is the smallest correct design; promote to classes later if behaviour diverges.' },
     { q: 'A mobile client times out on placeOrder and retries. Which combination prevents a double charge?', options: ['A larger HTTP timeout', 'Locking the cart object', 'A client-supplied request id deduplicated by the service, and an idempotency key on the gateway call', 'Charging after delivery'], answer: 2, explain: 'The service cannot tell a retry from a new request without an identifier. Dedupe by request id at the service and pass a stable key to the gateway so a repeated charge is recognised.' },
@@ -573,6 +654,13 @@ failed: payment declined
   resources: [
     { title: 'State pattern', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring.Guru', why: 'Shows when a state machine deserves its own classes and how that differs from a transition table.', free: true },
     { title: 'Strategy pattern', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'The model for pluggable discounts and partner assignment rules.', free: true },
-    { title: 'Observer pattern', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'How status events fan out to customer app, restaurant app and analytics.', free: true }
-  ]
+    { title: 'Observer pattern', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'How status events fan out to customer app, restaurant app and analytics.', free: true },
+  ],
+  sources: [
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'synchronized gives mutual exclusion and visibility; deadlock is not prevented by the language, so order locks are never nested.' },
+    { title: 'Java SE 17 API: ConcurrentHashMap', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'putIfAbsent is atomic (used for request dedupe) and computeIfAbsent functions should be short, so the charge is not made inside one.' },
+    { title: 'Stripe API: Idempotent requests', url: 'https://docs.stripe.com/api/idempotent_requests', supports: 'A client-generated idempotency key lets a payment request be retried safely; reuse with different parameters is rejected.' },
+    { title: 'Oracle Java Tutorials: Primitive Data Types', url: 'https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html', supports: 'float and double should not be used for currency.' }
+  ],
+  checked: '2026-12-13'
 });

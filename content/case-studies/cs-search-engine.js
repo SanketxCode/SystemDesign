@@ -285,7 +285,7 @@ k1 ~ 1.2 (term-frequency saturation)      b ~ 0.75 (length normalisation)`, capt
         { t: "p", text: "Text relevance alone is trivially gamed by stuffing keywords. **PageRank** scores a page by how much the link graph points to it: a page is important if important pages link to it." },
         { t: "code", lang: "text", code: `PR(p) = (1 - d) / N  +  d * sum over q linking to p of  PR(q) / outlinks(q)       d ~ 0.85
 
-Computed iteratively: start equal, repeat until change is tiny (tens of iterations).
+Computed iteratively: start equal and repeat until the change between rounds is tiny.
 It is a batch job over billions of edges, run periodically, not per query.`, caption: "The damping factor models a surfer who sometimes jumps to a random page, which also keeps the computation well defined." },
         { t: "p", text: "Real rankers combine many signals: anchor text, title and URL matches, proximity of query terms, freshness, page quality and spam scores, mobile-friendliness, locale, and behaviour signals such as clicks (with care about position bias and manipulation). The usual architecture is **multi-stage**." },
         { t: "table", head: ["Stage", "Where", "Candidates", "Cost per doc", "Model"], rows: [
@@ -345,7 +345,7 @@ It is a batch job over billions of edges, run periodically, not per query.`, cap
           ["Index build time", "More documents", "Parallel MapReduce, incremental segments, update only changed shards"],
           ["Index rollout", "Loading 20 TB into thousands of servers", "Stagger replicas, peer-to-peer distribution, keep old generation until healthy ([[deployment-strategies]])"],
           ["Replica or region loss", "Hardware or AZ failure", "Replicas across racks and zones; each region has a full index; reroute queries"],
-          ["Query of death", "A query that crashes leaves", "Canary it on one replica first before fanning out (Google's technique), and blocklist it"]
+          ["Query of death", "A query that crashes leaves", "Canary it on one or two leaf servers before fanning out (a technique Google has described), and blocklist it"]
         ] },
         { t: "h", text: "10x and 100x" },
         { t: "p", text: "**10x corpus (100B docs):** 4,000 shards without tiering; deeper tiering (three tiers), smarter shard selection (route a query only to shards whose documents match its topic or site cluster, trading recall for cost), and more aggressive early termination. **10x QPS:** more replicas, better caching, smaller candidate sets. Serving is read-only, so it scales by adding replicas with no coordination." },
@@ -452,7 +452,18 @@ It is a batch job over billions of edges, run periodically, not per query.`, cap
     { title: "Web Search for a Planet: The Google Cluster Architecture", url: "https://research.google/pubs/web-search-for-a-planet-the-google-cluster-architecture/", type: "paper", author: "Barroso, Dean, Holzle", why: "How query serving is partitioned and replicated over commodity machines.", free: true },
     { title: "Challenges in Building Large-Scale Information Retrieval Systems (WSDM 2009 keynote)", url: "https://static.googleusercontent.com/media/research.google.com/en//people/jeff/WSDM09-keynote.pdf", type: "paper", author: "Jeff Dean", why: "Slides on index partitioning, compression, caching and serving evolution with real trade-offs.", free: true },
     { title: "Apache Lucene", url: "https://lucene.apache.org/core/", type: "docs", author: "Apache", why: "The segment-based index library under Elasticsearch and Solr; a concrete implementation of these ideas.", free: true },
-    { title: "Elasticsearch: scalability and resilience", url: "https://www.elastic.co/guide/en/elasticsearch/reference/current/scalability.html", type: "docs", author: "Elastic", why: "Shards, replicas and how a packaged search engine scales, useful for the build-versus-buy answer.", free: true }
+    { title: "Elasticsearch in production environments", url: "https://www.elastic.co/docs/deploy-manage/production-guidance/elasticsearch-in-production-environments", type: "docs", author: "Elastic", why: "Shards, replicas and how a packaged search engine scales, useful for the build-versus-buy answer.", free: true }
   ],
-  viz: ["estimation-calculator", "cache-eviction"]
+  viz: ["estimation-calculator", "cache-eviction"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "The Tail at Scale (Dean and Barroso, CACM 2013)", url: "https://www.barroso.org/publications/TheTailAtScale.pdf", supports: "Hedged requests after the 95th percentile with about 5% extra load, many small partitions per machine, good-enough partial results, canary requests" },
+    { title: "Web Search for a Planet: The Google Cluster Architecture", url: "https://storage.googleapis.com/gweb-research2023-media/pubtools/4448.pdf", supports: "Index split into shards by document, replicated pool per shard, separate document servers for titles and snippets" },
+    { title: "Challenges in Building Large-Scale Information Retrieval Systems (Jeff Dean, WSDM 2009)", url: "https://static.googleusercontent.com/media/research.google.com/en//people/jeff/WSDM09-keynote.pdf", supports: "Trade-offs of partitioning by document versus by word, and caching in front of index servers" },
+    { title: "The Anatomy of a Large-Scale Hypertextual Web Search Engine", url: "https://snap.stanford.edu/class/cs224w-readings/Brin98Anatomy.pdf", supports: "PageRank definition, the random surfer model and a damping factor of 0.85" },
+    { title: "Lucene BM25Similarity", url: "https://lucene.apache.org/core/9_12_0/core/org/apache/lucene/search/similarities/BM25Similarity.html", supports: "BM25 defaults k1 = 1.2 and b = 0.75 and the IDF formula" },
+    { title: "Lucene 9.12 postings format", url: "https://lucene.apache.org/core/9_12_0/core/org/apache/lucene/codecs/lucene912/Lucene912PostingsFormat.html", supports: "Postings packed in blocks of 128 with skip data and per-block impacts" },
+    { title: "Elastic: How shards affect relevance scoring", url: "https://www.elastic.co/blog/practical-bm25-part-1-how-shards-affect-relevance-scoring-in-elasticsearch", supports: "Term statistics are per shard by default, dfs_query_then_fetch gathers global ones, differences shrink with more data" },
+    { title: "Detecting Near-Duplicates for Web Crawling (Manku, Jain, Das Sarma)", url: "https://research.google.com/pubs/archive/33026.pdf", supports: "SimHash fingerprints of near-duplicate pages differ in few bits" }
+  ]
 });

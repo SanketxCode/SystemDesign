@@ -127,11 +127,11 @@ SDH.addTopic({
       title: 'Design patterns used, and what we rejected',
       blocks: [
         { t: 'table', head: ['Pattern / technique', 'Problem it solves HERE', 'Alternative rejected, and why'], rows: [
-          ['Polymorphism (template of `moves`)', "Six piece types, six different rules. `board.get(p).moves(board, p)` needs no type checks. Sliding pieces share a `slide` helper, steppers a `step` helper.", "One big `switch (piece.type)` in a `MoveValidator`: every new piece or variant edits it, and rules for unrelated pieces share a file. Enum with abstract method: acceptable, but subclasses allow per-piece fields (pawn direction)."],
+          ['Polymorphism (`moves` per piece type)', "Six piece types, six different rules. `board.get(p).moves(board, p)` needs no type checks. Sliding pieces share a `slide` helper, steppers a `step` helper.", "One big `switch (piece.type)` in a `MoveValidator`: every new piece or variant edits it, and rules for unrelated pieces share a file. Enum with abstract method: acceptable, but subclasses allow per-piece fields (pawn direction)."],
           ['Command: `MoveCommand`', "Undo, and 'try the move, check king safety, take it back' used for both validation and checkmate detection. The command remembers the captured piece and promotion.", "Copying the whole board before each move: simple, but allocation heavy when probing every candidate move for checkmate. Storing diffs in the Game: the same idea without the pattern's clarity."],
           ['Separation of pseudo-legal and legal moves', "Pieces generate pseudo-legal moves (ignoring king safety). The Game filters by checking whether the king is attacked after execution.", "Each piece checking king safety itself: every piece needs a reference to the whole game and the logic is duplicated six times."],
           ['Immutable `Position` record', "Safe map key, no aliasing bugs when passed around moves.", "int[2] arrays: no equality, no validation."],
-          ['Factory method (`Board.standard()`)', "One place that knows the starting layout.", "Setup scattered across the constructor and Game."],
+          ['Static factory method (`Board.standard()`)', "One place that knows the starting layout.", "Setup scattered across the constructor and Game."],
           ['Enum for `GameStatus`', 'Result of evaluating a position; no behaviour.', "State pattern for the game: overkill, since each status has no behaviour except 'game over' checks."]
         ], caption: 'Command and polymorphism are covered in [[patterns-behavioral]] and [[oop-principles]].' }
       ]
@@ -140,7 +140,7 @@ SDH.addTopic({
       id: 'code',
       title: 'Reference implementation (Java 17)',
       blocks: [
-        { t: 'p', text: "Rows run 0..7 for ranks 1..8 and columns 0..7 for files a..h. White starts on rows 0 and 1. `Piece.moves` returns **pseudo-legal** destinations; `Piece.attacks` differs only for the pawn (a pawn attacks diagonally even onto an empty square, which matters for check detection). `Game` applies a `MoveCommand`, tests king safety and undoes it if the move is illegal." },
+        { t: 'p', text: "Rows run 0..7 for ranks 1..8 and columns 0..7 for files a..h. White starts on rows 0 and 1. `Piece.moves` returns **pseudo-legal** destinations; `Piece.attacks` differs only for the pawn (a pawn attacks diagonally even onto an empty square, which matters for check detection). `Game` applies a `MoveCommand`, tests king safety and undoes it if the move is illegal. Every move and undo bumps a `version` number, so a client can say which position its move was chosen on." },
         { t: 'code', lang: 'java', caption: '1. Value types, board and pieces',
           code: `import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -192,7 +192,8 @@ abstract class Piece {
     /** Pseudo-legal destinations. Ignores whether the mover's own king ends up in check. */
     abstract List<Position> moves(Board board, Position from);
 
-    /** Squares this piece attacks. Same as moves except for pawns. */
+    /** Attacked squares, as needed for check tests. Pawns override this. Squares held by own pieces are
+     *  left out, which is safe because a king is only tested after it has moved there. */
     List<Position> attacks(Board board, Position from) { return moves(board, from); }
 
     /** Sliding pieces: walk each direction until blocked; capture the first enemy piece. */
@@ -403,6 +404,17 @@ class Game {
     private final Deque<MoveCommand> history = new ArrayDeque<>();
     private Color turn = Color.WHITE;
     private GameStatus status = GameStatus.ACTIVE;
+    private int version; // only ever goes up: each move and each undo
+
+    synchronized int version() { return version; }
+
+    /** For network clients: rejects a duplicate or delayed request chosen on an older position. */
+    synchronized void move(int expectedVersion, Color player, String from, String to) {
+        if (expectedVersion != version) {
+            throw new IllegalMoveException("Stale request: position is at version " + version);
+        }
+        move(player, from, to);
+    }
 
     synchronized void move(Color player, String from, String to) {
         move(player, Position.parse(from), Position.parse(to));
@@ -427,6 +439,7 @@ class Game {
             throw new IllegalMoveException("Move leaves your king in check");
         }
         history.push(command);
+        version++;
         turn = turn.opposite();
         status = evaluate();
     }
@@ -434,6 +447,7 @@ class Game {
     synchronized boolean undo() {
         if (history.isEmpty()) return false;
         history.pop().undo();
+        version++;
         turn = turn.opposite();
         status = evaluate();
         return true;
@@ -551,7 +565,7 @@ after undo: ACTIVE, turn BLACK, last g2-g4
             { from: 'g', to: 'pc', text: 'moves(board, f2)' },
             { from: 'pc', to: 'g', text: 'pseudo-legal squares', dashed: true },
             { from: 'g', to: 'cmd', text: 'execute()' },
-            { from: 'cmd', to: 'b', text: 'set(to, piece); set(from, null)' },
+            { from: 'cmd', to: 'b', text: 'set(from, null); set(to, piece)' },
             { from: 'g', to: 'b', text: 'isAttacked(myKing, opponent)?', note: 'if yes: cmd.undo() and throw' },
             { from: 'g', to: 'g', text: 'push command, flip turn, evaluate() for next player' },
             { from: 'g', to: 'p', text: 'ok / new status', dashed: true }
@@ -578,8 +592,8 @@ after undo: ACTIVE, turn BLACK, last g2-g4
       blocks: [
         { t: 'p', text: "Interviewers love 'now add castling'. The design handles it, but you must be explicit about **what extra state** each special move requires and **which class owns it**." },
         { t: 'table', head: ['Rule', 'Extra information needed', 'Where it plugs in'], rows: [
-          ['Castling', "Whether the king and the chosen rook have ever moved (`hasMoved` flags); squares between them empty; king not in check, not passing through or landing on an attacked square.", "Move generation for `King` adds the castle destination (needs `board.isAttacked`, so pass a `RuleContext`). Execution moves two pieces, so introduce `CastleCommand extends MoveCommand` (or a `Move` type with kind CASTLE) whose `undo` restores both and the moved flags. The `hasMoved` flag must be restored on undo, so commands record previous flag values."],
-          ['En passant', "The previous move (was it a two-square pawn advance, to which square?).", "`Game` passes `lastMove` to the pawn's move generation; execution removes the captured pawn from a different square than `to`, so an `EnPassantCommand` remembers that square for undo."],
+          ['Castling', "Whether the king and the chosen rook have ever moved (`hasMoved` flags); squares between them empty; king not in check, not passing through or landing on an attacked square.", "Move generation for `King` adds the castle destination (needs `board.isAttacked`, so pass a `RuleContext`; keep castling out of `attacks()` or the two recurse into each other). Execution moves two pieces, so introduce `CastleCommand extends MoveCommand` (or a `Move` type with kind CASTLE) whose `undo` restores both and the moved flags. The `hasMoved` flag must be restored on undo, so commands record previous flag values."],
+          ['En passant', "The previous move (was it a two-square pawn advance, to which square?). The right lasts only for the immediate reply.", "`Game` passes `lastMove` to the pawn's move generation; execution removes the captured pawn from a different square than `to`, so an `EnPassantCommand` remembers that square for undo."],
           ['Promotion choice', "The chosen piece type.", "`move(...)` gets an optional `PieceType`; `MoveCommand` takes a promotion factory instead of hard-coding Queen."],
           ['Draw by repetition / fifty-move rule', "A position key per move (Zobrist hash or FEN-like string) and a half-move clock.", "`Game.evaluate` consults a `DrawRules` list (Strategy/Chain) using history."],
           ['Insufficient material', 'Piece counts.', 'Another `DrawRules` entry.'],
@@ -599,13 +613,13 @@ after undo: ACTIVE, turn BLACK, last g2-g4
         { t: 'p', text: "Chess is turn-based, so interviewers sometimes skip this, but a networked game has two players and any number of spectators calling the same `Game` instance, and sometimes the same player twice (double click, retry after timeout)." },
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
           ['Both players move at once', "White and black submit simultaneously; both pass the turn check before either flips it.", "`Game.move` is `synchronized`: the turn check, execute, king-safety test and turn flip are one critical section. The second caller sees the new turn and gets 'Not BLACK's turn'."],
-          ['Duplicate submission (retry)', "A network retry sends 'e2e4' twice; the second would apply to the new position, maybe legally (a different piece).", "Include the expected move number (or last-move id) in the request and reject if it is not current: optimistic concurrency. See [[idempotency-exactly-once]]."],
+          ['Duplicate submission (retry)', "An immediate duplicate fails the turn check, but one that arrives several turns later, or after an undo, may be legal in the new position and be applied.", "The client sends the `version` it saw and the server rejects any other: optimistic concurrency (`move(expectedVersion, ...)`). See [[idempotency-exactly-once]]."],
           ['Spectator reads a half-applied move', "A reader renders the board between `set(from, null)` and `set(to, piece)` inside a command.", "Reads (`boardText`, `status`) take the same lock, or the game publishes immutable snapshots after each move."],
           ['Undo racing with a move', "Opponent moves while a player undoes: history and board diverge.", "`undo` is synchronized with `move`. In real play undo needs the opponent's consent (a protocol rule, not a lock)."],
           ['Probe moves visible to others', "Checkmate detection executes and undoes candidate moves on the live board; an unsynchronised reader could see them.", "Probes run inside the same critical section. If reads must not block, evaluate on a copy of the board."]
         ] },
         { t: 'compare', title: 'Granularity', items: [
-          { name: 'One lock per Game (this design)', pros: ['Simple and correct', 'Games are independent, so a server scales with the number of games'], cons: ['Readers block while a long evaluation runs (microseconds here)'], useWhen: 'default' },
+          { name: 'One lock per Game (this design)', pros: ['Simple and correct', 'Games are independent, so a server scales with the number of games'], cons: ['Readers wait while a move is validated and evaluated (brief here)'], useWhen: 'default' },
           { name: 'Immutable snapshots + copy-on-write', pros: ['Readers never block', 'Trivial to replay and broadcast positions'], cons: ['Allocates a board per move; undo is just keeping old snapshots'], useWhen: 'many spectators or engine analysis' },
           { name: 'Single-threaded actor per game', pros: ['No locks; ordered event log per game', 'Natural for networking and persistence'], cons: ['Async request/response'], useWhen: 'online server with sessions' }
         ] },
@@ -617,7 +631,7 @@ after undo: ACTIVE, turn BLACK, last g2-g4
       title: 'Follow-up questions interviewers ask',
       blocks: [
         { t: 'h', text: '1. How do you detect check, checkmate and stalemate?' },
-        { t: 'p', text: "**Check:** the side to move has a king on a square attacked by any enemy piece (`isAttacked`). **Checkmate:** in check and no legal move exists. **Stalemate:** not in check and no legal move exists. A legal move is a pseudo-legal move after which your own king is not attacked, so we probe each candidate with execute, test, undo. Cost: roughly 30-40 candidate moves times one attack scan (each up to 16 enemy pieces), which is microseconds; interactive play does not need more. Engines use incremental attack tables or bitboards." },
+        { t: 'p', text: "**Check:** the side to move has a king on a square attacked by any enemy piece (`isAttacked`). **Checkmate:** in check and no legal move exists. **Stalemate:** not in check and no legal move exists. A legal move is a pseudo-legal move after which your own king is not attacked, so we probe each candidate with execute, test, undo. Cost: at most a few dozen candidate moves in a typical position, each followed by one attack scan over up to 16 enemy pieces, and the search stops at the first safe move. That is easily fast enough for interactive play. Engines use incremental attack tables or bitboards." },
         { t: 'h', text: '2. How would you make move generation faster?' },
         { t: 'p', text: "Represent each piece type per color as a 64-bit mask (bitboards) and generate moves with shifts and precomputed attack tables (magic bitboards for sliders). Maintain king positions incrementally rather than scanning, and test legality with pin masks instead of execute/undo. This matters only for engines searching millions of positions per second, not for a rules service." },
         { t: 'h', text: '3. How would you add an AI opponent?' },
@@ -654,7 +668,7 @@ after undo: ACTIVE, turn BLACK, last g2-g4
     "Pawns need separate attacks (diagonals even onto empty squares) and moves (forward pushes, diagonal only to capture).",
     "Checkmate = in check and no legal move; stalemate = not in check and no legal move.",
     "Castling and en passant need extra state (hasMoved flags, last move) and richer Move objects; state this and where it plugs in rather than half-implementing it.",
-    "One lock (or actor) per game keeps turns, moves and reads consistent; use a move number for idempotent retries."
+    "One lock (or actor) per game keeps turns, moves and reads consistent; use a position version number to reject duplicate or stale requests."
   ],
   interviewQuestions: [
     { q: 'Design chess: classes, how pieces move, and how you validate a move.', level: 'SDE-2', hint: 'Polymorphic pieces, Game filters by king safety.',
@@ -666,7 +680,7 @@ after undo: ACTIVE, turn BLACK, last g2-g4
     { q: 'What additional state and design change does castling require?', level: 'SDE-2', hint: 'hasMoved flags; two pieces move; attacked squares.',
       answer: ['hasMoved flags on king and rooks, restored on undo.', 'Squares between empty and neither the king start, pass-through nor destination attacked.', 'Move generation must expose board attack queries; Moves become objects with a kind.', 'A CastleCommand moves two pieces and undoes both.'] },
     { q: 'Both players click at the same time in an online game. What goes wrong and how do you prevent it?', level: 'SDE-2', hint: 'Critical section on turn check plus apply.',
-      answer: ['Both pass the turn check before either flips it.', 'Synchronise move (or use a single-writer actor per game).', 'Optimistic move number to reject duplicates and stale retries.', 'Route a game to one node by game id.'] }
+      answer: ['Both pass the turn check before either flips it.', 'Synchronise move (or use a single-writer actor per game).', 'A position version number (it also rises on undo) to reject duplicates and stale retries.', 'Route a game to one node by game id.'] }
   ],
   quiz: [
     { q: 'Why does Pawn override attacks() separately from moves()?',
@@ -685,8 +699,8 @@ after undo: ACTIVE, turn BLACK, last g2-g4
       options: ['A queen', 'The original pawn', 'Nothing', 'The captured piece'], answer: 1,
       explain: 'Execute replaced the pawn with a queen on the destination; undo must put the original pawn back on the origin and restore the destination to whatever was captured. Storing the moved piece (not the promoted one) in the command gives this naturally.' },
     { q: 'An online client retries "e2e4" after a timeout, and the first request had actually succeeded. How do you avoid applying a second, different move?',
-      options: ['Include the expected move number and reject requests that are not for the current move', 'Ignore the turn check', 'Lock the whole server', 'Disable retries'], answer: 0,
-      explain: 'The move number acts as an idempotency/version check (optimistic concurrency): a stale or duplicate request refers to an old number and is rejected, while the lock alone cannot tell a retry from a new request.' }
+      options: ['Send the position version the move was chosen on and reject requests for any other version', 'Ignore the turn check', 'Lock the whole server', 'Disable retries'], answer: 0,
+      explain: 'The version is an optimistic concurrency check: a duplicate refers to an old position and is rejected. The turn check catches an immediate duplicate but not a delayed one, and a lock cannot tell a retry from a new request. The number must rise on undo too, or an old request becomes current again.' }
   ],
   flashcards: [
     { front: 'Why separate pseudo-legal moves from legal moves?', back: 'Pieces know geometry only. The Game applies a uniform rule: after the move, the mover king must not be attacked. This handles pins and moving into check without piece-specific code.' },
@@ -695,12 +709,18 @@ after undo: ACTIVE, turn BLACK, last g2-g4
     { front: 'How do pawns differ from other pieces in move generation?', back: 'Direction depends on color, double step only from start row, forward moves need empty squares, diagonals only capture; attacks() returns diagonals regardless of occupancy.' },
     { front: 'What extra state does castling need?', back: 'hasMoved flags for king and rook (restored on undo), empty squares between, and king not in, through or into check.' },
     { front: 'What extra state does en passant need?', back: 'The previous move (two-square pawn advance and its target); execution removes a pawn from a square that is not the destination, so undo must remember it.' },
-    { front: 'How do you keep a networked game consistent?', back: 'Single-writer per game (lock or actor), server-side validation, move numbers for idempotent retries, route a game to one node.' }
+    { front: 'How do you keep a networked game consistent?', back: 'Single-writer per game (lock or actor), server-side validation, a position version to reject duplicates, route a game to one node.' }
   ],
   resources: [
     { title: 'Command pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/command', type: 'article', author: 'Refactoring Guru', why: 'Covers execute/undo and history stacks, exactly the structure used for moves.', free: true },
     { title: 'Chess Programming Wiki', url: 'https://www.chessprogramming.org/Main_Page', type: 'article', author: 'Chess Programming community', why: 'Deep reference for move generation, bitboards, and legality testing when you go beyond an interview design.', free: true },
     { title: 'Chess rules (FIDE Laws of Chess)', url: 'https://handbook.fide.com/chapter/E012023', type: 'docs', author: 'FIDE', why: 'The authoritative rule text for castling, en passant, promotion and draws.', free: true }
   ],
-  viz: []
+  viz: [],
+  sources: [
+    { title: 'FIDE Laws of Chess (handbook chapter E012023)', url: 'https://handbook.fide.com/chapter/E012023', supports: 'Pawn moves, en passant timing, promotion choice, castling conditions, check, checkmate, stalemate and dead-position draws.' },
+    { title: 'Java SE 17 API: ArrayDeque', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/ArrayDeque.html', supports: 'ArrayDeque works as a stack but is not thread-safe and rejects null, so history is accessed only under the game lock.' },
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'synchronized methods on one Game give mutual exclusion and visibility between player and spectator threads.' }
+  ],
+  checked: '2026-12-13'
 });

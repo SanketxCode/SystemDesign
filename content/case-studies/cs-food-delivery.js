@@ -17,7 +17,7 @@ SDH.addTopic({
       title: "The problem",
       blocks: [
         { t: "p", text: "We are building a service like Swiggy, Zomato or DoorDash. A customer opens the app, sees restaurants that deliver to their address, browses a menu, fills a cart, pays, and watches the order move from 'accepted' to 'being prepared' to 'on the way' to 'delivered'. A restaurant receives orders on a tablet, accepts or rejects them and marks them ready. A delivery partner receives an offer, rides to the restaurant, picks up, and delivers." },
-        { t: "p", text: "What makes this harder than ride hailing ([[cs-uber]]) is that it is a **three-sided, multi-step process with waiting in the middle**. Food takes 10 to 30 minutes to cook, so the best moment to send a partner is not the moment the order is placed. Every participant can stall: the restaurant ignores the tablet, the partner's phone dies, the payment times out. And demand is brutally peaked: most orders arrive around lunch and dinner. A strong design makes the order state machine explicit, makes every step idempotent and recoverable, and keeps discovery fast and separate from the transactional core." },
+        { t: "p", text: "What makes this harder than ride hailing ([[cs-uber]]) is that it is a **three-sided, multi-step process with waiting in the middle**. Food takes 10 to 30 minutes to cook, so the best moment to send a partner is not the moment the order is placed. Every participant can stall: the restaurant ignores the tablet, the partner's phone dies, the payment times out. And demand is sharply peaked: we assume most orders arrive around lunch and dinner. A strong design makes the order state machine explicit, makes every step idempotent and recoverable, and keeps discovery fast and separate from the transactional core." },
         { t: "callout", kind: "note", title: "What we borrow", text: "Location ingestion and the geospatial grid are the same as in [[cs-uber]]; payments follow [[cs-payment-system]]; the class-level design of an ordering system is in [[lld-food-ordering]]. We focus on what is specific here: menus and availability, the order lifecycle, batching, and ETA." }
       ]
     },
@@ -70,13 +70,13 @@ SDH.addTopic({
           { label: "Peak order rate (5x)", expr: "58 x 5", result: "~290 /s" },
           { label: "Partner location updates at peak", expr: "5e5 / 5 s", result: "100,000 /s" },
           { label: "Concurrent live orders at peak (Little's law)", expr: "290 /s x 2,400 s", result: "~696,000" },
-          { label: "Tracking pushes to customers at peak", expr: "696,000 / 5 s", result: "~139,000 messages/s" },
+          { label: "Tracking pushes at peak (upper bound: every live order)", expr: "696,000 / 5 s", result: "~139,000 messages/s" },
           { label: "Menu data", expr: "5e5 restaurants x 100 items x 500 B", result: "2.5e10 B = 25 GB" },
           { label: "Order data per day", expr: "5e6 x 5 KB (order, items, events)", result: "2.5e10 B = 25 GB/day" },
           { label: "Order data per year", expr: "25 GB x 365", result: "~9 TB/year" },
           { label: "Live location index size", expr: "5e5 x 100 B", result: "50 MB" }
         ], note: "Assumptions: 20M DAU, 10 discovery calls each, 5M orders/day, 5x meal peak, 500k partners online pinging every 5 s, 500k restaurants with 100 items of 500 B each, 40-minute order duration." },
-        { t: "viz", id: "estimation-calculator", caption: "Set 5M orders per day and a 5x peak, then halve the order duration and see concurrent live orders (and tracking pushes) halve." },
+        { t: "viz", id: "estimation-calculator", caption: "Enter 20M daily users, 10 actions each, a large read:write ratio and a 5x peak factor to get close to the 11,600 peak discovery requests per second, then change the peak factor and watch it move." },
         { t: "h", text: "What the numbers tell us" },
         { t: "list", ordered: false, items: [
           "**Discovery is 40 times the order traffic** (11,600 vs 290 per second at peak). It should be served from caches and a search index and must never run through the order database.",
@@ -103,7 +103,7 @@ SDH.addTopic({
           ["POST /v1/partner/offers/{id}/accept|decline", "Partner response", "Offer expires; late accept returns 410"],
           ["POST /v1/partner/orders/{id}/picked-up|delivered", "Delivery progress", "Delivery confirmed with OTP or photo"]
         ], caption: "Endpoints by actor." },
-        { t: "code", lang: "json", caption: "POST /v1/orders   (Idempotency-Key: cart_77-v3)", code: `{
+        { t: "code", lang: "json", caption: "POST /v1/orders   (Idempotency-Key: cart_77-v3-attempt1)", code: `{
   "cart_id": "cart_77",
   "cart_version": 3,
   "address_id": "addr_12",
@@ -117,9 +117,9 @@ SDH.addTopic({
 
 409 Conflict
 { "error": "CART_CHANGED", "changes": [
-    { "item_id": "it_5", "change": "UNAVAILABLE" },
+    { "item_id": "it_5", "change": "UNAVAILABLE", "old_minor": 10000 },
     { "item_id": "it_9", "change": "PRICE", "old_minor": 12000, "new_minor": 14000 } ],
-  "new_total_minor": 50700 }` },
+  "new_total_minor": 40700 }` },
         { t: "p", text: "Three design points. `expected_total_minor` lets the server refuse to charge a different amount than the screen showed. `cart_version` prevents ordering from a stale cart on a second device. The `409 CART_CHANGED` body tells the client exactly what changed so it can ask the customer to confirm. Errors: `422` address not serviceable, `409` restaurant closed or order already placed for this cart, `429` with `Retry-After`, `503` when a city is in load-shed mode. Lists use cursor pagination ([[api-design-best-practices]])." }
       ]
     },
@@ -130,7 +130,7 @@ SDH.addTopic({
         { t: "table", head: ["Data", "Store", "Key and shard key", "Why"], rows: [
           ["Restaurants, menus, items, hours", "Relational (source of truth)", "restaurant_id", "Structured, edited by owners, needs constraints"],
           ["Discovery index", "Elasticsearch or OpenSearch", "Routed by city / geo shard", "Geo distance, text, facets, ranking ([[search-engines]])"],
-          ["Menu cache", "Redis plus CDN", "restaurant_id + menu_version", "Read 1000x more than written"],
+          ["Menu cache", "Redis plus CDN", "restaurant_id + menu_version", "Read far more often than written"],
           ["Carts", "Redis with durable backing", "user_id", "Short lived, frequently updated"],
           ["Orders, items, events", "Relational, sharded", "user_id (shard number embedded in order_id); secondary view by restaurant", "State machine needs transactions and uniqueness"],
           ["Partner live location and state", "In-memory geo index per city", "cell id and partner_id", "100k writes/s, TTL liveness"],
@@ -239,7 +239,7 @@ CREATE TABLE order_events (
           { from: "r", to: "o", text: "accept, prep time 18 min", note: "CAS PLACED to ACCEPTED" },
           { from: "o", to: "c", text: "push: accepted, ETA updated", dashed: true }
         ] },
-        { t: "p", text: "Narration. The order service revalidates the cart against current data because the menu the user saw may be minutes old. It persists the order before asking for money, so a crash never leaves a charge without an order. Only after payment succeeds is the restaurant notified: kitchens must never cook an unpaid order (cash orders skip this gate, with risk limits). The tablet notification is retried and alarmed because a silent tablet is one of the most common real failures; after a few minutes without acknowledgment the system calls the restaurant or cancels and refunds." },
+        { t: "p", text: "Narration. The order service revalidates the cart against current data because the menu the user saw may be minutes old. It persists the order before asking for money, so a crash never leaves a charge without an order. Only after payment succeeds is the restaurant notified: kitchens must never cook an unpaid order (cash orders skip this gate, with risk limits). The tablet notification is retried and alarmed because a silent tablet is a failure the design must expect; after a few minutes without acknowledgment the system calls the restaurant or cancels and refunds." },
         { t: "h", text: "Core flow 2: assign and deliver" },
         { t: "sequence", caption: "Dispatch is timed against food readiness, with a decline and reassignment.", actors: [{ id: "d", label: "Dispatch" }, { id: "g", label: "Geo index" }, { id: "a", label: "Partner A" }, { id: "b", label: "Partner B" }, { id: "o", label: "Order service" }], steps: [
           { from: "o", to: "d", text: "OrderAccepted (prep_eta = 18 min)", dashed: true },
@@ -249,7 +249,7 @@ CREATE TABLE order_events (
           { from: "a", to: "d", text: "decline", dashed: true },
           { from: "d", to: "b", text: "offer" },
           { from: "b", to: "d", text: "accept" },
-          { from: "d", to: "d", text: "TX in dispatch DB: insert assignment ASSIGNED + outbox", note: "unique active assignment per partner slot" },
+          { from: "d", to: "d", text: "TX in dispatch DB: insert assignment ASSIGNED + outbox", note: "unique per partner slot and per order" },
           { from: "d", to: "o", text: "partner assigned (idempotent event)", dashed: true },
           { from: "b", to: "o", text: "picked up, then delivered (OTP)" }
         ] },
@@ -269,10 +269,10 @@ CREATE TABLE order_events (
         ] },
         { t: "p", text: "**Decision:** a search index routed by city, with the restaurant document containing location, serviceable area, cuisines, rating, price band, open hours and a coarse `is_accepting_orders` flag. Query flow: (1) filter to restaurants whose serviceable area covers the customer point (a geo-shape query, or precomputed geohash cells stored as a keyword field, see [[geospatial-indexing]]); (2) apply filters; (3) rank by a score mixing popularity, rating, predicted delivery time and personalization; (4) attach an ETA estimate from a cheap precomputed table (restaurant cell to customer cell by time of day) rather than calling routing for hundreds of results." },
         { t: "h", text: "Menus and item availability" },
-        { t: "p", text: "Menus change rarely (price, new item) but availability toggles many times a day ('no more paneer'). Treat them differently:" },
+        { t: "p", text: "We assume menus change rarely (price, new item) but availability toggles many times a day ('no more paneer'). Treat them differently:" },
         { t: "steps", title: "Menu read and update path", items: [
           { title: "Versioned menu blob", text: "Publishing a menu produces an immutable JSON with `menu_version`, cached in Redis and on the CDN keyed by restaurant and version. Immutable objects never need invalidation ([[cdn]])." },
-          { title: "Separate availability overlay", text: "A small per-restaurant set of unavailable item ids in Redis, updated instantly when the restaurant toggles. The API (or the client) merges it with the menu. This keeps the big blob cacheable while availability stays fresh within seconds." },
+          { title: "Separate availability overlay", text: "A small per-restaurant set of unavailable item ids in Redis, updated instantly when the restaurant toggles. The API (or the client) merges it with the menu. The CDN caches only the versioned blob (the small version pointer and the overlay have a very short TTL or none), so the big blob stays cacheable while availability stays fresh within seconds." },
           { title: "Propagation", text: "Restaurant DB changes flow via change data capture to Kafka, and consumers update the index, the cache and the overlay. Order of events is per restaurant id (the Kafka key)." },
           { title: "Checkout revalidation", text: "The authoritative check reads current price and availability in the order transaction path. A stale menu can cause a 409 with the changes, never a wrong charge." },
           { title: "Failure behavior", text: "If the overlay cache is lost, rebuild it from the database; if the search index lags, the restaurant may appear open for a few extra seconds and the order is rejected at checkout." }
@@ -331,7 +331,7 @@ CREATE TABLE order_events (
         ] },
         { t: "h", text: "Batching (stacked orders)" },
         { t: "p", text: "A partner carries two orders if it saves enough time without hurting either customer. A candidate batch is valid only if: the restaurants are the same or a short detour apart, both foods will be ready within a few minutes of each other, the drop-offs are roughly in the same direction, the first customer's added delay is below a bound (for example 8 minutes), and the food type tolerates it (not ice cream behind a soup). The dispatcher computes the best stop sequence for two orders (only a few permutations respecting pickup-before-drop), compares total cost against two separate trips, and batches only when cheaper. Each assignment then carries a list of ordered stops, and ETA for the second customer includes the first stop." },
-        { t: "p", text: "The partner claim is atomic in the geo index (status FREE to OFFERED with a TTL) and backed durably by a constraint on active assignments per partner slot in the dispatch database (sharded by city, so all of a partner rows are together; the orders database is sharded by user and could not check it). A partner with a batch has capacity 2, so the constraint is on the slot count, not on 'one active order'." },
+        { t: "p", text: "The partner claim is atomic in the geo index (one of the partner's slots goes from FREE to OFFERED with a TTL) and backed durably by two constraints, one active assignment per partner slot and one per order (so a late accept of an expired offer cannot give an order two partners), in the dispatch database (sharded by city, so all of a partner rows are together; the orders database is sharded by user and could not check it). A partner with a batch has capacity 2, so the constraint is on the slot count, not on 'one active order'." },
         { t: "h", text: "ETA prediction, at a high level" },
         { t: "p", text: "The promise is a range, for example 32 to 40 minutes. Its parts: `ETA = assignment delay + max(remaining prep, partner travel to restaurant) + handoff time + travel to customer + building handoff`. Each component is estimated: prep from restaurant history and current load; travel from a routing service with traffic; handoff from typical values per restaurant and building type. A machine-learned model can predict the total directly from features (restaurant backlog, hour, weather, partner supply) and return quantiles, so we can show a range and set the promise at, say, the 80th percentile rather than the mean. The system **recomputes on events** (accepted, ready, partner assigned, picked up) and on a partner deviating from the route, and pushes changes only when they exceed a threshold so the screen does not flicker. Measure actual versus promised delivery time as the key quality metric." },
         { t: "h", text: "Live tracking" },
@@ -396,7 +396,7 @@ CREATE TABLE order_events (
       title: "Follow-up questions",
       blocks: [
         { t: "h", text: "The customer's app times out on Place Order and they tap again. What happens?" },
-        { t: "p", text: "The client reuses the idempotency key for the same cart version. The unique constraint on (user_id, key) returns the existing order, whose state may be PAYMENT_PENDING or PLACED. The payment call used the order id as its key, so no second charge occurs. If the client wrongly generated a new key, a secondary guard (the unique index on one live order per cart version) still blocks the duplicate." },
+        { t: "p", text: "The client reuses the idempotency key for the same checkout attempt. Only after a definitive payment failure does it start a new attempt with a new key, which the cart-version index allows because failed orders are excluded from it. The unique constraint on (user_id, key) returns the existing order, whose state may be PAYMENT_PENDING or PLACED. The payment call used the order id as its key, so no second charge occurs. If the client wrongly generated a new key, a secondary guard (the unique index on one live order per cart version) still blocks the duplicate." },
         { t: "h", text: "The restaurant accepts just as the auto-cancel timer fires. Who wins?" },
         { t: "p", text: "Both are conditional updates from PLACED with a version check; exactly one commits. If cancel wins, the accept returns 409 and the tablet shows cancelled; a refund is issued once. If accept wins, the timer's update affects zero rows and does nothing. No lock or coordination is needed beyond the row." },
         { t: "h", text: "How do you prevent ordering an item that just sold out?" },
@@ -482,5 +482,13 @@ CREATE TABLE order_events (
     { title: "H3 documentation", url: "https://h3geo.org/", type: "docs", author: "Uber / H3 project", why: "Cells for serviceability, partner lookup and demand heat maps.", free: true },
     { title: "Hello Interview: Design Gopuff (local delivery)", url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/gopuff", type: "article", author: "Hello Interview", why: "A related local-delivery breakdown with inventory and serviceability, good for contrast.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "microservices.io: Saga pattern", url: "https://microservices.io/patterns/data/saga.html", supports: "Compensating transactions, choreography versus orchestration, and lack of isolation in sagas" },
+    { title: "microservices.io: Transactional outbox", url: "https://microservices.io/patterns/data/transactional-outbox.html", supports: "State change and message commit together; the relay can publish duplicates" },
+    { title: "PostgreSQL: Partial indexes", url: "https://www.postgresql.org/docs/current/indexes-partial.html", supports: "A partial unique index constrains only rows matching its predicate" },
+    { title: "Elasticsearch: Geo-shape query", url: "https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-geo-shape-query", supports: "The contains relation finds indexed service areas that enclose a point" },
+    { title: "Stripe API: Idempotent requests", url: "https://docs.stripe.com/api/idempotent_requests", supports: "Payment retries with the same key return the saved result; keys can be removed after 24 hours" }
+  ]
 });

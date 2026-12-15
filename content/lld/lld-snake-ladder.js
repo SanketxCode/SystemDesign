@@ -47,13 +47,13 @@ SDH.addTopic({
           "Create a game from a board definition, a list of players, a dice and rules.",
           "`playTurn()` rolls, moves the current player, applies a snake or ladder, and reports what happened.",
           "The game ends when a player reaches the last cell; further turns are rejected.",
-          "Tic-Tac-Toe: `place(row, col)` by the player whose turn it is; validate bounds and occupancy; report in progress, win or draw."
+          "Tic-Tac-Toe: `place(player, row, col)`; reject the player whose turn it is not, validate bounds and occupancy, report in progress, win or draw."
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
           "Rules are replaceable without editing the game loop.",
           "Deterministic tests via injected dice.",
-          "Tic-Tac-Toe win check O(1) per move; memory O(N).",
+          "Tic-Tac-Toe win check O(1) per move with O(N) extra memory for counters (the board itself is N by N).",
           "A game instance is safe if two threads call it concurrently (moves are serialised)."
         ] },
         { t: 'h', text: 'Out of scope' },
@@ -80,7 +80,7 @@ SDH.addTopic({
           ['mark (X, O)', '`Mark` enum', 'Closed set; carries a sign (+1, -1) used by the counters.'],
           ['grid, cell', '`Mark[][]`', 'Occupancy and display.'],
           ['row/column/diagonal tallies', '`int[] rows`, `int[] cols`, `diag`, `anti`', 'The O(1) trick: updated on every move; a win is a tally of magnitude N.'],
-          ['place a mark', '`place(row, col)`', 'Validates, updates, returns the new `State`.'],
+          ['place a mark', '`place(player, row, col)`', 'Validates, updates, returns the new `State`.'],
           ['outcome', '`State` enum: IN_PROGRESS, X_WINS, O_WINS, DRAW', 'Result of a move; terminal states reject further moves.']
         ], caption: 'Tic-Tac-Toe: noun/verb extraction.' },
         { t: 'callout', kind: 'tip', title: 'Do not model what has no behaviour or state', text: "Beginners create `Cell`, `Snake`, `Ladder`, `Square` classes and then struggle to say what each does. Ask of every class: what state does it own and what behaviour does it have? A cell with only a number is an `int`. A snake and a ladder differ only in direction, so they are one record." }
@@ -111,7 +111,7 @@ SDH.addTopic({
           { from: 'game', to: 'res', label: 'returns' }
         ] },
         { t: 'diagram', dir: 'LR', caption: 'Tic-Tac-Toe: one class, O(N) counters, no scanning.', nodes: [
-          { id: 'ttt', label: 'TicTacToe(n)', kind: 'service', sub: 'place(row, col)' },
+          { id: 'ttt', label: 'TicTacToe(n)', kind: 'service', sub: 'place(mark, r, c)' },
           { id: 'grid', label: 'Mark[n][n]', kind: 'storage', sub: 'occupancy' },
           { id: 'rows', label: 'rows[n]', kind: 'cache', sub: 'signed tally' },
           { id: 'cols', label: 'cols[n]', kind: 'cache', sub: 'signed tally' },
@@ -135,7 +135,7 @@ SDH.addTopic({
           ['Dependency injection', 'Dice and rules passed to the game', 'Tests use `FixedDice` and assert exact positions.', '`new Random()` inside the game: untestable.'],
           ['Value objects', '`Jump`, `TurnResult`', 'Immutable, validated at construction, free to share.', 'Mutable snake/ladder objects with setters.'],
           ['Validated constructor / fail-fast', '`Board` constructor', 'A bad board (two jumps from one cell, chains, loops) is rejected before the game starts, not discovered as an infinite loop later.', 'Trusting the configuration.'],
-          ['State via enum', '`Status`, `State`', 'Terminal states stop further moves in one check.', 'Boolean `gameOver` plus nullable `winner`.'],
+          ['Status enum (not the GoF State pattern)', '`Status`, `State`', 'Terminal states stop further moves in one check.', 'Boolean `gameOver` plus nullable `winner`.'],
           ['Counter-based invariant (algorithmic)', 'Tic-Tac-Toe tallies', 'Win detection in O(1) by maintaining aggregates incrementally.', 'Scanning rows, columns and diagonals after every move: O(N) per move, O(N squared) if written naively.']
         ], caption: 'Patterns, with the rejected alternative.' },
         { t: 'p', text: "Notice what is *not* here: no Singleton, no Factory, no Observer. Pattern count is not a score. If the interviewer asks for live scoreboards later, an Observer on `playTurn` is a clean addition ([[patterns-behavioral]]), but adding it up front is speculative." }
@@ -213,7 +213,7 @@ class ExactFinish implements MoveRule {
 class BounceBack implements MoveRule {
     @Override public int land(int position, int roll, int lastCell) {
         int target = position + roll;
-        return target > lastCell ? lastCell - (target - lastCell) : target;
+        return target > lastCell ? Math.max(0, lastCell - (target - lastCell)) : target;
     }
 }
 
@@ -304,8 +304,9 @@ class TicTacToe {
     }
 
     /** O(1): update four counters and test whether any reached magnitude n. */
-    synchronized State place(int row, int col) {
+    synchronized State place(Mark player, int row, int col) {
         if (state != State.IN_PROGRESS) throw new IllegalStateException("game finished: " + state);
+        if (player != turn) throw new IllegalStateException("not " + player + "'s turn");
         if (row < 0 || row >= n || col < 0 || col >= n) throw new IllegalArgumentException("out of bounds");
         if (grid[row][col] != null) throw new IllegalArgumentException("cell taken");
         Mark m = turn;
@@ -347,12 +348,14 @@ class TicTacToe {
 
         TicTacToe t = new TicTacToe(3);
         int[][] moves = {{0, 0}, {0, 1}, {1, 1}, {0, 2}, {2, 2}};
-        for (int[] mv : moves) System.out.println("place " + mv[0] + "," + mv[1] + " -> " + t.place(mv[0], mv[1]));
-        try { t.place(2, 0); } catch (IllegalStateException e) { System.out.println("after game: " + e.getMessage()); }
+        for (int[] mv : moves)
+            System.out.println("place " + mv[0] + "," + mv[1] + " -> " + t.place(t.nextToMove(), mv[0], mv[1]));
+        try { t.place(Mark.O, 2, 0); } catch (IllegalStateException e) { System.out.println("after game: " + e.getMessage()); }
 
         TicTacToe big = new TicTacToe(4);
-        for (int i = 0; i < 3; i++) { big.place(i, 0); big.place(i, 1); }   // X column 0 and O column 1, both at 3
-        System.out.println("4x4 after 6 moves: " + big.place(3, 0));         // X completes column 0
+        for (int i = 0; i < 3; i++) { big.place(Mark.X, i, 0); big.place(Mark.O, i, 1); }   // both columns at 3
+        try { big.place(Mark.O, 3, 1); } catch (IllegalStateException e) { System.out.println(e.getMessage()); }
+        System.out.println("4x4 seventh move: " + big.place(Mark.X, 3, 0));   // X completes column 0
     }
 }
 /* Expected output (36 turns; first four and last lines shown, the middle is Ben stuck at 29 waiting for an exact 1):
@@ -372,10 +375,11 @@ place 1,1 -> IN_PROGRESS
 place 0,2 -> IN_PROGRESS
 place 2,2 -> X_WINS
 after game: game finished: X_WINS
-4x4 after 6 moves: X_WINS
+not O's turn
+4x4 seventh move: X_WINS
 */` },
         { t: 'h', text: 'Why the Tic-Tac-Toe counters work' },
-        { t: 'p', text: "Give X the value +1 and O the value -1. Keep one running sum per row, per column, and for each of the two diagonals. A line is full of X exactly when its sum is +N, and full of O exactly when it is -N. Mixed lines can never reach magnitude N, because any O pulls the sum toward zero. So after each move you update at most four numbers and compare them with N: **O(1) time, O(N) memory**, instead of rescanning up to 4N cells." },
+        { t: 'p', text: "Give X the value +1 and O the value -1. Keep one running sum per row, per column, and for each of the two diagonals. A line is full of X exactly when its sum is +N, and full of O exactly when it is -N. Mixed lines can never reach magnitude N, because any O pulls the sum toward zero. So after each move you update at most four numbers and compare them with N: **O(1) time** and O(N) extra memory on top of the N by N grid, instead of rescanning up to 4N cells." },
         { t: 'callout', kind: 'note', title: 'Where the trick stops', text: "The counters rely on 'a win needs the *entire* line'. For Connect-Four or Gomoku (five in a row on a large board) a win is a run of length K inside a longer line, so you scan outward from the last move in four directions: O(K) per move, still independent of board area. State this when asked to generalise." }
       ]
     },
@@ -399,8 +403,8 @@ after game: game finished: X_WINS
         { t: 'sequence', caption: 'One Tic-Tac-Toe move on a 3 x 3 board.', actors: [
           { id: 'p', label: 'Player' }, { id: 't', label: 'TicTacToe' }, { id: 'c', label: 'Counters' }
         ], steps: [
-          { from: 'p', to: 't', text: 'place(1, 1)' },
-          { from: 't', to: 't', text: 'validate: in progress, in bounds, cell empty' },
+          { from: 'p', to: 't', text: 'place(X, 1, 1)' },
+          { from: 't', to: 't', text: 'check: live, turn, bounds, empty' },
           { from: 't', to: 'c', text: 'rows[1]+=s, cols[1]+=s, diag+=s, anti+=s', note: 'centre cell is on both diagonals' },
           { from: 'c', to: 't', text: 'any |tally| == 3?', dashed: true },
           { from: 't', to: 'p', text: 'IN_PROGRESS / X_WINS / O_WINS / DRAW', dashed: true }
@@ -414,13 +418,13 @@ after game: game finished: X_WINS
         { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
           ['Two dice, or a loaded die', 'Pass `new RandomDice(2, rng)` or a new `Dice` implementation.', 'Game loop.'],
           ['Must roll exactly to finish / bounce back', 'Choose `ExactFinish` or `BounceBack`; add another `MoveRule` for "need a 1 to start".', 'Everything else.'],
-          ['Six gives an extra turn, three sixes lose the turn', 'A stateful `TurnPolicy` that counts consecutive sixes per player.', 'Board and dice.'],
+          ['Six gives an extra turn, three sixes lose the turn', 'A stateful `TurnPolicy` that counts consecutive sixes (extra turns are back to back, so one counter will do) and refuses a third extra turn. Cancelling the third move itself also changes the game loop.', 'Board and dice.'],
           ['Snakes that bite only some players, power-ups, trap cells', 'Make `Board.resolve` an interface `CellEffect` and attach effects by cell.', 'Players and dice.'],
           ['Live scoreboard, replay log', 'Observer: `GameListener.onTurn(TurnResult)`; replay is the list of `TurnResult`s.', 'Rules.'],
           ['Bots', 'Dice is already random; for decision games add a `Player` strategy interface.', 'Game state.'],
           ['Tic-Tac-Toe on N by N with K in a row', 'Replace counters with directional scan from the last move.', '`place` signature and callers.'],
           ['Computer opponent', 'A `Player`/`Strategy` interface choosing a cell; minimax for 3 by 3, heuristics or Monte Carlo search for larger boards.', 'Game state class.'],
-          ['Undo', 'Keep a stack of moves; undo subtracts the sign from the four counters and clears the cell.', 'Validation.']
+          ['Undo', 'Keep a stack of moves; undo subtracts the sign from the counters that cell touched, clears it, and restores `turn`, `state` and `moves`.', 'Validation.']
         ], caption: 'Open/Closed: new rules are new classes.' }
       ]
     },
@@ -430,11 +434,11 @@ after game: game finished: X_WINS
       blocks: [
         { t: 'p', text: "Board games are inherently turn-based, so concurrency is mostly about **making a turn atomic** when several callers (network handlers, UI threads, bots) can reach the same game object." },
         { t: 'list', ordered: false, items: [
-          "**Two clients both submit a move for the same turn.** In Tic-Tac-Toe, both read `turn == X`, both pass validation, one overwrites the other or the counters double-count. `place` is `synchronized`, so the second call sees the cell taken or the turn flipped and is rejected.",
+          "**Two requests for the same turn (a double click).** Unsynchronized, both read `turn == X` and pass validation, then one overwrites the other or the counters double-count. `place` is `synchronized` and takes the player's mark, so the second X request finds that it is now O's turn and is rejected, even for a different cell.",
           "**Check-then-act on game over.** Thread A wins and sets the state while thread B has just passed `state != IN_PROGRESS`. Both validation and update are inside the same critical section.",
           "**Queue corruption in Snakes and Ladders.** `ArrayDeque` is not thread-safe. Two concurrent `playTurn` calls could poll the same player or lose one. The whole turn is `synchronized`.",
           "**Visibility.** `status()` and `winner()` are also synchronized (or the fields would be volatile) so a reader thread sees the final state.",
-          "**Wrong player moves.** The game, not the caller, decides whose turn it is. Better still, `place` takes a player id and rejects mismatches, so a retry of an old request cannot move for the wrong player."
+          "**Wrong player moves.** The game, not the caller, decides whose turn it is; `place` only checks the caller's claim. `playTurn()` as written takes no identity, so a server must pass the requesting player and reject anyone who is not at the head of the queue. A move number also stops an old retry from being applied a round later."
         ] },
         { t: 'compare', title: 'Lock granularity: per game vs global', items: [
           { name: 'One lock per game instance (ours)', pros: ['Different games run fully in parallel', 'Tiny critical sections', 'Trivial to reason about'], cons: ['None worth mentioning; a turn is inherently serial'], useWhen: 'Always for a single game.' },
@@ -448,12 +452,12 @@ after game: game finished: X_WINS
       title: 'Follow-up questions',
       blocks: [
         { t: 'list', ordered: false, items: [
-          "**Now make it distributed (online multiplayer).** The game object becomes server-side state keyed by a game id; clients are thin and send intents (`roll`, `place(row, col)`) over WebSocket ([[realtime-comms]]); the server validates and broadcasts the new state to both players. Because a game has exactly one writer at a time, route all moves for a game id to the same server (consistent hashing on game id, see [[consistent-hashing]]), keep the live state in memory, and persist each move to a store (an append-only move list per game) so a crashed server can rebuild by replay. Make moves idempotent with a move number so a retried `place` is not applied twice. Matchmaking, spectators and leaderboards are separate services.",
+          "**Now make it distributed (online multiplayer).** The game object becomes server-side state keyed by a game id; clients are thin and send intents (`roll`, `place(row, col)`, with identity taken from the session) over WebSocket ([[realtime-comms]]); the server validates and broadcasts the new state to both players. Because a game has exactly one writer at a time, route all moves for a game id to the same server (consistent hashing on game id, see [[consistent-hashing]]), keep the live state in memory, and persist each move to a store (an append-only move list per game) so a crashed server can rebuild by replay. Make moves idempotent with a move number so a retried `place` is not applied twice. Matchmaking, spectators and leaderboards are separate services.",
           "**What if a ladder ends at the head of a snake?** We reject chains in `Board`. If the interviewer wants them, resolve repeatedly until a fixed point, but then you must also detect cycles (two cells pointing at each other) with a visited set or by validating the graph on construction.",
-          "**How do you guarantee the game terminates?** With `ExactFinish` and a random die it terminates with probability 1 but has no fixed bound; snakes can drag players back. For tests use `FixedDice`; for production add a turn limit if a draw rule is needed.",
+          "**How do you guarantee the game terminates?** With `ExactFinish`, a random die and a board where the last cell stays reachable, it terminates with probability 1 but has no fixed bound; snakes can drag players back. For tests use `FixedDice`; for production add a turn limit if a draw rule is needed.",
           "**How would you simulate a million games to estimate the average length?** Games are independent, so run them in parallel with a thread per core and a per-thread `Random`; the design already supports this because each game holds its own state.",
           "**Tic-Tac-Toe: why not just scan?** Scanning costs O(N) per move for the row, column and two diagonals, which is fine for N=3 and a good first answer. The counters give O(1) and are the natural answer when N is large or the engine is used inside a search that makes millions of moves.",
-          "**How would you build an unbeatable 3 by 3 opponent?** Minimax over at most 9 plies (under 9 factorial positions, far fewer with pruning). The `place`/undo pair is exactly the operation minimax needs; make undo cheap by reversing the counters.",
+          "**How would you build an unbeatable 3 by 3 opponent?** Minimax over at most 9 plies (at most 9! = 362,880 move sequences, fewer with alpha-beta pruning). The `place`/undo pair is exactly the operation minimax needs; make undo cheap by reversing the counters.",
           "**How do you test it?** Inject `FixedDice` and assert positions after each turn; test boundary cases: overshoot, landing on a snake head at the last-but-one cell, a jump to the last cell, a full board draw, and out-of-turn or repeated moves."
         ] }
       ]
@@ -478,21 +482,21 @@ after game: game finished: X_WINS
     'Model only what has state or behaviour: board cells are ints, and a snake and a ladder are one Jump record whose direction is the only difference.',
     'Inject the things that vary or are random: Dice, MoveRule (exact finish or bounce back) and TurnPolicy (extra turn on six); tests then use FixedDice.',
     'Validate the board at construction so chains, duplicate starts and impossible jumps never become infinite loops at runtime.',
-    'N by N Tic-Tac-Toe keeps a signed counter per row, column and the two diagonals; a win is any counter reaching magnitude N, which is O(1) per move and O(N) memory.',
+    'N by N Tic-Tac-Toe keeps a signed counter per row, column and the two diagonals; a win is any counter reaching magnitude N, which is O(1) per move with O(N) extra memory beside the grid.',
     'For K-in-a-row on a large board the counters no longer apply; scan outward from the last move in four directions instead.',
     'A turn must be atomic: validate and update inside one synchronized section, with one lock per game instance.',
     'Online multiplayer is the same game object as server-side state with a single writer per game id, idempotent move numbers and a persisted move log.'
   ],
   interviewQuestions: [
     { q: 'Design Snakes and Ladders so that rules such as overshoot handling and extra turns can change.', level: 'SDE-1/SDE-2', hint: 'Which decisions will a product manager change next month?', answer: ['Board with validated jumps (snake and ladder as one Jump), Player, Dice interface, game with a turn queue.', 'MoveRule (exact finish or bounce back) and TurnPolicy (extra turn on six) as strategies injected into the game.', 'Inject FixedDice for deterministic tests; keep playTurn synchronized and return an immutable TurnResult.'] },
-    { q: 'Make Tic-Tac-Toe win detection O(1) for an N by N board.', level: 'SDE-2', hint: 'What aggregate tells you a line is full of one player?', answer: ['Keep int tallies per row, per column and two for the diagonals, adding +1 for X and -1 for O on each move.', 'A line is won when its tally has absolute value N; a draw is moves == N squared.', 'Time O(1), memory O(N); explain that K-in-a-row variants need a directional scan from the last move.'] },
+    { q: 'Make Tic-Tac-Toe win detection O(1) for an N by N board.', level: 'SDE-2', hint: 'What aggregate tells you a line is full of one player?', answer: ['Keep int tallies per row, per column and two for the diagonals, adding +1 for X and -1 for O on each move.', 'A line is won when its tally has absolute value N; a draw is moves == N squared.', 'Time O(1), O(N) extra memory beside the grid; explain that K-in-a-row variants need a directional scan from the last move.'] },
     { q: 'Two players click at the same moment on the same Tic-Tac-Toe cell. What happens and how do you make it correct?', level: 'SDE-2', hint: 'Where must validation and update live?', answer: ['Without synchronisation both pass the occupancy check and counters are double-counted.', 'Validate-and-update inside one synchronized method (lock per game); the loser gets a rejected move.', 'Online, add a move number so retried requests are idempotent and the server authoritatively decides whose turn it is.'] },
     { q: 'How would you extend Tic-Tac-Toe to play against the computer?', level: 'SDE-2', hint: 'Which operation does a search need?', answer: ['Introduce a Player/strategy interface that chooses a cell given the game state.', 'For 3 by 3, minimax with alpha-beta pruning; it needs cheap place and undo, which the counters support by subtracting the sign.', 'For large boards use heuristics or Monte Carlo tree search and a depth limit.'] }
   ],
   quiz: [
     { q: 'On a 4 by 4 board X holds (0,0), (1,1), (2,2) and now plays (3,3). Which counter detects the win?', options: ['The row counter, tally 4', 'The anti-diagonal counter, tally -4', 'The main diagonal counter, tally +4', 'No counter; a full scan is required'], answer: 2, explain: 'Cells with row == col lie on the main diagonal, and each X adds +1, so four X marks give +4 = N. The anti-diagonal holds cells with row + col == N - 1 and is a separate counter.' },
     { q: 'Why do the signed counters never produce a false win when a row has two X and one O on a 3 by 3 board?', options: ['The tally is +1 (2 minus 1), and only +3 or -3 means a full line', 'The O is ignored', 'Counters reset on every move', 'The row is checked by scanning as well'], answer: 0, explain: 'Each O subtracts one, so a mixed line can never reach magnitude N; only an all-X line sums to +N and an all-O line to -N.' },
-    { q: 'You implement a six giving an extra turn by calling playTurn again from inside playTurn. What goes wrong?', options: ['Nothing; recursion is fine', 'A run of sixes recurses deeply and the winner/turn state can be corrupted mid-turn; requeue the player at the front instead', 'The dice becomes deterministic', 'The board rejects the jump'], answer: 1, explain: 'Re-entering mid-turn mixes two turns in one critical section and risks unbounded recursion. Putting the player at the front of the queue and returning a result per turn keeps each turn a single atomic unit.' },
+    { q: 'You implement a six giving an extra turn by calling playTurn again from inside playTurn. What goes wrong?', options: ['Nothing; recursion is fine', 'The current player is already off the queue, so the inner call moves the next player; requeue at the front instead', 'The dice becomes deterministic', 'The board rejects the jump'], answer: 1, explain: 'The loop polls the current player before rolling and requeues afterwards, so a nested playTurn takes whoever is next: the wrong player gets the bonus. It also recurses on a run of sixes. Putting the player at the front of the queue keeps one turn per call.' },
     { q: 'A board has a ladder 4 to 14 and a snake 14 to 2. A player lands on 4. What does a game that resolves jumps only once do, and what does one that resolves until stable do?', options: ['Both end on 14', 'Once: ends on 14. Until stable: ends on 2 (and could loop on a cycle)', 'Once: ends on 2. Until stable: ends on 14', 'Both end on 4'], answer: 1, explain: 'Single resolution stops at 14. Repeating until no jump applies reaches 2, and two jumps pointing at each other would loop forever. That is why the Board constructor rejects chains.' },
     { q: 'Which design makes unit-testing a full Snakes and Ladders game deterministic?', options: ['Seeding the global Random in a static block', 'Calling Thread.sleep between turns', 'Running the game 1000 times and averaging', 'Injecting a Dice interface and using FixedDice in tests'], answer: 3, explain: 'Injection gives the test complete control of every roll, so positions can be asserted exactly. Global seeds couple tests to call order, and repeated runs only give statistical confidence.' }
   ],
@@ -501,10 +505,15 @@ after game: game finished: X_WINS
     { front: 'Rules to inject in Snakes and Ladders', back: 'Dice (count, randomness), MoveRule (exact finish or bounce back) and TurnPolicy (extra turn on six).' },
     { front: 'Why validate the board at construction?', back: 'Chained or cyclic jumps and duplicate starts cause wrong results or infinite loops later; fail fast instead.' },
     { front: 'O(1) Tic-Tac-Toe win check', back: 'Keep signed tallies per row, column and both diagonals (+1 X, -1 O); a win is a tally with absolute value N.' },
-    { front: 'Cost of the counter approach', back: 'O(1) time per move and O(N) memory, versus O(N) per move to rescan lines.' },
+    { front: 'Cost of the counter approach', back: 'O(1) time per move and O(N) extra memory (the grid is still N by N), versus O(N) per move to rescan lines.' },
     { front: 'When do the counters fail?', back: 'K-in-a-row on a larger board: a win is a partial line, so scan outward from the last move in four directions.' },
     { front: 'Why is a turn synchronized?', back: 'Validate-and-update must be one atomic step, otherwise two moves can interleave and corrupt the queue or counters; one lock per game.' },
     { front: 'How is online multiplayer modelled?', back: 'Server-side authoritative game state, one writer per game id, idempotent move numbers, persisted move log, state pushed over WebSocket.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'ArrayDeque (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/ArrayDeque.html', supports: 'ArrayDeque is not thread-safe without external synchronization.' },
+    { title: 'JLS 17, chapter 17: Threads and Locks', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'Unlocking a monitor happens-before later locking of it, and a volatile write happens-before later reads.' },
   ],
   resources: [
     { title: 'Strategy pattern', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'The pattern behind MoveRule and TurnPolicy: swap rules without touching the loop.', free: true },

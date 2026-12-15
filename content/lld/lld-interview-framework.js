@@ -492,8 +492,8 @@ void neverExceedsMaxUsesUnderContention() throws Exception {
     { front: 'What to say if the interviewer says "you decide"?', back: 'State the simplest sensible assumption aloud (for example single JVM, in-memory, integer paise) and note where it could change.' }
   ],
   resources: [
-    { title: 'Hello Interview: Low-Level Design in a Hurry', url: 'https://www.hellointerview.com/learn/low-level-design/in-a-hurry/introduction', type: 'article', author: 'Hello Interview', why: 'A practitioner delivery framework for LLD rounds; compare its steps with the eight here and keep what suits you.', free: true },
     { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Quick reference to confirm which pattern fits a smell and to recall class structure under time pressure.', free: true },
+    { title: 'Hello Interview: Low-Level Design in a Hurry', url: 'https://www.hellointerview.com/learn/low-level-design/in-a-hurry/introduction', type: 'article', author: 'Hello Interview', why: 'A practitioner delivery framework for LLD rounds; compare its steps with the eight here and keep what suits you.', free: true },
     { title: 'Uncle Bob: The Single Responsibility Principle', url: 'https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html', type: 'article', author: 'Robert C. Martin', why: 'Use it as the review lens when you check your class diagram for god classes.', free: true },
     { title: 'Java Concurrency in Practice', url: 'https://jcip.net/', type: 'book', author: 'Brian Goetz et al.', why: 'Reference for the concurrency step: thread safety, immutability and safe publication.', free: false }
   ]

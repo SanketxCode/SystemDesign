@@ -38,7 +38,7 @@ SDH.addTopic({
         ] },
         { t: 'h', text: 'Functional requirements' },
         { t: 'list', ordered: true, items: [
-          "`put(key, value)` and `put(key, value, ttlMillis)`.",
+          "`put(key, value)`, `put(key, value, ttlMillis)` and `putIfAbsent`.",
           "`get(key)` returns empty for missing or expired keys.",
           "`delete(key)` returns whether a live key was removed.",
           "Expired keys are removed lazily on access and proactively by a background sweeper.",
@@ -47,10 +47,10 @@ SDH.addTopic({
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
-          "O(1) average get, put and delete.",
+          "O(1) average get, delete and put without TTL; a put with TTL also costs O(log n) amortised to schedule the expiry.",
           "Thread-safe; an overwrite must never be undone by the old value's expiry timer.",
           "Injected clock for deterministic tests; clean shutdown of the sweeper thread.",
-          "Bounded memory: capacity eviction plus timely expiry."
+          "Bounded memory: capacity eviction plus timely expiry, and the expiry queue must not grow without limit either."
         ] },
         { t: 'h', text: 'Out of scope' },
         { t: 'list', ordered: false, items: ["Networking and protocol, replication, clustering, rich data types, pub/sub, and full ACID isolation levels. Replication and sharding appear in the follow-ups."] }
@@ -106,7 +106,7 @@ SDH.addTopic({
       blocks: [
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
           ['Strategy / interface ([[patterns-behavioral]])', '`KeyValueStore` interface; clock as `LongSupplier`', 'Swap in-memory for persistent or sharded stores; deterministic time in tests.', 'Concrete class used everywhere; `System.currentTimeMillis()` inline.'],
-          ['Command (buffered operations)', '`Tx` pending map of puts and delete tombstones', 'Writes are recorded, then applied together or dropped.', 'Writing straight to the store and trying to undo: undo logic for every operation.'],
+          ['Unit of work (buffered writes)', '`Tx` pending map of puts and delete tombstones', 'Writes are recorded, then applied together or dropped.', 'Writing straight to the store and trying to undo: undo logic for every operation.'],
           ['Producer / consumer', '`DelayQueue` feeding one sweeper', 'Expiry becomes a time-ordered queue; the thread sleeps until the head is due.', 'Scanning the whole map every second: O(n) per sweep, wakes for nothing.'],
           ['Immutable value object', '`Entry` record', 'Safe publication, identity by version for conditional removal.', 'Mutable entry with a setTtl method: races with expiry.'],
           ['Decorator (extension)', 'A `WalStore` wrapping any `KeyValueStore`', 'Adds durability without changing the core.', 'Writing log code inside the core map operations.']
@@ -115,7 +115,7 @@ SDH.addTopic({
         { t: 'compare', title: 'How do expired keys leave memory?', items: [
           { name: 'Lazy only (check on access)', pros: ['No threads, zero overhead for unread keys', 'Always correct for readers'], cons: ['Unread expired keys occupy memory forever until evicted'], useWhen: 'Small stores, or as the correctness base underneath anything else.' },
           { name: 'Periodic full scan', pros: ['Simple to write'], cons: ['O(n) per scan under the lock; latency spikes; wasted work when nothing expires'], useWhen: 'Rarely; tiny stores.' },
-          { name: 'DelayQueue + sweeper (ours)', pros: ['Wakes exactly when the earliest entry is due', 'O(log n) per scheduled expiry; no scanning'], cons: ['Extra memory per TTL entry; stale tasks remain after overwrite until they fire', 'One more thread to manage and stop'], useWhen: 'Default for per-key TTL with precise reclamation.' },
+          { name: 'DelayQueue + sweeper (ours)', pros: ['Wakes exactly when the earliest entry is due', 'O(log n) per scheduled expiry; no scanning'], cons: ['Extra memory per TTL entry; stale tasks remain after overwrite until they fire or the queue is rebuilt', 'One more thread to manage and stop'], useWhen: 'Default for per-key TTL with precise reclamation.' },
           { name: 'Sampling (Redis-style)', pros: ['Bounded work per cycle, no per-key task', 'Self-adjusts: repeats if many sampled keys were expired'], cons: ['Probabilistic; some dead keys linger'], useWhen: 'Millions of keys where a per-key queue would cost too much memory.' }
         ] }
       ]
@@ -145,7 +145,8 @@ interface Transaction<K, V> {
 
 interface KeyValueStore<K, V> extends AutoCloseable {
     void put(K key, V value);
-    void put(K key, V value, long ttlMillis);
+    void put(K key, V value, long ttlMillis);       // ttlMillis <= 0 means never expires
+    boolean putIfAbsent(K key, V value, long ttlMillis);
     Optional<V> get(K key);
     boolean delete(K key);
     int size();                    // raw count, may include expired entries not yet swept
@@ -198,13 +199,45 @@ class ExpiryTask<K> implements Delayed {
     @Override public void put(K key, V value) { put(key, value, 0); }
 
     @Override public void put(K key, V value, long ttlMillis) {
-        long now = clock.getAsLong();
-        long expiresAt = ttlMillis > 0 ? now + ttlMillis : Long.MAX_VALUE;
-        Entry<V> entry = new Entry<>(value, expiresAt, versions.incrementAndGet());
         lock.lock();
-        try { map.put(key, entry); } finally { lock.unlock(); }
-        if (ttlMillis > 0) expiries.add(new ExpiryTask<>(key, entry.version(), expiresAt, clock));
+        try { write(key, value, ttlMillis); } finally { lock.unlock(); }
     }
+
+    /** Check and write under one lock: callers cannot do this safely with get() then put(). */
+    @Override public boolean putIfAbsent(K key, V value, long ttlMillis) {
+        lock.lock();
+        try {
+            Entry<V> e = map.get(key);
+            if (e != null && !e.expired(clock.getAsLong())) return false;
+            write(key, value, ttlMillis);
+            return true;
+        } finally { lock.unlock(); }
+    }
+
+    private void write(K key, V value, long ttlMillis) {   // caller holds the lock
+        long now = clock.getAsLong();
+        long expiresAt = Long.MAX_VALUE;
+        if (ttlMillis > 0 && ttlMillis < Long.MAX_VALUE - now) expiresAt = now + ttlMillis;   // no overflow
+        Entry<V> entry = new Entry<>(value, expiresAt, versions.incrementAndGet());
+        map.put(key, entry);
+        if (expiresAt != Long.MAX_VALUE) {
+            expiries.add(new ExpiryTask<>(key, entry.version(), expiresAt, clock));
+            if (expiries.size() > 2L * map.size() + 16) rebuildExpiries();
+        }
+    }
+
+    /** Overwrites, deletes and evictions leave dead tasks behind. Rebuilding keeps the queue O(entries). */
+    private void rebuildExpiries() {
+        expiries.clear();
+        for (Map.Entry<K, Entry<V>> e : map.entrySet()) {   // iterating does not change access order
+            Entry<V> v = e.getValue();
+            if (v.expiresAtMillis() != Long.MAX_VALUE) {
+                expiries.add(new ExpiryTask<>(e.getKey(), v.version(), v.expiresAtMillis(), clock));
+            }
+        }
+    }
+
+    int pendingExpiryTasks() { return expiries.size(); }
 
     @Override public Optional<V> get(K key) {
         lock.lock();
@@ -245,15 +278,12 @@ class ExpiryTask<K> implements Delayed {
         }
     }
 
-    /** Applies a transaction's buffered writes as one atomic step with respect to other callers. */
+    /** Applies a transaction's buffered writes as one atomic step. Committed values carry no TTL. */
     void applyAll(Map<K, Optional<V>> writes) {
         lock.lock();
         try {
-            for (Map.Entry<K, Optional<V>> w : writes.entrySet()) {
-                if (w.getValue().isPresent())
-                    map.put(w.getKey(), new Entry<>(w.getValue().get(), Long.MAX_VALUE, versions.incrementAndGet()));
-                else map.remove(w.getKey());
-            }
+            writes.forEach((k, v) -> { if (v.isEmpty()) map.remove(k); });   // free room before adding
+            writes.forEach((k, v) -> v.ifPresent(value -> write(k, value, 0)));
         } finally { lock.unlock(); }
     }
 
@@ -337,8 +367,9 @@ size after sweep: 1, session=Optional[refreshed]
         { t: 'h', text: 'Decisions worth saying out loud' },
         { t: 'list', ordered: false, items: [
           "**Expiry is checked with the injected clock on read**, not by trusting that the sweeper already ran. The sweeper is an optimisation.",
-          "**The sweeper removes only if the version matches**, so an overwrite is never undone by an older timer. Stale tasks stay in the queue until their time, which costs a little memory; the alternative (removing the old task on overwrite) needs O(n) removal from a heap.",
-          "**`put` adds to the DelayQueue outside the map lock.** `DelayQueue` is itself thread-safe; keeping it out of the critical section shortens the lock.",
+          "**The sweeper removes only if the version matches**, so an overwrite is never undone by an older timer. Stale tasks stay in the queue until their time or the next rebuild; the alternative (removing the old task on each overwrite) needs O(n) removal from a heap.",
+          "**The expiry queue is rebuilt when it outgrows the map.** Otherwise a key refreshed thousands of times with a long TTL would keep one dead task per write, and capacity would not bound memory. The rebuild is O(n log n) but happens only after at least n writes, so it is O(log n) amortised.",
+          "**Eviction ignores expiry.** At capacity a live key can be evicted while a dead, unswept one stays for a moment.",
           "**Transactions buffer.** Nothing touches shared state before `commit`, so rollback is just clearing a map, and a crash before commit loses nothing.",
           "**`LinkedHashMap` for recency** is a deliberate shortcut; [[lld-lru-cache]] shows the hand-built list and the pluggable policy."
         ] }
@@ -386,7 +417,7 @@ size after sweep: 1, session=Optional[refreshed]
           ['Sharding for more throughput', 'A `ShardedStore` implementing the interface and routing by `hash(key) % n` to N independent stores.', 'Each shard.']
         ], caption: 'Open/Closed: decorators and extracted strategies.' },
         { t: 'h', text: 'Persistence: write-ahead log and snapshots' },
-        { t: 'p', text: "A **write-ahead log (WAL)** appends every mutation (`PUT k v expiresAt`, `DEL k`) to a file *before* applying it in memory. On restart, replay the log to rebuild the map, skipping entries whose absolute expiry has passed (this is why we store `expiresAt`, not a relative TTL). The log grows forever, so periodically write a **snapshot** of the whole map and truncate the log up to that point; recovery is then 'load snapshot, replay the tail'. The key design choice is when to `fsync`: every write (durable, slow), every second (lose up to a second on a crash), or never (rely on the OS and replication). This is the model behind Redis AOF plus RDB. See [[b-tree-vs-lsm]] for how databases use the same log-first idea." },
+        { t: 'p', text: "A **write-ahead log (WAL)** appends every mutation (`PUT k v expiresAt`, `DEL k`) to a file *before* applying it in memory. The log order must match the apply order, so both happen under the same lock, and a decorator needs its own lock around the pair. On restart, replay the log to rebuild the map, skipping entries whose absolute expiry has passed (this is why we store `expiresAt`, not a relative TTL). The log grows forever, so periodically write a **snapshot** of the whole map and truncate the log up to that point; recovery is then 'load snapshot, replay the tail'. The key design choice is when to `fsync`: every write (durable, slow), every second (lose up to a second on a crash), or never (rely on the OS and replication). Redis offers the same pairing (an append-only file, with `always`, `everysec` and `no` fsync policies, plus RDB snapshots), though it logs commands as it executes them and so is not a strict write-ahead log. See [[b-tree-vs-lsm]] for how databases use the same log-first idea." },
         { t: 'callout', kind: 'sde2', text: "Transactions on top of a WAL: write one `BEGIN ... COMMIT` group record, so recovery applies a transaction entirely or not at all (an unterminated group at the end of the log is discarded)." }
       ]
     },
@@ -396,14 +427,15 @@ size after sweep: 1, session=Optional[refreshed]
       blocks: [
         { t: 'list', ordered: false, items: [
           "**Stale timer deletes a fresh value.** Covered by the version check. Without it, overwrite and expiry race even in a single thread.",
-          "**Check-then-act in the caller.** `if (store.get(k).isEmpty()) store.put(k, v)` is two operations; two threads both pass. Provide `putIfAbsent` or `compute` inside the store under the lock, or use a transaction with conflict detection.",
+          "**Check-then-act in the caller.** `if (store.get(k).isEmpty()) store.put(k, v)` is two operations; two threads both pass. Use `putIfAbsent`, which checks and writes under one lock. General read-modify-write needs a `compute` method or a transaction with conflict detection.",
           "**Lazy delete on read.** If `get` used a read lock and then removed the expired entry, it would mutate under a read lock. In this design `get` is already exclusive because it reorders the LRU list.",
           "**Sweeper versus writers.** Both take the same lock, so a removal and an overwrite cannot interleave; the version decides who wins.",
+          "**Wall clock jumps.** TTLs measured with `System.currentTimeMillis` shift if the clock is corrected. A purely in-memory store can use a monotonic `System.nanoTime` source; persisted expiry times need wall-clock values.",
           "**Shutdown.** Interrupting the sweeper in `close()` ends `take()`. Make it a daemon so a forgotten `close` does not block JVM exit.",
           "**Transaction commit atomicity.** `applyAll` holds the lock for the whole batch, so other threads see all of a transaction or none of it. Two transactions that both read `x` and write `x` still lose an update (last writer wins). Real isolation needs versions: record the version of each key read and fail commit if any changed (optimistic concurrency control)."
         ] },
         { t: 'compare', title: 'Locking strategies for the map', items: [
-          { name: 'One ReentrantLock (ours)', pros: ['Obviously correct, including LRU order and transactions', 'Critical sections are tiny'], cons: ['All operations serialise; one core of throughput'], useWhen: 'Default; thousands to hundreds of thousands of ops per second.' },
+          { name: 'One ReentrantLock (ours)', pros: ['Obviously correct, including LRU order and transactions', 'Critical sections are tiny'], cons: ['All operations serialise; one core of throughput'], useWhen: 'Default, until profiling shows lock contention.' },
           { name: 'ConcurrentHashMap + per-key atomics (compute, merge)', pros: ['Reads scale; writes to different keys proceed in parallel', 'Per-key atomic read-modify-write for free'], cons: ['No built-in LRU order; capacity eviction needs a second structure and approximation', 'Multi-key transactions need extra locking'], useWhen: 'Read-heavy workloads without strict capacity ordering.' },
           { name: 'Striped: N shards each with its own lock and map', pros: ['Near-linear scaling with shards', 'Same code per shard'], cons: ['LRU and capacity become per shard; cross-shard transactions need ordered multi-lock acquisition or two-phase locking'], useWhen: 'High contention. Acquire shard locks in index order to avoid deadlock.' },
           { name: 'Single-threaded event loop (Redis model)', pros: ['No locks at all; every command is atomic', 'Multi-key transactions are trivial'], cons: ['One slow command blocks everyone; scale out by sharding processes'], useWhen: 'When throughput per core is enough and atomicity matters more than parallelism.' }
@@ -415,9 +447,9 @@ size after sweep: 1, session=Optional[refreshed]
       title: 'Follow-up questions',
       blocks: [
         { t: 'list', ordered: false, items: [
-          "**Now make it distributed.** Partition keys across nodes with [[consistent-hashing]] so adding a node moves only a fraction of the keys; each node runs this single-node store. For availability, replicate each partition (leader plus followers, asynchronous or quorum, see [[replication]]), and decide the consistency level: reads from the leader are linearizable, follower reads are stale. A client library or proxy routes by key. Transactions across shards need two-phase commit or are restricted to keys on one shard (Redis Cluster uses hash tags to co-locate keys). TTL must be an absolute expiry timestamp replicated with the write, so every replica expires the same key, and replicas rely on the leader's explicit delete or on loosely synchronised clocks. This is essentially [[distributed-cache]].",
-          "**Why a DelayQueue instead of a scheduled executor per key?** One thread and one heap versus a task object and timer registration per key; but both are O(log n) per insert. A hashed timing wheel makes insert and expiry O(1) and is the choice for millions of timers.",
-          "**What if millions of keys expire at the same instant?** The sweeper holds the lock for each removal separately, so readers interleave. Add jitter to TTLs at the caller to avoid synchronised expiry (the same idea as cache avalanche prevention).",
+          "**Now make it distributed.** Partition keys across nodes with [[consistent-hashing]] so adding a node moves only a fraction of the keys; each node runs this single-node store. For availability, replicate each partition (leader plus followers, asynchronous or quorum, see [[replication]]), and decide the consistency level: follower reads can be stale, and with asynchronous replication a failover can lose acknowledged writes, so reading from the leader alone does not guarantee linearizability. A client library or proxy routes by key. Transactions across shards need two-phase commit or are restricted to keys on one shard (Redis Cluster uses hash tags to co-locate keys). TTL must be an absolute expiry timestamp replicated with the write, so every replica expires the same key, and replicas rely on the leader's explicit delete (what Redis does) or on loosely synchronised clocks. This is essentially [[distributed-cache]].",
+          "**Why a DelayQueue instead of a `ScheduledThreadPoolExecutor` task per key?** The cost per insert is similar. The executor adds a future you can cancel, but by default a cancelled task stays queued until its delay ends unless you call `setRemoveOnCancelPolicy(true)`. A timing wheel makes scheduling O(1) and suits millions of timers.",
+          "**What if millions of keys expire at the same instant?** The sweeper takes the lock separately for each removal, so readers interleave. Add jitter to TTLs at the caller to avoid synchronised expiry (the same idea as cache avalanche prevention).",
           "**How do you add `incr` atomically?** A method that does read-modify-write under the lock, or `ConcurrentHashMap.compute`. Exposing get then put to callers cannot be atomic.",
           "**How would you implement snapshot isolation for readers?** Copy-on-write or MVCC: each write creates a new version; a transaction reads the newest version at its start timestamp. See [[isolation-levels-mvcc]].",
           "**What should happen at the capacity limit: evict or reject?** A cache evicts; a store of record must reject writes (return an error) rather than silently dropping data. Make it a policy.",
@@ -471,7 +503,7 @@ size after sweep: 1, session=Optional[refreshed]
     { front: 'Why does get need exclusive access with LRU?', back: 'It reorders recency (a write); a shared read lock would let readers corrupt the order.' },
     { front: 'Transaction buffer design', back: 'Local map of puts and tombstones for deletes; reads check it first; commit applies all under one lock; rollback clears it.' },
     { front: 'What does a WAL record about TTL?', back: 'The absolute expiry timestamp, so replay after downtime drops already-expired keys.' },
-    { front: 'Redis-style expiry', back: 'Passive on access plus active sampling of keys with TTL each cycle, repeating if many sampled keys were expired.' },
+    { front: 'Redis-style expiry', back: 'Passive on access, plus periodically testing a random sample of keys that have a TTL and deleting the expired ones.' },
     { front: 'Cache versus store at capacity', back: 'A cache evicts (LRU); a store of record rejects writes rather than dropping data.' }
   ],
   resources: [
@@ -479,5 +511,13 @@ size after sweep: 1, session=Optional[refreshed]
     { title: 'Redis EXPIRE: how Redis expires keys', url: 'https://redis.io/docs/latest/commands/expire/', type: 'docs', author: 'Redis', why: 'Authoritative description of passive plus active expiry and replication of TTLs.', free: true },
     { title: 'LinkedHashMap (Java 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html', type: 'docs', author: 'Oracle', why: 'accessOrder and removeEldestEntry, the basis of the capacity eviction here, and its thread-safety warning.', free: true },
     { title: 'Caffeine: Design of the cache', url: 'https://github.com/ben-manes/caffeine/wiki/Design', type: 'repo', author: 'Ben Manes', why: 'Production solution for concurrent bounded caches with timer wheels for expiry.', free: true }
-  ]
+  ],
+  sources: [
+    { title: 'Java SE 17 API: DelayQueue', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/DelayQueue.html', supports: 'take() waits until the head delay has expired; size counts unexpired elements too, and remove works on them.' },
+    { title: 'Java SE 17 API: LinkedHashMap', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html', supports: 'In access order, get is a structural modification and the map needs external synchronization; removeEldestEntry drives eviction.' },
+    { title: 'Java SE 17 API: ScheduledThreadPoolExecutor', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ScheduledThreadPoolExecutor.html', supports: 'Cancelled tasks stay queued until their delay elapses unless the remove-on-cancel policy is enabled.' },
+    { title: 'Redis documentation: EXPIRE', url: 'https://redis.io/docs/latest/commands/expire/', supports: 'Redis expires keys passively and by random sampling, stores absolute expiry times, and sends DEL to replicas.' },
+    { title: 'Redis documentation: Persistence', url: 'https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/', supports: 'AOF and RDB, and the three appendfsync policies with their data-loss trade-offs.' }
+  ],
+  checked: '2026-12-13'
 });

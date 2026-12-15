@@ -32,7 +32,7 @@ SDH.addTopic({
           ["Functional", "Filter unsafe or blocked suggestions", "Offensive, legally restricted, or private (PII) queries must never be suggested."],
           ["Functional", "Language and locale aware", "Prefix `ca` suggests different completions in en-US and es-MX."],
           ["Functional", "Optional personalization", "Blend a user's recent searches with global popularity."],
-          ["Non-functional", "Latency: server p99 under 10 ms, end to end under 100 ms from keystroke", "Network round trip dominates; client and CDN caching are part of the design."],
+          ["Non-functional", "Latency: server p99 under 10 ms; under 100 ms from sending the request (after the debounce pause) to the list appearing", "Network round trip dominates; client and CDN caching are part of the design."],
           ["Non-functional", "High availability (99.99%)", "Typeahead failure must degrade silently: the search box still works."],
           ["Non-functional", "Scale to hundreds of thousands of requests per second at peak", "Fixed in the estimation."],
           ["Non-functional", "Eventual consistency is fine", "A suggestion list that is minutes or hours stale is acceptable; wrong or unsafe is not."],
@@ -75,7 +75,7 @@ SDH.addTopic({
           { label: "Prefix index memory", expr: "4e8 x 120 B", result: "~48 GB" },
           { label: "Total serving data", expr: "48 GB + 4 GB", result: "~52 GB (fits on one large-memory machine, but we shard for throughput and failure isolation)" },
           { label: "Redis shards at ~20 GB usable each", expr: "52 GB / 20 GB", result: "3 -> use 4 shards, each with 2 replicas (12 instances)" },
-          { label: "Origin read load per shard (primary + replicas)", expr: "70,000 / 4", result: "~17,500 /s per shard (well below ~100k ops/s per Redis instance)" },
+          { label: "Origin read load per shard (primary + replicas)", expr: "70,000 / 4", result: "~17,500 /s per shard (well below an assumed ~100k simple ops/s per Redis instance; benchmark it)" },
           { label: "Search events logged per second (avg)", expr: "1e9 / 86,400", result: "~11,600 /s" },
           { label: "Log volume per day (200 B per event)", expr: "1e9 x 200 B", result: "200 GB/day" },
           { label: "Log volume per year", expr: "200 GB x 365", result: "~73 TB/year of raw logs (columnar compression shrinks this several times)" }
@@ -97,13 +97,13 @@ SDH.addTopic({
       title: "API design",
       blocks: [
         { t: "h", text: "Suggest endpoint" },
-        { t: "code", lang: "text", code: "GET /v1/suggest?q=how%20to&limit=10&lang=en&region=US HTTP/1.1\nHost: suggest.example.com\nAccept: application/json\nAuthorization: Bearer <token>        (optional; enables personalization)\n\nHTTP/1.1 200 OK\nCache-Control: public, max-age=300     (non-personalized responses)\nETag: \"v20240501T0900-3f9a\"\nVary: Accept-Encoding\n\n{\n  \"query\": \"how to\",\n  \"suggestions\": [\n    { \"text\": \"how to tie a tie\" },\n    { \"text\": \"how to lose weight\" },\n    { \"text\": \"how to screenshot on mac\" }\n  ],\n  \"version\": \"20240501T0900\"\n}", caption: "Read API. Responses are tiny and, for non-personalized requests, identical for everyone, which makes them cacheable by the CDN." },
+        { t: "code", lang: "text", code: "GET /v1/suggest?q=how%20to&limit=10&lang=en&region=US HTTP/1.1\nHost: suggest.example.com\nAccept: application/json\n\nHTTP/1.1 200 OK\nCache-Control: public, max-age=300     (non-personalized responses)\nETag: \"v20240501T0900-3f9a\"\nVary: Accept-Encoding\n\n{\n  \"query\": \"how to\",\n  \"suggestions\": [\n    { \"text\": \"how to tie a tie\" },\n    { \"text\": \"how to lose weight\" },\n    { \"text\": \"how to screenshot on mac\" }\n  ],\n  \"version\": \"20240501T0900\"\n}", caption: "Read API. Responses are tiny and, for non-personalized requests, identical for everyone, which makes them cacheable by the CDN." },
         { t: "list", ordered: false, items: [
           "**Normalisation is part of the contract.** The server lowercases, trims, collapses whitespace and applies Unicode normalisation (NFKC) to `q` before lookup; the client should send the same canonical form so that cache keys match. Maximum `q` length 100 characters; longer returns 400 or an empty list.",
-          "**Empty and short prefixes.** An empty `q` returns trending queries (or the user's recents); one-character prefixes are served from a very hot cache.",
+          "**Empty and short prefixes.** An empty `q` returns trending queries (the client shows the user's recents itself); one-character prefixes are served from a very hot cache.",
           "**Caching headers.** Global (non-personalized) responses use `Cache-Control: public, max-age=300` plus `ETag`; the client may revalidate with `If-None-Match` and receive `304`. Personalized responses use `private`, or better, only the personalized *part* is merged on the client (see deep dive 3).",
           "**Errors and degradation.** There is no useful error for typeahead: on failure or timeout return `200` with an empty list or `204`, marked `Cache-Control: no-store` so the CDN does not cache the empty answer, and let the client keep the previous suggestions. 429 with `Retry-After` if a client exceeds its budget (for example 20 requests per second), enforced at the edge ([[rate-limiting-algorithms]]). No pagination: the list is capped at 10.",
-          "**Auth.** Optional bearer token for personalization; anonymous requests are fully supported."
+          "**Auth.** The global suggest call needs none. A user's recents come from a separate authenticated endpoint, `GET /v1/me/recents`, answered with `Cache-Control: private`. Never merge personal data into a `public` response: the CDN would hand one user's history to another."
         ] },
         { t: "h", text: "Event ingestion (write side)" },
         { t: "code", lang: "json", code: "POST /v1/events\n{\n  \"events\": [\n    { \"type\": \"search_submitted\", \"q\": \"how to tie a tie\", \"ts\": 1714558500123, \"lang\": \"en\", \"region\": \"US\", \"session\": \"s_77\" },\n    { \"type\": \"suggestion_clicked\", \"prefix\": \"how to\", \"q\": \"how to tie a tie\", \"position\": 0, \"ts\": 1714558500456 }\n  ]\n}\n\n202 Accepted", caption: "Batched client beacons or, more commonly, search-service logs. Events go straight to a log stream; the endpoint returns 202 immediately." },
@@ -183,7 +183,7 @@ SDH.addTopic({
           { from: "cdn", to: "lb", label: "miss" },
           { from: "lb", to: "api" },
           { from: "api", to: "idx", label: "1 key lookup" },
-          { from: "api", to: "usr", label: "recents (optional)", dashed: true },
+          { from: "api", to: "usr", label: "recents sync (private)", dashed: true },
           { from: "u", to: "log", label: "search submitted", dashed: true },
           { from: "log", to: "k", dashed: true },
           { from: "k", to: "str" },
@@ -201,12 +201,14 @@ SDH.addTopic({
           { from: "s", to: "s", text: "normalise 'app', pick shard = hash(en:app)" },
           { from: "s", to: "i", text: "GET sug:en:app" },
           { from: "i", to: "s", text: "[id12, id7, id99, ...] + scores", dashed: true },
-          { from: "s", to: "u", text: "(logged-in) fetch recents matching 'app'", dashed: true },
-          { from: "s", to: "s", text: "resolve ids, drop blocklisted, merge recents, cut to 10" },
+                    { from: "s", to: "s", text: "resolve ids, drop blocklisted, cut to 10" },
           { from: "s", to: "c", text: "200 JSON + Cache-Control", dashed: true },
-          { from: "c", to: "b", text: "list rendered in dropdown", dashed: true }
+          { from: "c", to: "b", text: "list returned", dashed: true },
+          { from: "b", to: "s", text: "once per session: GET /v1/me/recents (private, not CDN cached)", dashed: true },
+          { from: "s", to: "u", text: "read this user's recents", dashed: true },
+          { from: "b", to: "b", text: "merge matching local recents above the global list and render" }
         ] },
-        { t: "p", text: "Narration. The client already removed most requests: debouncing and a local prefix cache. The CDN removes another large share because the response for `app` is the same for everyone. On a miss, the service does one in-memory key lookup, a dictionary resolution, a runtime blocklist filter and optional personalization, then returns a small JSON. Nothing in this path touches a database, does a scan, or ranks anything." },
+        { t: "p", text: "Narration. The client already removed most requests: debouncing and a local prefix cache. The CDN removes another large share because the response for `app` is the same for everyone. On a miss, the service does one in-memory key lookup, a dictionary resolution and a runtime blocklist filter, then returns a small JSON; the client merges in the user's recents. Nothing in this path touches a database, does a scan, or ranks anything." },
         { t: "h", text: "Core flow 2: from searches to suggestions" },
         { t: "sequence", caption: "The update path: logs, aggregation, build, and atomic publish.", actors: [{ id: "s", label: "Search service" }, { id: "k", label: "Kafka" }, { id: "w", label: "Stream job" }, { id: "b", label: "Batch builder" }, { id: "i", label: "Prefix index" }], steps: [
           { from: "s", to: "k", text: "publish search_submitted events", note: "async; never blocks the search request" },
@@ -287,7 +289,7 @@ SDH.addTopic({
           ["Keystroke to request sent", "0 to 150 ms (debounce, deliberate)", "Debounce 100 to 150 ms; cancel in-flight requests when a new keystroke arrives; do not send for prefixes already cached."],
           ["Network round trip to nearest edge", "20 to 50 ms", "Edge servers or a CDN close to users; HTTP/2 or HTTP/3 with connection reuse and TLS session resumption to avoid handshakes ([[http-evolution]], [[tcp-udp]])."],
           ["Edge cache lookup", "1 to 2 ms", "Cache key normalised: `/suggest?q=<canonical>&lang=&region=`; strip irrelevant query parameters."],
-          ["Suggest service (miss)", "2 to 5 ms", "Stateless; one Redis lookup (about 0.3 to 1 ms in-AZ), dictionary lookups from local memory, filter, serialise."],
+          ["Suggest service (miss)", "2 to 5 ms", "Stateless; one Redis lookup (budget about 1 ms within a zone), dictionary lookups from local memory, filter, serialise."],
           ["Render", "5 to 10 ms", "Small payload (under 1 KB), gzip or brotli."]
         ], caption: "Latency budget for an interactive feel. Debounce time is deliberately not counted in the server's p99." },
         { t: "h", text: "Caching, layer by layer" },
@@ -449,10 +451,20 @@ SDH.addTopic({
     { front: "Memory estimate for 100M queries?", back: "About 400M prefix entries at ~120 B plus a ~4 GB dictionary, roughly 52 GB: fits in RAM; shard for throughput and isolation, not capacity." }
   ],
   resources: [
-    { title: "ByteByteGo: Design a search autocomplete system", url: "https://bytebytego.com/courses/system-design-interview/design-a-search-autocomplete-system", type: "course", author: "Alex Xu", why: "A well-known walkthrough of the trie with cached top-K and the data gathering service; compare its choices with the prefix-map design here.", free: false },
-    { title: "Elasticsearch suggesters", url: "https://www.elastic.co/guide/en/elasticsearch/reference/current/search-suggesters.html", type: "docs", author: "Elastic", why: "How a production search engine implements completion suggestions with FST structures, a useful contrast to a custom prefix index.", free: true },
+    { title: "How Google autocomplete predictions work", url: "https://support.google.com/websearch/answer/7368877?hl=en", type: "docs", author: "Google", why: "What a real product feeds into its predictions (real searches, language, location, trends) and how policy violations are removed.", free: true },
+    { title: "Elasticsearch suggesters", url: "https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-suggesters", type: "docs", author: "Elastic", why: "How a production search engine serves completion suggestions from an in-memory structure, a useful contrast to a custom prefix index.", free: true },
     { title: "Redis sorted sets", url: "https://redis.io/docs/latest/develop/data-types/sorted-sets/", type: "docs", author: "Redis", why: "The data type behind simple top-K serving and leaderboards; know how score ordering and ZRANGE would serve a prefix key.", free: true },
     { title: "Trie (Wikipedia)", url: "https://en.wikipedia.org/wiki/Trie", type: "article", author: "Wikipedia", why: "Beginner-friendly definition and variants (radix trees, compressed tries) and their space trade-offs.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "How Google autocomplete predictions work", url: "https://support.google.com/websearch/answer/7368877?hl=en", supports: "Predictions come from real searches with language, location and trend signals; policy-violating ones are blocked or removed" },
+    { title: "Elasticsearch suggesters", url: "https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-suggesters", supports: "Completion suggester uses a heap-resident structure that is fast to query, costly to build, and supports weights" },
+    { title: "Lucene suggest.document package", url: "https://lucene.apache.org/core/9_12_0/suggest/org/apache/lucene/search/suggest/document/package-summary.html", supports: "Lucene's weighted prefix completion is built on a weighted FST" },
+    { title: "Redis cluster specification", url: "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/", supports: "Keys map to 16384 hash slots by CRC16" },
+    { title: "RFC 9111: HTTP Caching", url: "https://www.rfc-editor.org/rfc/rfc9111.html", supports: "public and private directives and when a shared cache may reuse responses to authorized requests" },
+    { title: "RFC 5861: stale-while-revalidate", url: "https://www.rfc-editor.org/rfc/rfc5861.html", supports: "A cache may serve a stale response while revalidating in the background" },
+    { title: "The count-min sketch (Cormode and Muthukrishnan)", url: "https://dsf.berkeley.edu/cs286/papers/countmin-latin2004.pdf", supports: "Bounded-error frequency estimates in small memory" }
+  ]
 });

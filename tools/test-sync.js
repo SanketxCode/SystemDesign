@@ -58,6 +58,11 @@ const done = () => ({ status: 'done', completedAt: '2026-01-01', readPct: 100 })
   await Promise.all([a.sync(), b.sync()]); await a.sync(); await b.sync();
   assert(a.state.xp === 500 && b.state.xp === 500 && a.state.progress.topics.tls && b.state.progress.topics.tls, 'simultaneous writes converge');
 
+  const attempt = (at, text) => s => { s.practice['cs-uber'] = { started: 1, at, done: false, answers: { api: text }, checks: {} }; };
+  a.edit(attempt(10, 'older')); b.edit(attempt(20, 'newer'));
+  await a.sync(); await b.sync(); await a.sync();
+  assert(a.state.practice['cs-uber'].answers.api === 'newer' && b.state.practice['cs-uber'].answers.api === 'newer', 'latest practice attempt wins whole');
+
   a.S.cloud.disconnect(); a.S.store.reset();
   await b.sync();
   assert.strictEqual(b.state.xp, 500, 'resetting a disconnected device keeps the saved copy');

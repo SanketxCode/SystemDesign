@@ -34,6 +34,8 @@ SDH.addTopic({
   flashcards: [ { front: 'Question or term', back: 'Concise answer (1-3 sentences)' } ],
   resources: [ { title, url, type, author, why, free: true } ],   // type: article|video|book|paper|docs|course|repo|tool
   viz: ['consistent-hashing'],         // viz ids featured by this topic (from curriculum vizIds), optional
+  checked: '2026-12-13',               // date the claims were last checked against sources, optional
+  sources: [ { title, url, supports } ],  // pages actually opened while checking; `supports` says which claim
 });
 ```
 
@@ -112,3 +114,7 @@ Code blocks must be correct and idiomatic. LLD reference code is Java. Short ill
 - Tracks, topic ids, titles, levels, importance: `tools/curriculum.js`.
 - Viz ids you may reference with `{t:'viz'}`: `allVizIds` in `tools/curriculum.js`. Only reference a viz where it genuinely teaches (the viz owners build them in parallel, so the id will exist).
 - Theme tokens for viz authors: `css/tokens.css`.
+
+## 8. Sources
+
+`sources` is evidence, `resources` is further reading. A source must be a page that was opened and that states the claim: official product docs, RFCs and standards (IETF, W3C, NIST, OWASP), original papers, or a company's own engineering blog. Not interview-prep sites, content farms, reposts or memory. Set `checked` only after checking. Write facts in your own words; never copy sentences.

@@ -74,7 +74,7 @@ SDH.addTopic({
           { label: "Database reads at 95% hit", expr: "9e6 reads/s x 5%", result: "450,000 reads/s reach the database" },
           { label: "Database reads at 99% hit", expr: "9e6 x 1%", result: "90,000 reads/s" },
           { label: "Extra database load from losing one of 128 shards", expr: "9e6 x 1/128, and hit ratio drops from 95% to 0% for those keys", result: "~70,000 reads/s of new misses" }
-        ], note: "Throughput, not memory, sets the shard count here. Hit ratio is the most sensitive number in the system: each percentage point is 90,000 database reads per second, and a 4 point drop is the difference between a healthy database and an outage." },
+        ], note: "Throughput, not memory, sets the shard count here. Place each replica on a different host from its primary, or one host failure takes both. Hit ratio is the most sensitive number in the system: each percentage point is 90,000 database reads per second, and a 4 point drop is the difference between a healthy database and an outage." },
         { t: "viz", id: "estimation-calculator", caption: "Change value size or QPS and watch whether memory or throughput becomes the binding constraint." },
         { t: "h", text: "Design consequences" },
         { t: "list", ordered: false, items: [
@@ -222,11 +222,11 @@ Errors: -MOVED 8712 10.0.3.9:6379   (slot lives elsewhere now; update your map)
           { title: "Flip", text: "When empty, assign the slot to the target in the map, bump the epoch; old clients get MOVED and refresh." },
           { title: "Throttle", text: "Limit migration rate so copying does not starve normal traffic; large values are moved carefully or left to expire." }
         ] },
-        { t: "p", text: "A simpler alternative for pure caches: **add the node cold** and let misses fill it, but warm it gently: route a small percentage of traffic first, or let a miss on the new owner fall back to the old owner for a while (Facebook's 'cold cluster warm-up' does this between clusters). Migration keeps the hit ratio; cold start costs database load. With 128 shards and a 9 GB shard size, both are fast." },
+        { t: "p", text: "A simpler alternative for pure caches: **add the node cold** and let misses fill it, but warm it gently: route a small percentage of traffic first, or let a miss on the new owner fall back to the old owner for a while (Meta's mcrouter has a cold cache warmup feature that refills a new cache from a warm one). Migration keeps the hit ratio; cold start costs database load. With 128 shards and a 9 GB shard size, both are fast." },
         { t: "h", text: "Persistence" },
         { t: "table", head: ["Option", "What you get", "Cost", "When"], rows: [
           ["None", "Fastest, simplest", "Cold restart, database load spike", "Pure cache with cheap rebuild"],
-          ["Snapshots (Redis RDB)", "Compact point-in-time file; fast reload", "Loses writes since last snapshot; fork can double memory under heavy writes", "Warm restarts"],
+          ["Snapshots (Redis RDB)", "Compact point-in-time file; fast reload", "Loses writes since last snapshot; the fork can stall serving briefly and needs extra copy-on-write memory under heavy writes", "Warm restarts"],
           ["Append-only log (AOF, everysec)", "Loses about a second on crash", "More disk I/O, longer replay, rewrite needed", "Cache-as-buffer use cases that hate loss"],
           ["Warm from replica", "Full data without disk", "Needs a healthy peer", "Our default: replicas plus periodic snapshot"]
         ], caption: "Persistence is for warm restarts and safety margins, not to make the cache a database." }
@@ -249,7 +249,7 @@ Errors: -MOVED 8712 10.0.3.9:6379   (slot lives elsewhere now; update your map)
         { t: "p", text: "A popular key expires. In the same millisecond a thousand requests miss and all run the same expensive query. The database, sized for the 5% miss rate, is hit with the whole load, slows down, and more requests pile up." },
         { t: "compare", title: "Stampede defences", items: [
           { name: "Single-flight (request coalescing)", pros: ["One in-process caller loads; the rest wait on the same promise", "Simple"], cons: ["Only per process: 1,000 servers can still send 1,000 queries"], useWhen: "Always, as the first layer." },
-          { name: "Lease or lock in the cache", pros: ["Cluster-wide: the first miss gets a token, others wait briefly or receive the stale value"], cons: ["Protocol support needed; the lease holder can die (give it a timeout)"], useWhen: "Expensive keys; Facebook's memcache leases also stop stale fills." },
+          { name: "Lease or lock in the cache", pros: ["Cluster-wide: the first miss gets a token, others wait briefly or receive the stale value"], cons: ["Protocol support needed; the lease holder can die (give it a timeout)"], useWhen: "Expensive keys; a lease that a delete invalidates also stops stale fills." },
           { name: "Stale-while-revalidate", pros: ["Serve the old value past soft expiry while one worker refreshes"], cons: ["Returns stale data briefly; need a hard expiry too"], useWhen: "Freshness is soft." },
           { name: "Probabilistic early refresh (XFetch)", pros: ["Each reader decides randomly to refresh slightly before expiry, more likely as expiry nears; no coordination"], cons: ["Tuning; wasted refreshes for cold keys"], useWhen: "Hot keys with predictable recompute time." },
           { name: "TTL jitter", pros: ["Spreads expirations so many keys do not expire together (avalanche)"], cons: ["Does not protect one hot key"], useWhen: "Always." }
@@ -271,7 +271,7 @@ String getOrLoad(String key, Supplier<String> loader) {
         cache.set(key, value, ttl);
         mine.complete(value);
         return value;
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | Error e) {     // never leave waiters hanging
         mine.completeExceptionally(e);
         throw e;
     } finally {
@@ -299,7 +299,7 @@ Fixes: a lease/version check (the delete invalidates R's lease, so T4 is rejecte
         { t: "compare", title: "Invalidation strategies", items: [
           { name: "TTL only", pros: ["No coupling"], cons: ["Stale for up to TTL"], useWhen: "Data where minutes of staleness are fine." },
           { name: "Delete on write by the application", pros: ["Fresh quickly, simple"], cons: ["Missed if the process dies between DB commit and delete, or in other write paths"], useWhen: "Most services, with TTL as backstop." },
-          { name: "CDC-driven invalidation from the database log", pros: ["Every committed change invalidates, regardless of which code wrote it; retried until successful"], cons: ["Pipeline to run; adds propagation delay"], useWhen: "Many writers; what Facebook's mcsqueal does." },
+          { name: "CDC-driven invalidation from the database log", pros: ["Every committed change invalidates, regardless of which code wrote it; retried until successful"], cons: ["Pipeline to run; adds propagation delay"], useWhen: "Many writers." },
           { name: "Write-through", pros: ["Cache updated on every write"], cons: ["Write latency; caches data that is never read; ordering problems"], useWhen: "Read-after-write critical, single writer." }
         ] },
         { t: "p", text: "Do not promise more than this. If a read must reflect the latest write, **bypass the cache** and read the primary, or use a versioned key (`user:42:v17`) where the version is fetched from the authoritative store." },
@@ -338,11 +338,11 @@ Fixes: a lease/version check (the delete invalidates R's lease, so T4 is rejecte
           ["Cold start after region failover", "Traffic shifts to an empty region", "Pre-warm, gradual shift, request coalescing, database capacity reserved"]
         ] },
         { t: "h", text: "10x and 100x" },
-        { t: "p", text: "**10x (100M ops/s):** 1,024 shards, proxy tier mandatory, local near-caches carry the head of the distribution, and hot-key detection automated. **100x:** multiple independent cache clusters per region and per product, with a routing layer (the Facebook memcache paper describes pools, regions and invalidation at that scale). Cross-region: keep a cache per region, invalidate from the database replication stream, and use a marker to route reads of just-written data to the primary region until replicas catch up." },
+        { t: "p", text: "**10x (100M ops/s):** about 1,000 shards, which with replicas is past the roughly 1,000 nodes Redis Cluster is designed to scale to, so run several clusters; proxy tier mandatory, local near-caches carry the head of the distribution, and hot-key detection automated. **100x:** multiple independent cache clusters per region and per product, with a routing layer. Cross-region: keep a cache per region, invalidate from the database replication stream, and use a marker to route reads of just-written data to the primary region until replicas catch up." },
         { t: "h", text: "Failure behaviour" },
         { t: "list", ordered: false, items: [
           "**Cache unavailable**: the application must degrade, not die. Fail to the database with a concurrency limiter so the database is not crushed, shed non-essential features, and use timeouts of a few milliseconds ([[timeouts-load-shedding]]).",
-          "**One shard down, no replica**: its keys miss; others are unaffected. A small spare 'gutter' pool can absorb the dead shard's traffic for a short TTL so misses do not all go to the database (Facebook's gutter pool).",
+          "**One shard down, no replica**: its keys miss; others are unaffected. A small spare 'gutter' pool can absorb the dead shard's traffic for a short TTL so misses do not all go to the database (often called a gutter pool).",
           "**Network partition**: prefer availability; accept that a stale replica may serve reads for a while."
         ] }
       ]
@@ -449,5 +449,15 @@ Fixes: a lease/version check (the delete invalidates R's lease, so T4 is rejecte
     { title: "Redis replication", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/", type: "docs", author: "Redis", why: "Asynchronous replication, WAIT and what can be lost.", free: true },
     { title: "Memcached wiki", url: "https://github.com/memcached/memcached/wiki", type: "docs", author: "Memcached", why: "The simpler alternative: slab allocation, client-side hashing and design goals.", free: true }
   ],
-  viz: ["consistent-hashing", "cache-eviction", "cache-stampede", "cache-strategies-flow", "estimation-calculator"]
+  viz: ["consistent-hashing", "cache-eviction", "cache-stampede", "cache-strategies-flow", "estimation-calculator"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "Redis: Cluster specification", url: "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/", supports: "16,384 slots by CRC16, design limit of about 1,000 nodes, write loss windows, minority side stops accepting writes" },
+    { title: "Redis: Replication", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/", supports: "Asynchronous by default, WAIT does not give strong consistency, min-replicas-to-write" },
+    { title: "Redis: Key eviction", url: "https://redis.io/docs/latest/develop/reference/eviction/", supports: "Approximated LRU with 5 samples by default, LFU with decay, maxmemory headroom for buffers" },
+    { title: "Redis: Persistence", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/", supports: "RDB fork cost and data loss window, AOF everysec, rewrite" },
+    { title: "Redis: Distributed locks", url: "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/", supports: "SET NX PX with compare-and-delete release, loss on failover, fencing tokens" },
+    { title: "Meta Engineering: Introducing mcrouter", url: "https://engineering.fb.com/2014/09/15/web/introducing-mcrouter-a-memcached-protocol-router-for-scaling-memcached-deployments/", supports: "Proxy routing, connection pooling, cold cache warmup, delete stream" },
+    { title: "Cloudflare: Sometimes I cache", url: "https://blog.cloudflare.com/sometimes-i-cache/", supports: "Probabilistic early expiration and its trade-off against locking" }
+  ]
 });

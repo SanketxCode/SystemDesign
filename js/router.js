@@ -6,7 +6,7 @@
   SDH.pages = SDH.pages || {};
   const ROUTES = [
     [/^\/?$/, 'home', []], [/^\/tracks$/, 'tracks', []], [/^\/track\/([^/]+)$/, 'track', ['id']], [/^\/topic\/([^/]+)(?:\/([^/]+))?$/, 'topic', ['id', 'section']],
-    [/^\/library$/, 'library', []], [/^\/paths(?:\/([^/]+))?$/, 'paths', ['id']], [/^\/flashcards(?:\/([^/]+))?$/, 'flashcards', ['topic']],
+    [/^\/practice(?:\/([^/]+))?$/, 'practice', ['id']], [/^\/asked$/, 'asked', []], [/^\/library$/, 'library', []], [/^\/paths(?:\/([^/]+))?$/, 'paths', ['id']], [/^\/flashcards(?:\/([^/]+))?$/, 'flashcards', ['topic']],
     [/^\/progress$/, 'progress', []], [/^\/search$/, 'search', []], [/^\/glossary(?:\/([^/]+))?$/, 'glossary', ['term']], [/^\/viz(?:\/([^/]+))?$/, 'viz', ['id']], [/^\/settings$/, 'settings', []],
   ];
   const Router = SDH.router = { current: null, last: null };

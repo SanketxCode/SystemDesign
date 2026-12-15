@@ -42,14 +42,14 @@ SDH.addTopic({
           "Three consecutive wrong PINs block the card and the machine retains it.",
           "An authenticated user can view the balance, withdraw and deposit; then eject the card.",
           "A withdrawal is accepted only if it is a multiple of the smallest note, the ATM can compose it from available notes, the balance suffices and the daily limit is not exceeded.",
-          "Every attempt is recorded as a transaction with a result.",
+          "Every withdrawal and deposit attempt in an authenticated session is recorded as a transaction with a result.",
           "Deposit credits the account (no cash validation logic in scope)."
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
           "**Security:** the PIN is never stored or logged in clear; attempts are limited.",
           "**Consistency:** the account balance never goes negative or over the daily limit, even with concurrent ATMs.",
-          "**Atomicity of outcome:** the customer never loses money (debited without cash) nor gains it (cash without debit).",
+          "**Atomicity of outcome:** the customer never ends up debited without cash (a reversal or reconciliation restores it) and never gets cash without a debit.",
           "**Extensible:** new note denominations, new transaction types, new authentication factors.",
           "**Testable:** bank, clock and dispenser are injected."
         ] },
@@ -103,6 +103,18 @@ SDH.addTopic({
             { from: 'atm', to: 'bank', label: 'uses' },
             { from: 'atm', to: 'disp', label: 'has-a' }
           ] },
+        { t: 'diagram', dir: 'LR', caption: 'Session state machine. Any request not shown as an arrow is rejected by the current state.',
+          nodes: [
+            { id: 'sidle', label: 'Idle' },
+            { id: 'scard', label: 'HasCard' },
+            { id: 'sauth', label: 'Authenticated' }
+          ],
+          edges: [
+            { from: 'sidle', to: 'scard', label: 'insert card' },
+            { from: 'scard', to: 'sauth', label: 'PIN ok' },
+            { from: 'scard', to: 'sidle', label: 'eject or card blocked' },
+            { from: 'sauth', to: 'sidle', label: 'eject' }
+          ] },
         { t: 'diagram', dir: 'LR', caption: 'Chain of Responsibility for notes, and the bank side.',
           nodes: [
             { id: 'disp', label: 'CashDispenser', kind: 'service' },
@@ -129,8 +141,8 @@ SDH.addTopic({
       blocks: [
         { t: 'table', head: ['Pattern', 'Problem it solves HERE', 'Alternative rejected, and why'], rows: [
           ['State: `AtmState`', "Operations are legal only in certain phases: you cannot withdraw before authenticating, nor enter a PIN with no card. Each phase handles the same buttons differently.", "Booleans like `cardInserted`, `pinOk`: illegal combinations (pinOk without a card) are representable. Enum plus switch: every new phase edits every method."],
-          ['Chain of Responsibility: `NoteHandler`', "Composing 3700 from 2000/500/100 notes: each denomination handler takes as many of its note as it can and forwards the remainder. Adding a 200 note is inserting one handler.", "A loop over a sorted denomination array is also fine for fixed denominations (and simpler). We use a chain to show the pattern the interviewer expects, and because handlers can carry their own rules (limit notes per withdrawal, reserve notes) without a central method growing."],
-          ['Strategy / interface: `BankService`', "The ATM must be testable and must not know how the bank is reached (HTTP, ISO 8583, in-memory).", "Direct field access to accounts from the ATM: duplicates bank rules and cannot be secured."],
+          ['Chain of Responsibility: `NoteHandler`', "Composing 3700 from 2000/500/100 notes: each denomination handler takes as many of its note as it can and forwards the remainder. Adding a note is inserting one handler (but a 200 note also changes whether greedy planning is safe; see follow-up 2).", "A loop over a sorted denomination array is also fine for fixed denominations (and simpler). We use a chain to show the pattern the interviewer expects, and because handlers can carry their own rules (limit notes per withdrawal, reserve notes) without a central method growing."],
+          ['Dependency inversion: `BankService` interface', "The ATM must be testable and must not know how the bank is reached (HTTP, ISO 8583, in-memory).", "Direct field access to accounts from the ATM: duplicates bank rules and cannot be secured."],
           ['Compensation (undo the debit)', "Debit and dispense cannot be one transaction. We debit first and reverse if hardware fails.", "Dispense first then debit: a crash after dispensing gives free cash. Two-phase commit with hardware: unrealistic. See [[saga-pattern]] for the general idea."],
           ['Immutable `Transaction` records', 'Audit trail.', 'Mutable statuses: history can change.']
         ], caption: 'State and Chain of Responsibility are covered in [[patterns-behavioral]].' },
@@ -141,13 +153,14 @@ SDH.addTopic({
       id: 'code',
       title: 'Reference implementation (Java 17)',
       blocks: [
-        { t: 'p', text: "Amounts are whole currency units in `long` for readability (use minor units in real systems, as in [[lld-splitwise]]). The `Account` guards balance and daily limit with its own monitor. The bank is shared across ATMs; each ATM is single-session, so its own methods are `synchronized` for safety." },
+        { t: 'p', text: "Amounts are whole currency units in `long` for readability (use minor units in real systems, as in [[lld-splitwise]]). The `Account` guards balance, daily limit and the record of applied request ids with its own monitor. Each withdrawal carries a request id, so a debit is applied at most once and a reversal is applied at most once. The bank is shared across ATMs; each ATM is single-session, so its own methods are `synchronized` for safety." },
         { t: 'code', lang: 'java', caption: '1. Bank side: accounts, cards, authentication',
           code: `import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -167,8 +180,11 @@ class DailyLimitExceededException extends RuntimeException {
 }
 
 class Account {
+    private record Debit(long amount, LocalDate day, boolean reversed) {}
+
     private final String id;
     private final long dailyLimit;
+    private final Map<String, Debit> debits = new HashMap<>(); // by request id, guarded by this
     private long balance;
     private long withdrawnToday;
     private LocalDate day;
@@ -180,27 +196,50 @@ class Account {
     }
 
     /** Check and update in one critical section: the heart of 'two ATMs, one account'. */
-    synchronized void debit(long amount, LocalDate today) {
+    synchronized void debit(String requestId, long amount, LocalDate today) {
+        requirePositive(amount);
+        Debit seen = debits.get(requestId);
+        if (seen != null) {
+            if (seen.reversed()) throw new IllegalStateException("Request " + requestId + " was reversed");
+            if (seen.amount() != amount) throw new IllegalArgumentException("Request id reused");
+            return; // replay of an applied request: succeed without debiting twice
+        }
         if (!today.equals(day)) {
             day = today;
             withdrawnToday = 0;
         }
-        if (withdrawnToday + amount > dailyLimit) {
+        if (amount > dailyLimit - withdrawnToday) {
             throw new DailyLimitExceededException("Daily limit " + dailyLimit + " exceeded");
         }
         if (balance < amount) throw new InsufficientFundsException("Insufficient funds");
         balance -= amount;
         withdrawnToday += amount;
+        debits.put(requestId, new Debit(amount, today, false));
     }
 
-    synchronized void reverseDebit(long amount) {
+    /** Safe to call twice, and safe even if the debit never arrived. */
+    synchronized void reverseDebit(String requestId) {
+        Debit d = debits.get(requestId);
+        if (d == null) {
+            debits.put(requestId, new Debit(0, null, true)); // a late debit with this id is refused
+        } else if (!d.reversed()) {
+            balance += d.amount();
+            if (d.day().equals(day)) withdrawnToday -= d.amount(); // never credit a later day's limit
+            debits.put(requestId, new Debit(d.amount(), d.day(), true));
+        }
+    }
+
+    synchronized void deposit(long amount) {
+        requirePositive(amount);
         balance += amount;
-        withdrawnToday -= amount;
     }
 
-    synchronized void deposit(long amount) { balance += amount; }
     synchronized long balance() { return balance; }
     String id() { return id; }
+
+    private static void requirePositive(long amount) {
+        if (amount <= 0) throw new IllegalArgumentException("Amount must be positive");
+    }
 }
 
 interface BankService {
@@ -208,8 +247,8 @@ interface BankService {
     int attemptsLeft(String cardNumber);
     String accountOf(String cardNumber);
     long balance(String accountId);
-    void withdraw(String accountId, long amount);
-    void reverseWithdrawal(String accountId, long amount);
+    void withdraw(String accountId, String requestId, long amount);
+    void reverseWithdrawal(String accountId, String requestId);
     void deposit(String accountId, long amount);
 }
 
@@ -266,8 +305,12 @@ class InMemoryBank implements BankService {
 
     @Override public String accountOf(String cardNumber) { return card(cardNumber).accountId; }
     @Override public long balance(String accountId) { return account(accountId).balance(); }
-    @Override public void withdraw(String accountId, long amount) { account(accountId).debit(amount, clock.get()); }
-    @Override public void reverseWithdrawal(String accountId, long amount) { account(accountId).reverseDebit(amount); }
+    @Override public void withdraw(String accountId, String requestId, long amount) {
+        account(accountId).debit(requestId, amount, clock.get());
+    }
+    @Override public void reverseWithdrawal(String accountId, String requestId) {
+        account(accountId).reverseDebit(requestId);
+    }
     @Override public void deposit(String accountId, long amount) { account(accountId).deposit(amount); }
 
     private CardRecord card(String cardNumber) {
@@ -416,13 +459,14 @@ class AuthenticatedState extends BaseState {
     public void deposit(Atm atm, long amount) {
         if (amount <= 0) throw new IllegalArgumentException("Amount must be positive");
         atm.bank().deposit(atm.accountId(), amount);
-        atm.log("DEPOSIT", amount, "OK");
+        atm.log(atm.nextId(), "DEPOSIT", amount, "OK");
     }
 }
 
 class Atm {
     private static final int MIN_NOTE = 100;
 
+    private final String atmId;
     private final BankService bank;
     private final CashDispenser dispenser;
     private final List<Transaction> journal = new ArrayList<>();
@@ -431,7 +475,8 @@ class Atm {
     private String accountId;
     private int txSeq;
 
-    Atm(BankService bank, CashDispenser dispenser) {
+    Atm(String atmId, BankService bank, CashDispenser dispenser) {
+        this.atmId = atmId;
         this.bank = bank;
         this.dispenser = dispenser;
     }
@@ -453,8 +498,9 @@ class Atm {
     void setState(AtmState next) { state = next; }
 
     void startSession(String card) {
+        String account = bank.accountOf(card); // throws for an unknown card, before any state changes
         cardNumber = card;
-        accountId = bank.accountOf(card);
+        accountId = account;
     }
 
     void endSession() {
@@ -463,34 +509,50 @@ class Atm {
         state = new IdleState();
     }
 
-    void log(String type, long amount, String result) {
-        journal.add(new Transaction("TX" + (++txSeq), type, amount, accountId, result));
+    /** Unique per ATM and attempt. A real ATM must persist the counter so restarts do not reuse ids. */
+    String nextId() { return atmId + "-" + (++txSeq); }
+
+    void log(String id, String type, long amount, String result) {
+        journal.add(new Transaction(id, type, amount, accountId, result));
     }
 
     /** Plan notes (no side effects), debit atomically at the bank, then dispense; compensate on failure. */
     Map<Integer, Integer> performWithdraw(long amount) {
+        String id = nextId(); // one id per attempt: journal key and idempotency key
         if (amount <= 0 || amount % MIN_NOTE != 0) {
+            log(id, "WITHDRAW", amount, "FAILED_INVALID_AMOUNT");
             throw new IllegalArgumentException("Amount must be a positive multiple of " + MIN_NOTE);
         }
         Map<Integer, Integer> plan = dispenser.plan(amount).orElseGet(() -> {
-            log("WITHDRAW", amount, "FAILED_NO_NOTES");
+            log(id, "WITHDRAW", amount, "FAILED_NO_NOTES");
             throw new IllegalStateException("ATM cannot dispense " + amount + " with the notes it has");
         });
         try {
-            bank.withdraw(accountId, amount); // atomic balance + daily-limit check
+            bank.withdraw(accountId, id, amount); // atomic balance + daily-limit check
+        } catch (InsufficientFundsException | DailyLimitExceededException e) {
+            log(id, "WITHDRAW", amount, "FAILED_" + e.getClass().getSimpleName()); // definitely not debited
+            throw e;
         } catch (RuntimeException e) {
-            log("WITHDRAW", amount, "FAILED_" + e.getClass().getSimpleName());
+            reverse(id, amount, "REVERSED_UNKNOWN_OUTCOME"); // e.g. timeout: the debit may have happened
             throw e;
         }
         try {
             dispenser.dispense(plan);
         } catch (RuntimeException e) {
-            bank.reverseWithdrawal(accountId, amount); // compensation: the customer is made whole
-            log("WITHDRAW", amount, "REVERSED_HARDWARE_FAULT");
+            reverse(id, amount, "REVERSED_HARDWARE_FAULT"); // compensation: the customer is made whole
             throw e;
         }
-        log("WITHDRAW", amount, "OK");
+        log(id, "WITHDRAW", amount, "OK");
         return plan;
+    }
+
+    private void reverse(String id, long amount, String result) {
+        try {
+            bank.reverseWithdrawal(accountId, id);
+            log(id, "WITHDRAW", amount, result);
+        } catch (RuntimeException e) {
+            log(id, "WITHDRAW", amount, "REVERSAL_PENDING"); // reconciliation must finish this
+        }
     }
 }`
         },
@@ -507,7 +569,7 @@ class Atm {
         NoteHandler h2000 = new NoteHandler(2000, 5);
         h2000.setNext(new NoteHandler(500, 10)).setNext(new NoteHandler(100, 20));
         CashDispenser dispenser = new CashDispenser(h2000);
-        Atm atm = new Atm(bank, dispenser);
+        Atm atm = new Atm("ATM1", bank, dispenser);
 
         atm.insertCard("4111");
         try {
@@ -560,10 +622,11 @@ withdraw 7000 -> Daily limit 10000 exceeded
 withdraw 150 -> Amount must be a positive multiple of 100
 withdraw 500 -> Dispenser jammed, balance=16300
 balance=17300
-  Transaction[id=TX1, type=WITHDRAW, amount=3700, accountId=ACC1, result=OK]
-  Transaction[id=TX2, type=WITHDRAW, amount=7000, accountId=ACC1, result=FAILED_DailyLimitExceededException]
-  Transaction[id=TX3, type=WITHDRAW, amount=500, accountId=ACC1, result=REVERSED_HARDWARE_FAULT]
-  Transaction[id=TX4, type=DEPOSIT, amount=1000, accountId=ACC1, result=OK]
+  Transaction[id=ATM1-1, type=WITHDRAW, amount=3700, accountId=ACC1, result=OK]
+  Transaction[id=ATM1-2, type=WITHDRAW, amount=7000, accountId=ACC1, result=FAILED_DailyLimitExceededException]
+  Transaction[id=ATM1-3, type=WITHDRAW, amount=150, accountId=ACC1, result=FAILED_INVALID_AMOUNT]
+  Transaction[id=ATM1-4, type=WITHDRAW, amount=500, accountId=ACC1, result=REVERSED_HARDWARE_FAULT]
+  Transaction[id=ATM1-5, type=DEPOSIT, amount=1000, accountId=ACC1, result=OK]
 Wrong PIN, 2 attempts left
 Wrong PIN, 1 attempts left
 Card blocked and retained
@@ -588,11 +651,11 @@ state=IDLE
             { from: 'atm', to: 'atm', text: 'validate: positive multiple of 100' },
             { from: 'atm', to: 'cd', text: 'plan(3700)', note: 'chain: 2000 x1, 500 x3, 100 x2; no side effects' },
             { from: 'cd', to: 'atm', text: 'plan', dashed: true },
-            { from: 'atm', to: 'bk', text: 'withdraw(account, 3700)', note: 'atomic balance + daily limit check' },
+            { from: 'atm', to: 'bk', text: 'withdraw(account, id, 3700)', note: 'atomic balance + daily limit check' },
             { from: 'bk', to: 'atm', text: 'ok (or Insufficient / LimitExceeded)', dashed: true },
             { from: 'atm', to: 'cd', text: 'dispense(plan)', note: 'commit cassette counts' },
             { from: 'cd', to: 'atm', text: 'jam -> exception', dashed: true },
-            { from: 'atm', to: 'bk', text: 'reverseWithdrawal(account, 3700)', note: 'compensation if the jam happened' },
+            { from: 'atm', to: 'bk', text: 'reverseWithdrawal(account, id)', note: 'only if the jam happened' },
             { from: 'atm', to: 'u', text: 'notes or error', dashed: true }
           ] },
         { t: 'sequence', caption: 'Authentication with lockout.',
@@ -619,7 +682,7 @@ state=IDLE
       title: 'Extensibility: how do we add...?',
       blocks: [
         { t: 'table', head: ['Requirement', 'What changes', 'What stays untouched'], rows: [
-          ['New note (200)', "Insert `new NoteHandler(200, n)` in the chain between 500 and 100; change `MIN_NOTE` if smaller notes appear.", 'States, bank, `Atm` flow'],
+          ['New note (200)', "Insert `new NoteHandler(200, n)` in the chain between 500 and 100, and replace greedy planning with a search (200 does not divide 500; see follow-up 2). Change `MIN_NOTE` if smaller notes appear.", 'States, bank, `Atm` flow'],
           ['Transfers, mini statement, PIN change', "Add methods to `AtmState` (default throwing in `BaseState`), implement them in `AuthenticatedState`, add matching `BankService` methods.", 'Idle and card states'],
           ['Biometric / OTP step', "Insert a new `OtpPendingState` between HasCard and Authenticated; `enterPin` success transitions to it.", 'Dispenser and bank'],
           ['Different withdrawal strategy (prefer small notes, keep large for later)', "Extract a `NotePlanner` strategy used by `CashDispenser.plan`; the chain becomes one implementation.", 'Atm and bank'],
@@ -638,10 +701,12 @@ state=IDLE
           ['Overdraft from two ATMs', "Two ATMs withdraw 8000 from an account with 10000 at the same moment. Each reads balance 10000, each subtracts.", "`Account.debit` is `synchronized`: read balance, check, subtract is one critical section. In a database: `UPDATE account SET balance = balance - :a WHERE id = :id AND balance >= :a` and check one row changed."],
           ['Daily limit bypass', "Two ATMs each check `withdrawnToday + amount <= limit` before either records its withdrawal.", "The limit check and `withdrawnToday += amount` live in the same synchronized method as the balance check."],
           ['PIN guessing in parallel', "An attacker runs guesses from several ATMs simultaneously, each reading `failedAttempts == 1`.", "Authentication increments and checks attempts inside a per-card critical section at the bank."],
-          ['Debit and dispense are not atomic', "Network timeout: did the bank debit or not? Hardware jam after the debit.", "Order: plan, debit, dispense. Reverse on hardware failure. For unknown bank outcomes use an idempotency key per withdrawal and a reconciliation job; never retry blindly, see [[idempotency-exactly-once]]."],
+          ['Debit and dispense are not atomic', "Network timeout: did the bank debit or not? Hardware jam after the debit.", "Order: plan, debit, dispense. Reverse on hardware failure. On an unknown bank outcome dispense nothing and reverse by request id; if the reversal also fails, journal it for reconciliation. Never retry with a new id, see [[idempotency-exactly-once]]."],
+          ['The same request reaches the bank twice, or a reversal is retried', "A retry after a timeout debits twice, or two reversals credit twice.", "The account records each request id inside the same critical section as the balance change. A replayed debit does nothing, and a reversal applies once. A reversal that arrives before its debit leaves a marker so the late debit is refused."],
           ['Two sessions on one ATM', "A second user inserts a card while a session is open (software bug or hardware glitch).", "All Atm methods are `synchronized` and `insertCard` is only legal in Idle."],
           ['Cassette counts vs plan', "Plan computed from counts that change before commit.", "Plan and commit happen under the single ATM lock."]
         ] },
+        { t: 'p', text: "**Visibility.** `synchronized` gives more than mutual exclusion: an unlock happens-before every later lock of the same monitor, so the next ATM thread sees the updated balance. Every read and write of the balance goes through that monitor." },
         { t: 'p', text: "**Granularity.** One lock per account at the bank means different customers never contend, and each ATM serialises only its own single session. A lock per bank (global) would turn a nationwide network into one queue. Cross-account operations (transfers) lock two accounts: always acquire them in account-id order to avoid deadlock, or do it as one database transaction ([[transactions-acid]])." },
         { t: 'callout', kind: 'sde2', title: 'Withdrawal as a mini-saga', text: "Debit is the 'pivot' of a tiny saga: before it, everything can be abandoned freely (plan, validations); after it, the only way back is the compensating `reverseWithdrawal`. If the process crashes between debit and dispense, the bank's record must show a pending withdrawal that a reconciliation job resolves by checking the ATM's hardware journal. That is the same idea as [[saga-pattern]] at miniature scale." }
       ]
@@ -651,11 +716,11 @@ state=IDLE
       title: 'Follow-up questions interviewers ask',
       blocks: [
         { t: 'h', text: '1. What if the ATM loses connectivity to the bank in the middle of a withdrawal?' },
-        { t: 'p', text: "Each withdrawal carries a unique request id as an idempotency key. If the debit call times out the ATM does not dispense; it asks the bank 'did request X succeed?' (or retries the same request id, which the bank applies at most once). If the bank says yes but the ATM crashed before dispensing, a reconciliation process reverses the debit. The ATM's journal is persisted locally before each external step so it can resume after power loss." },
+        { t: 'p', text: "Each withdrawal carries a unique request id as an idempotency key. If the debit call times out the ATM does not dispense; the code above reverses by request id, which is safe whether or not the debit was applied. An alternative is to ask the bank for the outcome, or retry with the same id. If the reversal cannot be delivered, or the ATM crashes between debit and dispense, reconciliation finishes the job. A real ATM would persist its journal before each external step (the in-memory list above does not)." },
         { t: 'h', text: '2. Greedy notes can fail. Is that a problem here?' },
-        { t: 'p', text: "For canonical note systems (2000/500/100) with plentiful stock, greedy is optimal, and failures come mainly from scarce stock. With non-canonical sets it breaks outright: a machine holding only 500 and 200 notes asked for 600 takes a 500, is left with 100 it cannot make, and refuses, though 200 x3 works. The fix is the same as in the vending machine: replace the chain's planning with a bounded DFS or DP in a `NotePlanner` strategy, as in [[lld-vending-machine]]. Also real ATMs deliberately avoid using up the last notes of a denomination." },
+        { t: 'p', text: "Not with 2000/500/100: each note divides the next larger one, so largest-first finds a combination whenever one exists, even with limited stock (any smaller notes that would replace a larger one can be swapped back for it). Add a note that breaks that property and greedy can refuse a payable amount: with 500 and 200 notes, asked for 600, it takes a 500, is left with 100 it cannot make, and refuses, though 200 x3 works. The fix is the same as in the vending machine: replace the chain's planning with a bounded DFS or DP in a `NotePlanner` strategy, as in [[lld-vending-machine]]. A machine may also prefer to conserve a scarce denomination, which is a policy to put in the same planner." },
         { t: 'h', text: '3. How do you store PINs?' },
-        { t: 'p', text: "The ATM never stores a PIN. The PIN is encrypted at the keypad hardware (an encrypting PIN pad) into a PIN block and verified by the issuing bank's HSM. In our model the bank stores only a salted hash; because a 4-digit PIN has just 10,000 values, hashing alone does not protect against offline attacks. The real defence is attempt limiting and keeping the data inside an HSM." },
+        { t: 'p', text: "The ATM never stores a PIN. In card payment systems the PIN is typically encrypted inside the keypad hardware and verified by the issuer using a hardware security module (treat the exact flow as background, not something this design verifies). In our model the bank stores only a salted hash; because a 4-digit PIN has just 10,000 values, hashing alone does not protect against offline attacks. The real defence is attempt limiting and keeping the data inside an HSM." },
         { t: 'h', text: '4. How would the whole thing scale to a network of 100,000 ATMs?' },
         { t: 'p', text: "The ATM is a thin client. The bank side is the system design problem: accounts sharded by account id, each withdrawal a conditional write (compare-and-set on balance) or a transaction on one shard, idempotency keys, an append-only ledger, and an event stream for fraud detection and notifications. ATMs report cassette levels and faults to a monitoring service via a queue so cash replenishment can be scheduled. See [[cs-payment-system]]." },
         { t: 'h', text: '5. How do you add a daily limit that resets at midnight in the customer\'s timezone?' },
@@ -669,7 +734,7 @@ state=IDLE
       title: 'What the SDE-2 bar looks like',
       blocks: [
         { t: 'table', head: ['Dimension', 'Adequate', 'Strong SDE-2'], rows: [
-          ['Session model', 'Flags like isAuthenticated.', 'State pattern, illegal operations impossible by construction, default-throw base class.'],
+          ['Session model', 'Flags like isAuthenticated.', 'State pattern, illegal operations rejected by the current state, default-throw base class.'],
           ['Rule ownership', 'ATM holds PIN and balance.', 'Bank owns PIN attempts, balance, limits; ATM owns cassette and hardware.'],
           ['Dispensing', 'Nested ifs on 2000/500/100.', 'Chain of Responsibility with plan/commit separation; notes the greedy caveat and a strategy fix.'],
           ['Failure handling', 'Assumes success.', 'Orders steps so cash never leaves without a debit; compensates on jam; idempotency keys for timeouts.'],
@@ -682,7 +747,7 @@ state=IDLE
     }
   ],
   takeaways: [
-    "Model the session as a State machine: idle, card inserted, authenticated; illegal operations throw by construction.",
+    "Model the session as a State machine: idle, card inserted, authenticated; the current state rejects illegal operations, so no flag checks are scattered around.",
     "Put each rule where it cannot be bypassed: PIN attempts, balance and daily limit at the bank; notes and hardware at the ATM.",
     "Dispense with Chain of Responsibility: each denomination handler takes what it can and forwards the rest; plan first, commit later.",
     "Order withdrawal as plan notes, debit atomically, dispense, and reverse the debit if the hardware fails.",
@@ -698,13 +763,13 @@ state=IDLE
     { q: 'The account was debited but the cash dispenser jammed. What do you do?', level: 'SDE-2', hint: 'Compensation and ordering.',
       answer: ['Debit before dispense so cash never leaves without a debit.', 'On dispense failure call reverseWithdrawal and journal the outcome.', 'If the process crashes between the two, reconciliation compares the bank pending record with the ATM journal.', 'Use an idempotency key so retries are safe.'] },
     { q: 'Explain how Chain of Responsibility applies to dispensing notes. What are its limitations?', level: 'SDE-2', hint: 'Each handler takes what it can and forwards the remainder.',
-      answer: ['Handlers ordered 2000, 500, 100; each takes min(remaining/denom, count) and passes on the rest.', 'Adding a denomination is inserting a handler.', 'Greedy can fail with limited stock; replace with a planner strategy using bounded search.', 'Plan first and commit counts after the bank debit succeeds.'] },
+      answer: ['Handlers ordered 2000, 500, 100; each takes min(remaining/denom, count) and passes on the rest.', 'Adding a denomination is inserting a handler.', 'With 2000/500/100 greedy is safe even with limited stock because each note divides the next; a set such as 500/200 breaks it, so use a planner with bounded search.', 'Plan first and commit counts after the bank debit succeeds.'] },
     { q: 'How do you protect PINs and limit brute force?', level: 'SDE-2', hint: 'Attempt counter at the bank, encrypted PIN pad.',
       answer: ['ATM never stores the PIN; the bank verifies it, ideally in an HSM.', 'Count failed attempts atomically per card at the bank and block after N.', 'Do not log PINs; hashing alone is weak for 4 digits.', 'Retain or block the card and alert on suspicious patterns.'] }
   ],
   quiz: [
     { q: 'A state design lets AuthenticatedState.withdraw exist but IdleState.withdraw throws. What is the main benefit over an isAuthenticated flag?',
-      options: ['Illegal operations cannot be performed by construction; there is no flag combination to forget', 'It makes withdrawals faster', 'It removes the need for a bank service', 'It allows multiple threads to withdraw at once'], answer: 0,
+      options: ['Each state decides what is legal, so there is no flag combination to forget to check', 'It makes withdrawals faster', 'It removes the need for a bank service', 'It allows multiple threads to withdraw at once'], answer: 0,
       explain: 'With State the legality of an operation is decided by which class is current, so there are no scattered flag checks to forget. It has no effect on speed, does not replace the bank, and concurrency still needs locks.' },
     { q: 'In which order should a withdrawal perform its steps so that cash never leaves without a debit?',
       options: ['Dispense, then debit', 'Debit and dispense in parallel', 'Plan notes, debit the account, dispense, and reverse the debit if dispensing fails', 'Debit, then plan the notes, then dispense'], answer: 2,
@@ -723,7 +788,7 @@ state=IDLE
       explain: 'An unknown outcome means the debit may or may not have happened. Using the same idempotency key makes retries safe because the bank applies it at most once. A new id could double debit, and dispensing without confirmation risks giving away cash.' }
   ],
   flashcards: [
-    { front: 'Which states does the ATM session have and why State pattern?', back: 'Idle, HasCard, Authenticated. Each button behaves differently per phase; the State pattern makes illegal operations impossible by construction.' },
+    { front: 'Which states does the ATM session have and why State pattern?', back: 'Idle, HasCard, Authenticated. Each button behaves differently per phase; the State pattern lets each state class reject what is illegal in that phase.' },
     { front: 'Where do the PIN attempt counter and daily limit live?', back: 'At the bank: it is the single authority; the ATM is an untrusted terminal. The ATM owns only cassette and hardware rules.' },
     { front: 'Correct order of a withdrawal?', back: 'Validate, plan notes (no side effects), debit the account atomically, dispense and commit counts, reverse the debit if the dispenser fails.' },
     { front: 'How does Chain of Responsibility dispense notes?', back: 'Handlers ordered by denomination; each takes min(remaining/denom, count) and passes the remainder on. Add a note by inserting a handler.' },
@@ -736,5 +801,12 @@ state=IDLE
     { title: 'State pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring Guru', why: 'The session state machine, including how transitions are triggered from within states.', free: true },
     { title: 'PIN Security guidance (PCI Security Standards Council)', url: 'https://www.pcisecuritystandards.org/document_library/', type: 'docs', author: 'PCI SSC', why: 'The document library holds the PIN security requirements that explain why PINs are handled in hardware, not application code.', free: true }
   ],
-  viz: []
+  viz: [],
+  sources: [
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'synchronized gives mutual exclusion, and an unlock happens-before later locks of the same monitor, so balance updates are visible across threads.' },
+    { title: 'PostgreSQL documentation: Transaction Isolation', url: 'https://www.postgresql.org/docs/current/transaction-iso.html', supports: 'Under Read Committed a concurrent UPDATE waits and re-evaluates its WHERE clause, which is why a conditional balance update prevents overdraft.' },
+    { title: 'AWS Builders Library: Making retries safe with idempotent APIs', url: 'https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/', supports: 'A caller-supplied request id, recorded atomically with the change, makes retries safe; reusing it with different parameters should be rejected.' },
+    { title: 'Reserve Bank of India: 2000 denomination banknotes', url: 'https://www.rbi.org.in/commonman/English/Scripts/PressReleases.aspx?Id=3449', supports: 'The Rs 2000 note was withdrawn from circulation in May 2023 (it remained legal tender).' }
+  ],
+  checked: '2026-12-13'
 });

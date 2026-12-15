@@ -449,10 +449,10 @@ public class Room {
     { front: 'Entity versus value object', back: 'Entity has identity and lifecycle (Booking). Value object is immutable and compared by value (TimeSlot, Money).' }
   ],
   resources: [
+    { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Class diagrams for every pattern, a good place to practise reading UML.', free: true },
     { title: 'UML Class Diagrams (overview)', url: 'https://www.uml-diagrams.org/class-diagrams-overview.html', type: 'article', author: 'uml-diagrams.org', why: 'Complete reference for class diagram notation and relationships; use it to check arrow shapes.', free: true },
     { title: 'Martin Fowler: UML Mode', url: 'https://martinfowler.com/bliki/UmlMode.html', type: 'article', author: 'Martin Fowler', why: 'Sketch versus blueprint versus programming language: how much UML is worth drawing.', free: true },
     { title: 'UML Distilled', url: 'https://martinfowler.com/books/uml.html', type: 'book', author: 'Martin Fowler', why: 'Short, pragmatic book covering the 20 percent of UML that people actually use.', free: false },
     { title: 'Mermaid diagramming syntax', url: 'https://mermaid.js.org', type: 'tool', author: 'Mermaid', why: 'Text-to-diagram tool for class, sequence and state diagrams you can keep next to code.', free: true },
-    { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Class diagrams for every pattern, a good place to practise reading UML.', free: true }
   ]
 });

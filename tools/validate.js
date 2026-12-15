@@ -33,12 +33,13 @@ function collectStrings(x, out) {
 const words = s => (s.match(/\S+/g) || []).length;
 
 function loadFile(file) {
-  const captured = { topics: [], resources: [], glossary: [], paths: [], viz: [] };
+  const captured = { topics: [], resources: [], glossary: [], paths: [], viz: [], reports: [] };
   const SDH = {
     addTopic: t => captured.topics.push(t),
     addResources: r => captured.resources.push(...[].concat(r)),
     addGlossary: g => captured.glossary.push(...[].concat(g)),
     addPath: p => captured.paths.push(p),
+    addReports: r => captured.reports.push(...[].concat(r)),
     registerViz: (id, def) => captured.viz.push({ id, def }),
   };
   const ctx = vm.createContext({ SDH, window: {}, console });
@@ -149,6 +150,8 @@ function validateTopic(t, file, errs, warns) {
   (t.resources || []).forEach((r, i) => {
     if (!r.title || !/^https?:\/\//.test(r.url || '') || !RES_TYPES.has(r.type) || !r.why) E(`resources[${i}] needs title, http(s) url, type(${[...RES_TYPES]}), why`);
   });
+  if (t.sources && !/^\d{4}-\d{2}-\d{2}$/.test(t.checked || '')) E('sources need a checked: "YYYY-MM-DD" date');
+  (t.sources || []).forEach((r, i) => { if (!r.title || !/^https?:\/\//.test(r.url || '') || !r.supports) E(`sources[${i}] needs title, http(s) url, supports`); });
   (t.viz || []).forEach(v => { if (!allVizIds.includes(v)) E(`viz: unknown id '${v}'`); });
   // [[links]]
   collectStrings(t, []).join('\n').replace(/\[\[([a-z0-9-]+)\]\]/g, (_, id) => { if (!topicMeta[id]) E(`broken internal link [[${id}]]`); return ''; });
@@ -165,6 +168,10 @@ function validateLibrary(c, file, errs, warns) {
   c.resources.forEach((r, i) => {
     if (!r.id || !r.title || !/^https?:\/\//.test(r.url || '') || !RES_TYPES.has(r.type) || !r.why || !r.level || !Array.isArray(r.topics)) E(`resource[${i}] (${r.title}) needs id,title,url,type,why,level(1-3),topics[]`);
     (r.topics || []).forEach(id => { if (!topicMeta[id]) E(`resource ${r.id}: unknown topic '${id}'`); });
+  });
+  c.reports.forEach(r => {
+    if (!r.company || !r.level || !/^https:\/\//.test(r.url || '') || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || '') || !(r.questions || []).length) E(`report ${r.url} needs company, level, https url, date, questions[]`);
+    (r.questions || []).forEach(q => { if (!q.q || !['HLD', 'LLD', 'Machine coding'].includes(q.round)) E(`report ${r.url}: bad question`); (q.topics || []).forEach(id => { if (!topicMeta[id]) E(`report ${r.url}: unknown topic '${id}'`); }); });
   });
   c.glossary.forEach((g, i) => { if (!g.term || !g.def || g.def.length < 30) E(`glossary[${i}] needs term + def`); });
   c.paths.forEach(p => {

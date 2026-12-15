@@ -39,19 +39,19 @@ SDH.addTopic({
           "A hall call (floor, direction) is assigned to exactly one elevator chosen by a dispatch strategy.",
           "A cabin request (elevator, destination floor) adds a stop to that elevator.",
           "Each elevator moves one floor per tick, stops at requested floors in LOOK order, opens its door at a stop, then closes it.",
-          "An elevator whose load exceeds capacity keeps its door open until the load is reduced.",
-          "An elevator can be taken out of service; it receives no new assignments.",
+          "Passengers get on or off only while the door is open; an elevator whose load exceeds capacity keeps its door open until the load is reduced.",
+          "An elevator can be taken out of service; it receives no new hall calls, but still serves the stops it has and the cabin buttons of people inside.",
           "Invalid floors are rejected."
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
           "**Thread-safe:** passengers press buttons from many threads while a ticker thread advances cars.",
           "**Extensible:** swap dispatch algorithm, add states (maintenance, fire) without rewriting the car.",
-          "**Starvation-free:** no request waits indefinitely (LOOK guarantees each stop is visited within one sweep).",
+          "**Starvation-free:** a moving car reaches every pending stop within one sweep up and down (LOOK). The exception is deliberate or physical holding: a button pressed again and again on the car\'s current floor, or an overload, keeps the doors open.",
           "**Testable:** movement is driven by `tick()`, no sleeping, no wall-clock."
         ] },
         { t: 'h', text: 'Out of scope' },
-        { t: 'p', text: "Hardware control, door sensors, destination-dispatch panels, energy optimisation, security and floor access control, and a real-time scheduler. We also simplify hall-call direction handling: a hall call adds a stop for the floor and the car serves it on its sweep, without checking that passengers want the same direction as the sweep. We call this out explicitly and show how to refine it under follow-ups." }
+        { t: 'p', text: "Hardware control, door sensors, destination-dispatch panels, energy optimisation, security and floor access control, and a real-time scheduler. We also simplify hall-call direction handling: a hall call adds a stop for the floor and the car serves it on its sweep, without checking that passengers want the same direction as the sweep. Repeated presses of one hall button are also not recognised as the same call, so two cars may answer it. We call both out here and show how to refine direction handling under follow-ups." }
       ]
     },
     {
@@ -125,7 +125,7 @@ SDH.addTopic({
         { t: 'table', head: ['Pattern', 'Problem it solves HERE', 'Alternative rejected, and why'], rows: [
           ['State: `ElevatorState`', "`tick()` behaves differently when idle (pick a direction), moving (advance one floor) and door open (wait, check overload). New states (maintenance, fire recall) must not touch existing ones.", "An `enum Status` and a `switch` in `tick()` plus direction flags: one method grows with every state and every combination of flags (doorOpen && overloaded && movingUp) becomes a bug farm."],
           ['Strategy: `DispatchStrategy`', "Which car takes a hall call is a policy: nearest, least busy, zoned for express, destination dispatch. Buildings differ and the policy is the thing product experiments with.", "Hard-coding 'nearest' in the controller: swapping means editing and re-testing the controller. Subclassing the controller: couples the policy to everything else."],
-          ['LOOK via sorted set (not a pattern, a data-structure choice)', "Within a car, serve stops in the current direction, reverse only when nothing is ahead. A `TreeSet` answers 'next stop up/down' in O(log n).", "FCFS queue of requests: the car zig-zags between floors and wastes trips. SCAN (go to the end of the building before reversing): wasted travel when no stops exist at the ends."],
+          ['LOOK via sorted set (not a pattern, a data-structure choice)', "Within a car, serve stops in the current direction, reverse only when nothing is ahead. A `TreeSet` finds the next stop up or down without scanning (it is a balanced tree).", "FCFS queue of requests: the car zig-zags between floors and wastes trips. SCAN (go to the end of the building before reversing): wasted travel when no stops exist at the ends."],
           ['Immutable snapshot (`ElevatorView`)', "Strategies need car data while the car is being modified by other threads.", "Passing the live `Elevator` to strategies: forces them to know locking rules and risks reading half-updated state."],
           ['Dependency injection', 'Strategy and the cars are passed to the controller; tick is driven externally.', "Controller creating its own cars and a private thread: untestable and timing-dependent."]
         ] },
@@ -215,19 +215,41 @@ class DoorOpenState implements ElevatorState {
     }
 
     // ---- public, thread-safe API ----
+    /** Hall call: refused when out of service, so the controller can pick another car. */
     synchronized boolean addStop(int target) {
-        if (target < minFloor || target > maxFloor) {
-            throw new IllegalArgumentException("Floor out of range: " + target);
-        }
+        requireValid(target);
         if (outOfService) return false;
         stops.add(target); // set semantics: repeated presses collapse
         return true;
     }
 
+    /** Cabin button: always accepted, so riders in a draining car can still get out. */
+    synchronized boolean addCabinStop(int target) {
+        requireValid(target);
+        stops.add(target);
+        return true;
+    }
+
+    private void requireValid(int target) {
+        if (target < minFloor || target > maxFloor) {
+            throw new IllegalArgumentException("Floor out of range: " + target);
+        }
+    }
+
     synchronized void tick() { state.step(this); }
 
-    synchronized void board(int kg) { loadKg += kg; }
-    synchronized void unboard(int kg) { loadKg = Math.max(0, loadKg - kg); }
+    /** Load changes only through an open door, so a closed car can never become overloaded. */
+    synchronized boolean board(int kg) {
+        if (!(state instanceof DoorOpenState)) return false;
+        loadKg += kg;
+        return true;
+    }
+
+    synchronized boolean unboard(int kg) {
+        if (!(state instanceof DoorOpenState)) return false;
+        loadKg = Math.max(0, loadKg - kg);
+        return true;
+    }
     synchronized void setOutOfService(boolean value) { outOfService = value; }
 
     synchronized ElevatorView view() {
@@ -241,8 +263,9 @@ class DoorOpenState implements ElevatorState {
         return "E" + id + "@" + floor + " " + state.name() + " " + direction + " stops=" + stops;
     }
 
+    int id() { return id; } // final field: safe to read without the lock
+
     // ---- helpers for states: valid only while tick() holds the lock ----
-    int id() { return id; }
     Direction direction() { return direction; }
     void setDirection(Direction d) { direction = d; }
     void setState(ElevatorState s) { state = s; }
@@ -345,7 +368,7 @@ class ElevatorController {
 
     boolean cabinRequest(int elevatorId, int floor) {
         for (Elevator e : elevators) {
-            if (e.view().id() == elevatorId) return e.addStop(floor);
+            if (e.id() == elevatorId) return e.addCabinStop(floor); // id is final
         }
         throw new IllegalArgumentException("No such elevator: " + elevatorId);
     }
@@ -443,10 +466,10 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
       title: 'Extensibility: how do we add...?',
       blocks: [
         { t: 'table', head: ['Requirement', 'What changes', 'What stays untouched'], rows: [
-          ['Another dispatch algorithm (zoned, express, destination dispatch)', "New class implementing `DispatchStrategy`; wire it in `main`.", '`Elevator`, states, controller'],
-          ['Maintenance / fire-recall mode', "New `ElevatorState` (`FireRecallState`: clears stops, adds ground floor, ignores new stops). Add a controller method to set it via `setState`.", 'Other states, strategies'],
+          ['Another dispatch algorithm (zoned, express)', "New class implementing `DispatchStrategy`; wire it in `main`.", '`Elevator`, states, controller'],
+          ['Maintenance / fire-recall mode', "New `ElevatorState` (`FireRecallState`: clears stops, adds ground floor, ignores new stops). Switch to it through a new `synchronized` method on `Elevator` (`setState` itself must only run under the car lock), and make `addStop` refuse while in that state.", 'Other states, strategies'],
           ['Hall call direction awareness (only pick up passengers going the same way)', "Track `upStops` and `downStops` sets in the car (or a `Stop(floor, direction)` record) and have `chooseDirection` consult the matching set.", 'Controller and strategy contracts'],
-          ['Different car capacities and speeds', "Constructor parameters; cost function can use `ElevatorView.speed`.", 'Everything else'],
+          ['Different car capacities and speeds', "Constructor parameters; add the speed to `ElevatorView` so the cost function can use it.", 'Everything else'],
           ['VIP/express floors', "A strategy that only considers cars whose `serves(floor)` is true, plus a per-car floor predicate.", 'LOOK logic'],
           ['Metrics and logging', "Observer on state transitions: `setState` publishes an event to listeners.", 'State classes']
         ], caption: 'New behaviour arrives as new classes; existing ones change only where noted.' },
@@ -459,11 +482,11 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
       blocks: [
         { t: 'p', text: "Three kinds of thread touch the system: **passenger threads** pressing buttons (many at once), **ticker threads** moving cars, and an **admin thread** toggling service state. See [[concurrency-basics]] for the vocabulary." },
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
-          ['Corrupted stop set', "Passenger thread calls `stops.add` while the ticker iterates or calls `higher/lower`. `TreeSet` is not thread-safe, so you get lost updates or a `ConcurrentModificationException`.", "Every public method of `Elevator` is `synchronized` on the car. One lock per car guards stops, floor, direction and state together, which keeps the invariant 'direction matches stops' intact."],
+          ['Corrupted stop set', "Passenger thread calls `stops.add` while the ticker reads or removes. `TreeSet` is not synchronized, so concurrent modification can lose updates or corrupt the tree, and an iteration (such as `toString`) may throw `ConcurrentModificationException`.", "Every public method of `Elevator` is `synchronized` on the car. One lock per car guards stops, floor, direction and state together, which keeps the invariant 'direction matches stops' intact."],
           ['Stale dispatch decision', "Strategy reads car A as the nearest, then A moves or goes out of service before `addStop`.", "Accept staleness: the decision is advisory. `addStop` returns false for an out-of-service car and the controller re-selects. A suboptimal choice is correct, never corrupt."],
-          ['Two simultaneous calls pick the same idle car', "Both strategy calls see car A idle at distance 2 and both assign it.", "Harmless for correctness (set semantics). For balance, include `pending` in the cost (LeastBusy) so the second call sees the first's stop."],
+          ['Two simultaneous calls pick the same idle car', "Both strategy calls see car A idle at distance 2 and both assign it.", "Harmless for safety; only the balance suffers. Adding `pending` to the cost helps sequential calls, but truly simultaneous ones can still read the same snapshot; to prevent that, serialise dispatch with one controller-level lock around select plus addStop."],
           ['Deadlock between cars', "A controller method locks car A then car B (for a transfer or rebalance) while another does B then A.", "Never hold two car locks. The controller calls one car at a time and snapshots via `view()` which releases the lock immediately. If rebalancing is needed, take locks in id order."],
-          ['Board/unboard vs door state', "Passengers board while the ticker decides to close the door.", "`board` and `isOverloaded` share the car lock, so the door check always sees a consistent load."],
+          ['Board/unboard vs door state', "Passengers board while the ticker decides to close the door.", "`board` and `tick` share the car lock, and `board` succeeds only while the door is open. Either the load is added before the door check, which then holds the door, or the door has closed and boarding is refused."],
           ['Lost tick or double tick', "Two ticker threads advance the same car.", "Exactly one ticker per car by construction (single scheduler), and `tick` is synchronized so even a mistake cannot interleave steps."]
         ] },
         { t: 'compare', title: 'Locking models for the controller', items: [
@@ -481,11 +504,11 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
         { t: 'h', text: '1. How do you honour the up/down on the hall button?' },
         { t: 'p', text: "Replace the single stop set with two sets, `upStops` and `downStops`, plus the cabin destinations. A car sweeping UP serves cabin stops and `upStops` above it, goes to the highest stop of either set, and then sweeps DOWN serving `downStops`. A hall call UP on floor 3 when the car is moving DOWN past 3 goes into `upStops` and is served on the next upward sweep. The cost function in the dispatcher already prefers cars whose direction matches." },
         { t: 'h', text: '2. Can you guarantee no starvation?' },
-        { t: 'p', text: "LOOK bounds the wait by one full sweep up and down because the car only reverses when nothing is ahead, and each pending stop lies either ahead or behind. Nearest-first (SSTF) can starve a distant floor under constant nearby traffic, which is why the within-car rule is LOOK even though the dispatcher uses distance." },
+        { t: 'p', text: "LOOK bounds the travel before a stop is served by one sweep up and down, because the car only reverses when nothing is ahead. The one hole in this code is a button pressed repeatedly on the current floor, which reopens the doors before the car can leave, like a door-open button; a real car would add a maximum dwell time. Nearest-first (SSTF) can starve a distant floor under constant nearby traffic, which is why the within-car rule is LOOK even though the dispatcher uses distance." },
         { t: 'h', text: '3. What if all elevators are busy or out of service?' },
-        { t: 'p', text: "`hallCall` returns false only when no car is available. In practice we keep an unassigned queue and retry on every tick; once any car becomes available the call is assigned. The UI shows the call as pending. We never drop the request silently." },
+        { t: 'p', text: "`hallCall` returns false only when no car is available. The code stops there; an extension would keep an unassigned queue and retry it on every tick; once any car becomes available the call is assigned. The UI shows the call as pending. The caller must never drop the request silently." },
         { t: 'h', text: '4. How would you add destination dispatch (passengers type their floor before boarding)?' },
-        { t: 'p', text: "The controller receives (from, to) pairs and a strategy groups passengers with similar destinations into the same car, choosing the car that minimises total stops. The `Elevator` API stays the same: addStop(from) and, after boarding, addStop(to). Only a new `DispatchStrategy` is written." },
+        { t: 'p', text: "The controller receives (from, to) pairs and a strategy groups passengers with similar destinations into the same car, choosing the car that minimises total stops. The car API can stay the same (addStop(from), then addCabinStop(to) after boarding), but `DispatchStrategy.select` must now receive the destination, so its signature and the controller change too." },
         { t: 'h', text: '5. Now make it distributed / a fleet of buildings.' },
         { t: 'p', text: "Each building runs its own controller because latency and safety demand local control; a central service collects telemetry (events from state transitions published through a queue, see [[message-queues]]) for dashboards, predictive maintenance and traffic analytics. If a building has several controller processes for HA, use leader election so exactly one ticks the cars, and persist the stop sets so a failover resumes where it stopped." },
         { t: 'h', text: '6. How do you test it?' },
@@ -530,9 +553,9 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
       answer: ['Keep upStops and downStops plus cabin destinations.', 'Sweep UP serves cabin stops and upStops; reverse at the highest; sweep DOWN serves downStops.', 'Dispatcher cost prefers cars whose direction matches the call.', 'Only the car internals and cost function change.'] }
   ],
   quiz: [
-    { q: 'A car is going UP, currently at floor 4, with stops {2, 6}. Under LOOK, what does it do next?',
-      options: ['Go down to 2 because it is closer in count of floors', 'Continue up to 6, then reverse to 2', 'Stop immediately and re-plan', 'Go to the top floor first (SCAN), then come back'], answer: 1,
-      explain: 'LOOK keeps its direction while any stop exists ahead (6), then reverses. Going to 2 first is nearest-first and can starve. Going to the top floor is SCAN, which wastes travel when no stops exist there.' },
+    { q: 'A car is going UP, currently at floor 4, with stops {2, 7}. Under LOOK, what does it do next?',
+      options: ['Go down to 2 because it is closer in count of floors', 'Continue up to 7, then reverse to 2', 'Stop immediately and re-plan', 'Go to the top floor first (SCAN), then come back'], answer: 1,
+      explain: 'LOOK keeps its direction while any stop exists ahead (7), then reverses. Going to 2 first is nearest-first and can starve. Going to the top floor is SCAN, which wastes travel when no stops exist there.' },
     { q: 'Why does the dispatcher receive ElevatorView snapshots rather than Elevator objects?',
       options: ['Snapshots are faster to allocate', 'Records cannot be mutated by the garbage collector', 'To make Elevator immutable', 'Strategies would otherwise need to know the car locking rules and could read half-updated state'], answer: 3,
       explain: 'A snapshot is read under the car lock once, then used lock-free. Passing the live car spreads synchronization knowledge into every strategy and invites inconsistent reads. Speed and immutability of the car are not the reasons.' },
@@ -564,5 +587,11 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
     { title: 'Elevator algorithm (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Elevator_algorithm', type: 'article', author: 'Wikipedia', why: 'The SCAN/LOOK idea in its original disk-scheduling setting, with the starvation reasoning.', free: true },
     { title: 'Java synchronized and intrinsic locks (Oracle tutorial)', url: 'https://docs.oracle.com/javase/tutorial/essential/concurrency/syncmeth.html', type: 'docs', author: 'Oracle', why: 'How synchronized methods give each elevator a monitor guarding its mutable state.', free: true }
   ],
-  viz: []
+  viz: [],
+  sources: [
+    { title: 'Java SE 17 API: TreeSet', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/TreeSet.html', supports: 'TreeSet is not synchronized, its iterators are fail-fast on a best-effort basis, add/remove/contains are log(n), and higher/lower return null when nothing is found.' },
+    { title: 'Oracle Java Tutorials: Synchronized Methods', url: 'https://docs.oracle.com/javase/tutorial/essential/concurrency/syncmeth.html', supports: 'Synchronized methods on one object do not interleave and establish happens-before, which is why one lock per car is enough.' },
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'Monitor semantics, final-field safety, and that the language does not prevent deadlock between locks taken in opposite orders.' }
+  ],
+  checked: '2026-12-13'
 });

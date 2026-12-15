@@ -29,7 +29,7 @@ SDH.addTopic({
         { t: 'h', text: 'Clarifying questions to ask' },
         { t: 'list', ordered: false, items: [
           "How many floors and entrances? (Assume N floors, several gates; each gate can be used concurrently.)",
-          "Which vehicle types, and which spot types? Can a motorcycle use a car spot? Can a car use a large spot when regular spots are full? (Assume: motorcycle, car, truck; compact, regular, large spots; a vehicle may use a bigger spot but we prefer the tightest fit.)",
+          "Which vehicle types, and which spot types? Can a motorcycle use a car spot? Can a car use a large spot when regular spots are full? (Assume: motorcycle, car, truck; compact, regular, large spots, where compact means a motorcycle-sized bay; a vehicle may use a bigger spot but we prefer the tightest fit.)",
           "How is the spot chosen? Nearest to the entrance, lowest floor, or first free? (Assume nearest, behind a strategy so it can change.)",
           "How is the fee computed? Hourly, flat, per vehicle type, free grace period? (Assume hourly rate per vehicle type, rounded up, minimum one hour, replaceable.)",
           "Payment methods: cash, card, UPI? Is payment at the exit gate or at a kiosk? (Assume exit gate, pluggable processor.)",
@@ -62,7 +62,7 @@ SDH.addTopic({
         { t: 'p', text: "The reliable technique ([[uml-and-modeling]]) is to underline **nouns** (candidate classes or fields) and **verbs** (candidate methods) in the requirements, then decide what each noun really is: an entity with identity and behaviour, a value, an enum for a closed set, or an interface for a rule that varies." },
         { t: 'table', head: ['Noun / verb', 'Becomes', 'Why'], rows: [
           ['Vehicle (motorcycle, car, truck)', '`record Vehicle(plate, type)` + `enum VehicleType`', 'The type set is closed and carries no behaviour of its own, so an enum plus a value record beats a class hierarchy. Subclasses `Car extends Vehicle` would only add a constant.'],
-          ['Spot size (compact, regular, large)', '`enum SpotType` with `fits(VehicleType)`', 'The compatibility rule lives next to the data it describes, so adding a type means editing one enum and nothing else.'],
+          ['Spot size (compact, regular, large)', '`enum SpotType` with `fits(VehicleType)`', 'The compatibility rule lives next to the data it describes, so it is changed in one place.'],
           ['Parking spot', '`class ParkingSpot`', 'Has identity (id, floor), mutable state (taken) and one operation that must be atomic: `tryOccupy()`.'],
           ['Floor', '`class ParkingFloor`', 'Groups spots in order of distance from the entrance. Owns no business rules.'],
           ['Ticket', '`record Ticket`', 'Immutable proof of entry: id, vehicle, spot, entry time. Immutability makes it safe to share across threads.'],
@@ -138,7 +138,7 @@ SDH.addTopic({
           ['Strategy: `PricingStrategy`', "Fees differ by vehicle type, time of day, weekend, passes. Pricing is the most frequently changing business rule.", "`if (vehicle is truck) ... else if` in `exit()`: this is exactly the scattered-rule smell from [[oop-principles]]. Each rule lives in one class instead."],
           ['Decorator: `GracePeriodPricing`', "'First 15 minutes free' wraps any pricing without touching it. Rules compose: grace over weekend over hourly.", "A boolean flag `hasGracePeriod` in `HourlyPricing`: the class grows a flag per rule and the combinations explode."],
           ['Value objects (records) + enums', 'Tickets, vehicles and receipts are immutable facts. Types are a closed set.', "Class hierarchy `Car extends Vehicle`: adds boilerplate and no behaviour. Mutable tickets: need locking for no gain."],
-          ['Dependency injection', "Time (`Supplier<LocalDateTime>`), strategies and payment are passed in so tests can control them.", "`LocalDateTime.now()` inside the service: untestable without sleeping, and a hidden dependency."]
+          ['Dependency injection', "Time (`Supplier<Instant>`), strategies and payment are passed in so tests can control them.", "`Instant.now()` inside the service: untestable without sleeping, and a hidden dependency."]
         ], caption: 'Each pattern is justified by a concrete change request, not by the pattern name.' },
         { t: 'callout', kind: 'warn', title: 'Singleton trap', text: "Many tutorials make `ParkingLot` a Singleton. Resist it: a global makes tests share state and forbids two lots in one process (two branches, or two test cases). Create one instance in `main` and pass it around. If asked, say 'the application needs one lot object, which is different from the class enforcing it'." }
       ]
@@ -151,7 +151,7 @@ SDH.addTopic({
         { t: 'code', lang: 'java', caption: '1. Model: enums, records and the atomic spot',
           code: `import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -162,7 +162,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 enum VehicleType { MOTORCYCLE, CAR, TRUCK }
 
@@ -173,7 +172,7 @@ enum SpotType {
     boolean fits(VehicleType v) {
         return switch (v) {
             case MOTORCYCLE -> true;
-            case CAR -> this != COMPACT;
+            case CAR -> this == REGULAR || this == LARGE;   // a new spot type takes no cars until listed
             case TRUCK -> this == LARGE;
         };
     }
@@ -181,7 +180,8 @@ enum SpotType {
 
 record Vehicle(String plate, VehicleType type) {}
 
-record Ticket(String id, Vehicle vehicle, ParkingSpot spot, LocalDateTime entryTime) {}
+// Instant, not LocalDateTime: wall-clock arithmetic is wrong across a daylight-saving change
+record Ticket(String id, Vehicle vehicle, ParkingSpot spot, Instant entryTime) {}
 
 record Receipt(String ticketId, Duration parked, BigDecimal amount) {}
 
@@ -247,19 +247,24 @@ class NearestEntryStrategy implements SpotAllocationStrategy {
 }
 
 interface PricingStrategy {
-    BigDecimal fee(Vehicle vehicle, Duration parked);
+    BigDecimal fee(Vehicle vehicle, Instant entry, Instant exit); // timestamps allow time-of-day rules
 }
 
 class HourlyPricing implements PricingStrategy {
     private final Map<VehicleType, BigDecimal> ratePerHour;
 
     HourlyPricing(Map<VehicleType, BigDecimal> ratePerHour) {
-        this.ratePerHour = new EnumMap<>(ratePerHour);
+        this.ratePerHour = new EnumMap<>(VehicleType.class);
+        this.ratePerHour.putAll(ratePerHour);
+        if (this.ratePerHour.size() != VehicleType.values().length) {   // fail at startup, not at an exit gate
+            throw new IllegalArgumentException("every vehicle type needs a rate");
+        }
     }
 
     @Override
-    public BigDecimal fee(Vehicle vehicle, Duration parked) {
-        long hours = Math.max(1, (parked.toMinutes() + 59) / 60); // round up, minimum one hour
+    public BigDecimal fee(Vehicle vehicle, Instant entry, Instant exit) {
+        long millis = Duration.between(entry, exit).toMillis();
+        long hours = Math.max(1, (millis + 3_599_999) / 3_600_000); // round up, minimum one hour
         return ratePerHour.get(vehicle.type()).multiply(BigDecimal.valueOf(hours));
     }
 }
@@ -275,8 +280,9 @@ class GracePeriodPricing implements PricingStrategy {
     }
 
     @Override
-    public BigDecimal fee(Vehicle vehicle, Duration parked) {
-        return parked.compareTo(grace) <= 0 ? BigDecimal.ZERO : delegate.fee(vehicle, parked);
+    public BigDecimal fee(Vehicle vehicle, Instant entry, Instant exit) {
+        return Duration.between(entry, exit).compareTo(grace) <= 0
+                ? BigDecimal.ZERO : delegate.fee(vehicle, entry, exit);
     }
 }
 
@@ -298,13 +304,13 @@ class CardPayment implements PaymentProcessor {
     private final List<ParkingFloor> floors;
     private final SpotAllocationStrategy allocator;
     private final PricingStrategy pricing;
-    private final Supplier<LocalDateTime> clock;
+    private final Supplier<Instant> clock;
     private final Map<String, Ticket> activeTickets = new ConcurrentHashMap<>();
     private final Set<String> platesInside = ConcurrentHashMap.newKeySet();
     private final AtomicLong ticketSeq = new AtomicLong(1000);
 
     ParkingLot(List<ParkingFloor> floors, SpotAllocationStrategy allocator,
-               PricingStrategy pricing, Supplier<LocalDateTime> clock) {
+               PricingStrategy pricing, Supplier<Instant> clock) {
         this.floors = List.copyOf(floors);
         this.allocator = allocator;
         this.pricing = pricing;
@@ -335,23 +341,32 @@ class CardPayment implements PaymentProcessor {
         if (ticket == null) {
             throw new IllegalArgumentException("Unknown or already used ticket: " + ticketId);
         }
-        Duration parked = Duration.between(ticket.entryTime(), clock.get());
-        BigDecimal fee = pricing.fee(ticket.vehicle(), parked);
-        if (!payer.charge(ticket.id(), fee)) {
-            activeTickets.put(ticket.id(), ticket); // payment failed: ticket stays valid
-            throw new IllegalStateException("Payment failed for " + ticketId);
+        boolean paid = false;
+        try {
+            Instant now = clock.get();
+            BigDecimal fee = pricing.fee(ticket.vehicle(), ticket.entryTime(), now);
+            if (!payer.charge(ticket.id(), fee)) {   // ticket id doubles as the idempotency key
+                throw new IllegalStateException("Payment failed for " + ticketId);
+            }
+            paid = true;
+            ticket.spot().release();
+            platesInside.remove(ticket.vehicle().plate());
+            return new Receipt(ticket.id(), Duration.between(ticket.entryTime(), now), fee);
+        } finally {
+            // declined OR thrown (gateway timeout, pricing bug): the car is still parked
+            if (!paid) activeTickets.put(ticket.id(), ticket);
         }
-        ticket.spot().release();
-        platesInside.remove(ticket.vehicle().plate());
-        return new Receipt(ticket.id(), parked, fee);
     }
 
     Map<SpotType, Long> availability() {
-        return floors.stream()
-                .flatMap(f -> f.spots().stream())
-                .filter(ParkingSpot::isFree)
-                .collect(Collectors.groupingBy(ParkingSpot::type,
-                        () -> new EnumMap<>(SpotType.class), Collectors.counting()));
+        Map<SpotType, Long> free = new EnumMap<>(SpotType.class);
+        for (SpotType t : SpotType.values()) free.put(t, 0L);   // the display must show "0", not omit it
+        for (ParkingFloor floor : floors) {
+            for (ParkingSpot spot : floor.spots()) {
+                if (spot.isFree()) free.merge(spot.type(), 1L, Long::sum);
+            }
+        }
+        return free;
     }
 }`
         },
@@ -365,7 +380,7 @@ class CardPayment implements PaymentProcessor {
                 new ParkingSpot("F1-R1", 1, SpotType.REGULAR),
                 new ParkingSpot("F1-L1", 1, SpotType.LARGE)));
 
-        LocalDateTime[] now = { LocalDateTime.of(2025, 1, 6, 9, 0) }; // test-controlled time
+        Instant[] now = { Instant.parse("2025-01-06T09:00:00Z") }; // test-controlled time
         PricingStrategy pricing = new GracePeriodPricing(new HourlyPricing(Map.of(
                 VehicleType.MOTORCYCLE, new BigDecimal("10"),
                 VehicleType.CAR, new BigDecimal("40"),
@@ -388,7 +403,7 @@ class CardPayment implements PaymentProcessor {
             System.out.println("refused: " + e.getMessage());
         }
 
-        now[0] = now[0].plusMinutes(130); // 2h10m later -> 3 billable hours
+        now[0] = now[0].plus(Duration.ofMinutes(130)); // 2h10m later -> 3 billable hours
         Receipt r = lot.exit(car.id(), new CardPayment());
         System.out.println("receipt: " + r);
         try {
@@ -404,12 +419,12 @@ class CardPayment implements PaymentProcessor {
 bike -> G-C1
 car -> G-R1
 truck -> F1-L1
-free: {REGULAR=1}
+free: {COMPACT=0, REGULAR=1, LARGE=0}
 refused: No free spot for TRUCK
   card charged 120 for T1002
 receipt: Receipt[ticketId=T1002, parked=PT2H10M, amount=120]
 second exit: Unknown or already used ticket: T1002
-free: {REGULAR=2}
+free: {COMPACT=0, REGULAR=2, LARGE=0}
 */`
         },
         { t: 'callout', kind: 'note', title: 'Why allocation is not under one big lock', text: "A global `synchronized` on `enter()` would be correct and trivially simple, and for a single lot with a few gates it is even acceptable. The lock-free claim shown here scales better and, more importantly, teaches the pattern interviewers want: **find candidates without holding a lock, then claim atomically and retry on loss**." }
@@ -449,14 +464,14 @@ free: {REGULAR=2}
           steps: [
             { from: 'g', to: 'lot', text: 'exit(ticketId, payer)' },
             { from: 'lot', to: 'lot', text: 'activeTickets.remove(id)', note: 'atomic; second scan finds nothing' },
-            { from: 'lot', to: 'pr', text: 'fee(vehicle, parked)' },
+            { from: 'lot', to: 'pr', text: 'fee(vehicle, entry, now)' },
             { from: 'pr', to: 'lot', text: 'amount', dashed: true },
             { from: 'lot', to: 'pay', text: 'charge(ticketId, amount)' },
             { from: 'pay', to: 'lot', text: 'true', dashed: true },
             { from: 'lot', to: 'sp', text: 'release()' },
             { from: 'lot', to: 'g', text: 'Receipt', dashed: true }
           ] },
-        { t: 'p', text: "Note the order in `exit`: **free the spot only after payment succeeds**. If payment fails we re-insert the ticket, so the car is still legitimately parked and the driver can retry with another method." }
+        { t: 'p', text: "Note the order in `exit`: **free the spot only after payment succeeds**. If payment is declined or throws, the `finally` block re-inserts the ticket, so the car is still legitimately parked and the driver can retry. A timeout leaves the outcome unknown, which is why the ticket id goes to the processor: a real gateway integration uses it as the idempotency key so the retry is not charged twice. While a payment is in progress a second scan is told the ticket is unknown or used." }
       ]
     },
     {
@@ -465,9 +480,9 @@ free: {REGULAR=2}
       blocks: [
         { t: 'p', text: "Interviewers love the 'now add X' round. The answer format that works: name the **one class that changes**, name the classes that must not change, and say 'this is Open/Closed' ([[solid]])." },
         { t: 'table', head: ['Requirement', 'What changes', 'What stays untouched'], rows: [
-          ['New vehicle type (electric scooter, bus)', "Add an enum constant to `VehicleType`, extend the `switch` in `SpotType.fits` (the compiler flags the incomplete switch), add its rate to the pricing map.", '`ParkingLot`, strategies, tickets'],
-          ['New spot type (EV charging)', "Add `EV_CHARGING` to `SpotType`; give `VehicleType` an `electric` flag or add an `ELECTRIC_CAR` vehicle type and update `fits`.", '`ParkingLot`, `ParkingFloor`'],
-          ['New pricing (weekend surge, flat night rate, monthly pass)', "New class implementing `PricingStrategy`, or another decorator. Compose: `new WeekendSurge(new GracePeriodPricing(new HourlyPricing(...)))`.", 'Every existing pricing class and the service'],
+          ['New vehicle type (electric scooter, bus)', "Add an enum constant to `VehicleType`, extend the `switch` in `SpotType.fits` (the compiler rejects a switch expression that misses a constant), add its rate to the pricing map (`HourlyPricing` refuses to start without it).", '`ParkingLot`, strategies, tickets'],
+          ['New spot type (EV charging)', "Add `EV_CHARGING` to `SpotType`, add an `ELECTRIC_CAR` vehicle type and update `fits`. The compiler does not check this side, so decide explicitly who may use the new spot and where it ranks in the tightest-fit order.", '`ParkingLot`, `ParkingFloor`'],
+          ['New pricing (weekend surge, flat night rate, monthly pass)', "New class implementing `PricingStrategy`, or another decorator. Compose: `new WeekendSurge(new GracePeriodPricing(new HourlyPricing(...)))`; it has the entry and exit instants to work from.", 'Every existing pricing class and the service'],
           ["New allocation (lowest floor first, near the elevator)", "New `SpotAllocationStrategy`. Sort by a different key.", 'Service, spots, pricing'],
           ['New payment (UPI, wallet, FASTag)', "New `PaymentProcessor` implementation, or a lambda.", 'Everything else'],
           ['Reservations', "Add a `Reservation` entity and a `RESERVED` state to the spot (turn the boolean into an enum guarded by compare-and-set on an `AtomicReference`).", 'Pricing, payment'],
@@ -490,7 +505,7 @@ free: {REGULAR=2}
         ], caption: 'Every race here is a check-then-act. The cure is making the check and the act one atomic operation.' },
         { t: 'h', text: 'Locking granularity trade-offs' },
         { t: 'compare', title: 'How coarse should the lock be?', items: [
-          { name: 'One lock on the whole lot', pros: ['Obviously correct, 3 lines', 'Easy to add multi-step invariants'], cons: ['All gates serialise, including the O(N) candidate scan', 'A slow payment call inside the lock would block entries'], useWhen: 'prototype, one or two gates, few spots' },
+          { name: 'One lock on the whole lot', pros: ['Obviously correct, little code', 'Easy to add multi-step invariants'], cons: ['All gates serialise, including the O(N) candidate scan', 'A slow payment call inside the lock would block entries'], useWhen: 'prototype, one or two gates, few spots' },
           { name: 'Per-spot atomic claim (this design)', pros: ['Contention only on the same spot', 'No lock held while ranking or paying', 'No deadlock possible'], cons: ['Candidate scan repeats work if many races lose', 'Cross-spot invariants (reserve two adjacent spots) need extra care'], useWhen: 'default for this problem' },
           { name: 'Per-floor lock', pros: ['Middle ground; simple counters per floor'], cons: ['Nearest-spot across floors needs multiple locks, so ordering rules to avoid deadlock'], useWhen: 'if you keep per-floor free-spot counters or queues' }
         ] },
@@ -503,10 +518,10 @@ free: {REGULAR=2}
       blocks: [
         { t: 'p', text: "Injected time and payment make the interesting cases one-liners. Mention these in the interview; they show you designed for testability on purpose." },
         { t: 'list', ordered: false, items: [
-          "**Pricing table tests:** 14 minutes with grace gives 0; 16 minutes gives one hour; 61 minutes gives two hours; no sleep needed because the clock is a `Supplier`.",
+          "**Pricing table tests:** 14 or 15 minutes with grace gives 0; 16 minutes gives one hour; 60 minutes and 1 second gives two hours; no sleep needed because the clock is a `Supplier`.",
           "**Compatibility matrix test:** loop all `VehicleType` x `SpotType` and assert the 9 expected booleans of `fits`.",
           "**Refusal test:** fill the large spots, then enter a truck and expect `ParkingFullException` and that the plate can try again later (the rollback path).",
-          "**Race test:** start 50 threads entering vehicles into a lot with 10 spots using a `CountDownLatch`; assert exactly 10 tickets, 40 refusals and 10 distinct spot ids.",
+          "**Race test:** start 50 threads entering motorcycles (they fit every spot) into a lot with 10 spots using a `CountDownLatch`; assert exactly 10 tickets, 40 refusals and 10 distinct spot ids.",
           "**Failed payment test:** pass `(id, amt) -> false`, assert the exception, then that a retry with a working processor succeeds and the spot is released."
         ] }
       ]
@@ -526,7 +541,7 @@ free: {REGULAR=2}
         { t: 'h', text: '5. What if the lot has a million entries a day: data and history?' },
         { t: 'p', text: "On exit, publish a `ParkingCompleted` event (ticket, spot, duration, amount) and let a separate consumer write it to analytics storage. The hot path only holds active tickets, so memory is bounded by the lot capacity." },
         { t: 'h', text: '6. How do you handle a lost ticket?' },
-        { t: 'p', text: "Look up the active ticket by plate through a secondary index (`plate -> ticketId`), charge the maximum daily fee as policy, then proceed through the same `exit` path. The lost-ticket penalty is another `PricingStrategy` branch or a wrapper decorator, not a new flow." }
+        { t: 'p', text: "Look up the active ticket by plate through a secondary index (`plate -> ticketId`), charge the maximum daily fee as policy, then proceed through the same `exit` path. `PricingStrategy` cannot tell that a ticket was lost, so the lost-ticket method passes a penalty pricing into the shared exit code instead of branching inside the normal one." }
       ]
     },
     {
@@ -539,7 +554,7 @@ free: {REGULAR=2}
           ['Patterns', "Singleton lot, 'factory' for no reason.", 'Strategy for allocation and pricing because those change; decorator when composition appears; DI for time and payment.'],
           ['Edge cases', 'Happy path only.', 'Lot full, duplicate plate, ticket reuse, failed payment, spot freed order, rounding rules.'],
           ['Concurrency', "Says 'add synchronized' when asked.", 'Spots the check-then-act race unprompted, uses compare-and-set, explains granularity and the failure mode of each alternative.'],
-          ['Testability', 'Uses LocalDateTime.now() in the service.', 'Injects clock, payment and strategies; lists concrete tests.'],
+          ['Testability', 'Calls Instant.now() inside the service.', 'Injects clock, payment and strategies; lists concrete tests.'],
           ['Trade-offs', 'Presents one design as the answer.', "States what was rejected (global lock, subclass hierarchy) and when it would be right."]
         ] },
         { t: 'callout', kind: 'sde2', title: 'One-minute close', text: "'The core is an in-memory ParkingLot service over floors and spots. Allocation and pricing are strategies because they change; payment is injected. Entry ranks candidate spots then claims one with compareAndSet, exit removes the ticket from a concurrent map so it is redeemable once, and we only release the spot after payment succeeds. For multiple lots I would keep each lot authoritative locally and publish availability events centrally.'" }
@@ -561,7 +576,7 @@ free: {REGULAR=2}
     { q: 'Two cars arrive at two gates at the same time and the only free spot is the same one. What happens?', level: 'SDE-2', hint: 'Check-then-act; make the claim one atomic operation.',
       answer: ['Naive code checks isFree then sets taken, so both win.', 'Fix: AtomicBoolean.compareAndSet in tryOccupy; exactly one succeeds.', 'The loser moves on to the next ranked candidate or gets a ParkingFullException.', 'No lock held across scan or payment, so gates do not block each other.'] },
     { q: 'How would you add dynamic pricing (surge at peak hours) and a monthly pass without touching ParkingLot?', level: 'SDE-2', hint: 'New PricingStrategy classes; compose with decorators.',
-      answer: ['Implement PricingStrategy for surge, wrapping a base strategy as a decorator.', 'Pass holder: a strategy consulting a PassRepository returns zero.', 'Wire the composition in the application bootstrap; ParkingLot unchanged (Open/Closed).', 'Time-of-day rules take the clock as input for testability.'] },
+      answer: ['Implement PricingStrategy for surge, wrapping a base strategy as a decorator.', 'Pass holder: a strategy consulting a PassRepository returns zero.', 'Wire the composition in the application bootstrap; ParkingLot unchanged (Open/Closed).', 'Time-of-day rules read the entry and exit instants passed to `fee`, so they stay testable.'] },
     { q: 'How do you make spot allocation O(1) and still pick the nearest spot?', level: 'SDE-2', hint: 'Free-spot index per floor and type.',
       answer: ['Maintain a sorted concurrent set or queue of free spots per (floor, type).', 'Allocate by polling the tightest-fit non-empty set scanning floors in order.', 'Release offers the spot back; polling is atomic so no separate claim race.', 'Cost is O(floors x types) per entry instead of O(spots).'] },
     { q: 'Why is a Singleton ParkingLot a bad idea in an interview answer?', level: 'SDE-2', hint: 'Global state, tests, multiple instances.',
@@ -593,9 +608,15 @@ free: {REGULAR=2}
     { front: 'How do you prevent two cars from getting the same spot?', back: 'Make the claim atomic: AtomicBoolean.compareAndSet(false, true). The loser tries the next ranked candidate.' },
     { front: 'Why release the spot only after payment succeeds?', back: 'If payment fails the car is still parked. Releasing early could give the spot away; keep the ticket valid and let the driver retry.' },
     { front: 'How is "first 15 minutes free" added without editing HourlyPricing?', back: 'A GracePeriodPricing decorator implementing PricingStrategy that returns zero within the grace window and otherwise delegates.' },
-    { front: 'Why inject a Supplier<LocalDateTime> clock?', back: 'So tests can simulate any duration instantly, and time is an explicit dependency instead of a hidden call to now().' },
+    { front: 'Why inject a Supplier<Instant> clock?', back: 'So tests can simulate any duration instantly, and time is an explicit dependency instead of a hidden call to now(). Use Instant, not LocalDateTime, so a daylight-saving change cannot distort the duration.' },
     { front: 'Why avoid a Singleton ParkingLot?', back: 'Global state shared across tests, no multi-branch support and hidden dependencies. Create one instance and pass it explicitly.' },
     { front: 'How to make nearest-spot allocation O(1)?', back: 'Keep a concurrent sorted set or queue of free spots per (floor, SpotType); poll the tightest-fit one. Release offers it back.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'JLS 17, section 15.28: switch expressions', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-15.html#jls-15.28', supports: 'A switch expression over an enum without default must list every constant or it does not compile.' },
+    { title: 'LocalDateTime (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/LocalDateTime.html', supports: 'LocalDateTime has no time zone and cannot represent an instant on the time-line.' },
+    { title: 'AtomicBoolean (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicBoolean.html', supports: 'compareAndSet atomically sets the value only if it equals the expected one and reports success.' },
   ],
   resources: [
     { title: 'Strategy pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring Guru', why: 'A clear walk-through of the pattern used for allocation and pricing, with the same structure as our interfaces.', free: true },

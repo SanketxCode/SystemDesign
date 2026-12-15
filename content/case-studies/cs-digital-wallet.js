@@ -224,13 +224,13 @@ CREATE TABLE outbox (event_id CHAR(26) PRIMARY KEY, payload JSON, published BOOL
         { t: "sequence", caption: "Money crossing the boundary is asynchronous, so funds are held until the outcome is known.", actors: [{ id: "c", label: "Client" }, { id: "w", label: "Wallet" }, { id: "d", label: "Shard" }, { id: "p", label: "PSP / bank" }], steps: [
           { from: "c", to: "w", text: "POST /topups" },
           { from: "w", to: "p", text: "create payment (key = topup_id)" },
-          { from: "p", to: "w", text: "webhook: success", dashed: true, note: "dedupe by event id" },
+          { from: "p", to: "w", text: "webhook: success", dashed: true, note: "dedupe by event id AND by topup state: two events can describe one payment" },
           { from: "w", to: "d", text: "TX: entries Dr psp_receivable, Cr user; balance += amt" },
           { from: "c", to: "w", text: "POST /withdrawals" },
           { from: "w", to: "d", text: "TX: held += amt (only if available >= amt)" },
           { from: "w", to: "p", text: "initiate payout (key = withdrawal_id)" },
           { from: "p", to: "w", text: "success, failure or unknown", dashed: true },
-          { from: "w", to: "d", text: "success: held -= amt, balance -= amt, entries; failure: held -= amt", note: "unknown: stay pending and query" }
+          { from: "w", to: "d", text: "success: held -= amt, balance -= amt, entries; failure: held -= amt", note: "apply only while the withdrawal is still PENDING, so a repeated result cannot release or debit twice; unknown: stay pending and query" }
         ] },
         { t: "p", text: "Narration. A top-up credits the wallet only after the provider confirms; crediting on request would let users spend money they never paid. A withdrawal first holds funds so they cannot be spent while the bank processes, then finalizes or releases. If the payout outcome is unknown, do neither: query and wait, because releasing could let the user spend money that is also leaving the bank ([[cs-payment-system]] on unknown outcomes)." }
       ]
@@ -252,7 +252,7 @@ CREATE TABLE outbox (event_id CHAR(26) PRIMARY KEY, payload JSON, published BOOL
           { title: "1. Debit on shard 1 (local transaction)", text: "Insert transfer (state DEBITED) with its idempotency key. Debit wallet A by 250 if available, credit shard 1's TRANSIT account by 250. Entries sum to zero. Write an outbox row." },
           { title: "2. Credit on shard 2 (local transaction)", text: "Consumer receives the event. In one transaction, insert the `inbound_transfers` row (decision CREDITED), append entries debiting shard 2's TRANSIT by 250 and crediting wallet B by 250, and update B's balance. A duplicate delivery hits the primary key and is answered with the recorded decision. Emit an ack event." },
           { title: "3. Complete", text: "The coordinator marks the transfer COMPLETED on shard 1 and notifies both users." },
-          { title: "4. Failure: B cannot be credited", text: "Frozen or closed account: shard 2 records decision REJECTED under the same primary key, so a later redelivery can never credit a transfer that was already refused, and emits it. Shard 1 runs the compensation: debit its TRANSIT by 250, credit wallet A by 250, state REVERSED." },
+          { title: "4. Failure: B cannot be credited", text: "Frozen or closed account: shard 2 records decision REJECTED under the same primary key, so a later redelivery can never credit a transfer that was already refused, and emits it. Shard 1 runs the compensation in one transaction, under its own leg names so it can apply only once: debit its TRANSIT by 250, credit wallet A by 250, give back the used daily limit, set state REVERSED." },
           { title: "5. Recovery", text: "A sweeper finds transfers in DEBITED older than a threshold and re-publishes the credit request. Because step 2 is idempotent, re-driving is always safe." }
         ] },
         { t: "p", text: "Each shard's ledger balances on its own at all times. Across shards, the transit accounts net to zero once everything completes (one shard's transit keeps a positive balance and another's a negative one, so only the sum matters, and under live traffic it also includes money still in flight). That gives a cheap, powerful reconciliation check: match transit entries by transfer_id across shards, and any transfer whose transit legs still do not cancel after a few minutes is stuck ([[saga-pattern]], [[outbox-pattern]])." },
@@ -294,7 +294,7 @@ CREATE TABLE outbox (event_id CHAR(26) PRIMARY KEY, payload JSON, published BOOL
         { t: "h", text: "Reconciliation and auditability" },
         { t: "steps", title: "Checks that run continuously", items: [
           { title: "Internal", text: "Every transfer's entries sum to zero; each account balance equals its last checkpoint plus the entries since; each transfer's transit legs, matched across shards, cancel out after a grace period." },
-          { title: "Company-level", text: "Total user liability (all user balances) must be covered by the funds held in the designated bank accounts plus receivables still settling from providers. This is often a legal requirement." },
+          { title: "Company-level", text: "Total user liability (all user balances) must be covered by the funds held in the designated bank accounts plus receivables still settling from providers. This can be a legal requirement: India's RBI rules, for example, make non-bank prepaid instrument issuers keep at least the outstanding balance (plus merchant payments due) in escrow at the end of each day." },
           { title: "External", text: "Match top-ups and withdrawals against PSP and bank statements daily; classify mismatches and repair through new entries with reasons (never editing history)." },
           { title: "Tamper evidence", text: "Restrict UPDATE and DELETE on entries, ship them to write-once object storage, and optionally chain hashes over batches so alteration is detectable." }
         ] },
@@ -427,5 +427,15 @@ CREATE TABLE outbox (event_id CHAR(26) PRIMARY KEY, payload JSON, published BOOL
     { title: "Martin Fowler: Event Sourcing", url: "https://martinfowler.com/eaaDev/EventSourcing.html", type: "article", author: "Martin Fowler", why: "The pattern behind the event-sourced alternative and snapshots.", free: true },
     { title: "microservices.io: Saga pattern", url: "https://microservices.io/patterns/data/saga.html", type: "article", author: "Chris Richardson", why: "Orchestration and compensation for cross-shard work.", free: true }
   ],
-  viz: ["two-phase-commit", "saga-flow", "estimation-calculator"]
+  viz: ["two-phase-commit", "saga-flow", "estimation-calculator"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "PostgreSQL: Explicit locking", url: "https://www.postgresql.org/docs/current/explicit-locking.html", supports: "FOR UPDATE row locks, deadlocks, consistent lock order and retry" },
+    { title: "Stripe: Receive events with webhooks", url: "https://docs.stripe.com/webhooks", supports: "Duplicate deliveries, two events for one object, no ordering guarantee" },
+    { title: "RBI: Master Directions on Prepaid Payment Instruments", url: "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12156", supports: "Non-bank issuers must hold outstanding balances in escrow" },
+    { title: "TigerBeetle: Debit/Credit", url: "https://docs.tigerbeetle.com/concepts/debit-credit/", supports: "Double-entry invariant: every debit has an equal credit" },
+    { title: "microservices.io: Saga pattern", url: "https://microservices.io/patterns/data/saga.html", supports: "Compensating transactions, orchestration and lack of isolation" },
+    { title: "CockroachDB: Transaction layer", url: "https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer", supports: "Serializable transactions across ranges" },
+    { title: "Google Spanner: TrueTime and external consistency", url: "https://docs.cloud.google.com/spanner/docs/true-time-external-consistency", supports: "Externally consistent transactions across servers, with commit wait" }
+  ]
 });

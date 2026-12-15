@@ -97,7 +97,7 @@ SDH.addTopic({
           { from: 'sc', to: 'rl', label: 'implements', dashed: true },
           { from: 'fac', to: 'clk', label: 'injects', dashed: true }
         ] },
-        { t: 'p', text: "Dependencies point inward: the registry knows `RateLimiter` and two functions, never a concrete algorithm. Only `LimiterFactory` mentions the four classes, so adding a fifth touches the factory and nothing else." }
+        { t: 'p', text: "Dependencies point inward: the registry knows `RateLimiter`, the resolver and the factory, never a concrete algorithm. Only `LimiterFactory` constructs the four classes, so adding a fifth means a new class, a new `Algorithm` constant and one factory case." }
       ]
     },
     {
@@ -106,7 +106,7 @@ SDH.addTopic({
       blocks: [
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
           ['Strategy ([[patterns-behavioral]])', '`RateLimiter` and its four implementations', 'Algorithms differ in state and accuracy but share one question. Swap per key at configuration time.', 'One class with `if (algo == TOKEN_BUCKET)` branches and every algorithm field mixed together.'],
-          ['Factory ([[patterns-creational]])', '`LimiterFactory.create(config)`', 'Centralises construction and the clock injection.', 'The registry calling `new TokenBucket(...)`: it would depend on every concrete class.'],
+          ['Simple factory ([[patterns-creational]]; not the GoF Factory Method)', '`LimiterFactory.create(config)`', 'Centralises construction and the clock injection.', 'The registry calling `new TokenBucket(...)`: it would depend on every concrete class.'],
           ['Registry / flyweight-like cache', '`RateLimiterRegistry` with `computeIfAbsent`', 'One shared limiter per key, created lazily and atomically.', 'Creating a limiter per request: loses all state.'],
           ['Dependency injection', 'Clock, resolver, factory', 'Deterministic tests; per-tenant policy without editing the library.', 'Static `System.currentTimeMillis()` and hard-coded limits.'],
           ['Value objects', '`RateLimitConfig`, `Decision` records', 'Immutable and shareable between threads.', 'Mutable config objects that change under a running limiter.']
@@ -153,26 +153,27 @@ interface RateLimiter {
 }` },
         { t: 'code', lang: 'java', caption: '2. The four algorithms.', code: `/** Capacity = limit; refills continuously at limit/window. Allows bursts up to capacity. */
 class TokenBucket implements RateLimiter {
-    private final double capacity;
-    private final double refillPerMilli;
+    private final long limit;
+    private final long window;
     private final LongSupplier clock;
-    private double tokens;
+    private long level;          // tokens * window: integer units, so no floating-point drift
     private long lastRefill;
 
     TokenBucket(RateLimitConfig c, LongSupplier clock) {
-        this.capacity = c.limit();
-        this.refillPerMilli = (double) c.limit() / c.windowMillis();
+        this.limit = c.limit();
+        this.window = c.windowMillis();
         this.clock = clock;
-        this.tokens = capacity;
+        this.level = limit * window;
         this.lastRefill = clock.getAsLong();
     }
 
     @Override public synchronized Decision tryAcquire() {
         long now = clock.getAsLong();
-        tokens = Math.min(capacity, tokens + (now - lastRefill) * refillPerMilli);
-        lastRefill = now;
-        if (tokens >= 1.0) { tokens -= 1.0; return Decision.allow(); }
-        return Decision.deny((long) Math.ceil((1.0 - tokens) / refillPerMilli));
+        long elapsed = Math.min(window, Math.max(0, now - lastRefill));  // one window refills everything
+        level = Math.min(limit * window, level + elapsed * limit);
+        lastRefill = Math.max(lastRefill, now);
+        if (level >= window) { level -= window; return Decision.allow(); }   // window units = 1 token
+        return Decision.deny((window - level + limit - 1) / limit);           // rounded up
     }
 }
 
@@ -191,7 +192,7 @@ class FixedWindow implements RateLimiter {
     @Override public synchronized Decision tryAcquire() {
         long now = clock.getAsLong();
         long start = now - Math.floorMod(now, window);
-        if (start != windowStart) { windowStart = start; count = 0; }
+        if (start > windowStart) { windowStart = start; count = 0; }
         if (count < limit) { count++; return Decision.allow(); }
         return Decision.deny(windowStart + window - now);
     }
@@ -232,15 +233,28 @@ class SlidingWindowCounter implements RateLimiter {
     @Override public synchronized Decision tryAcquire() {
         long now = clock.getAsLong();
         long start = now - Math.floorMod(now, window);
-        if (start != currentStart) {
+        if (start > currentStart) {
             previous = (currentStart != Long.MIN_VALUE && start - currentStart == window) ? current : 0;
             current = 0;
             currentStart = start;
         }
-        double elapsedFraction = (double) (now - currentStart) / window;
-        double estimate = previous * (1.0 - elapsedFraction) + current;
-        if (estimate + 1.0 <= limit) { current++; return Decision.allow(); }
-        return Decision.deny(currentStart + window - now);
+        long elapsed = Math.max(0, now - currentStart);
+        // previous * (1 - elapsed/window) + current + 1 <= limit, multiplied by window to stay exact
+        if (previous * (window - elapsed) + (current + 1L) * window <= limit * (long) window) {
+            current++;
+            return Decision.allow();
+        }
+        return Decision.deny(retryAfter(elapsed));
+    }
+
+    /** Earliest moment the estimate leaves room, assuming no other request gets in first. */
+    private long retryAfter(long elapsed) {
+        if (current < limit) {   // only the previous window's weight has to decay further
+            long spare = limit - 1 - current;
+            return window - spare * window / previous - elapsed;
+        }
+        // this window is full: in the next one, today's count becomes the decaying one
+        return (window - elapsed) + window - (limit - 1L) * window / current;
     }
 }` },
         { t: 'code', lang: 'java', caption: '3. Factory and per-key registry.', code: `/** The only class that knows the concrete algorithms. */
@@ -365,8 +379,8 @@ free=2 premium=5 keys=2
       blocks: [
         { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
           ['Leaky bucket or GCRA algorithm', 'A new `RateLimiter` class, a new enum constant and one factory case.', 'Registry, resolver, existing algorithms, callers.'],
-          ['Different limits per tenant, endpoint or plan', 'A different resolver lambda (or one backed by a config service).', 'Every limiter class.'],
-          ['Multiple limits at once (10/s and 1000/day)', 'A `CompositeLimiter` implementing `RateLimiter` that checks all children and denies if any denies.', 'Interface and callers (Composite pattern).'],
+          ['Different limits per tenant, endpoint or plan', 'A different resolver lambda (or one backed by a config cache). The registry keeps the old limiter after a plan change until that key is removed or its version is part of the key.', 'Every limiter class.'],
+          ['Multiple limits at once (10/s and 1000/day)', 'A `CompositeLimiter` implementing `RateLimiter`. Calling each child in turn would spend budget in the first even when the second denies, so it needs a check step and a consume step under one lock (or a refund).', 'Interface and callers (Composite pattern).'],
           ['Weighted requests (a bulk call costs 5)', 'Change `tryAcquire()` to `tryAcquire(int permits)`; token bucket handles it naturally, window algorithms add `permits` to counts.', 'Registry shape.'],
           ['Queue instead of reject', 'A `BlockingRateLimiter` decorator that sleeps for `retryAfterMillis` and retries up to a deadline.', 'Algorithms.'],
           ['Metrics on allowed/denied', 'A decorating limiter that counts then delegates.', 'Algorithms and registry.']
@@ -383,14 +397,15 @@ free=2 premium=5 keys=2
           "**Check-then-act on the counter.** Two threads read `count == limit - 1`, both pass the check, both increment: the limit is exceeded by one. Reading and updating the state must be one atomic step.",
           "**Lazy creation race.** `if (!map.containsKey(k)) map.put(k, new Limiter())` lets two threads create two limiters for one key; each gets a fresh budget, so the effective limit doubles. `computeIfAbsent` makes creation atomic.",
           "**Refill race in the token bucket.** Two threads each compute elapsed time from the same `lastRefill` and both add the same refill, minting tokens from nowhere.",
-          "**Clock going backwards.** Wall-clock adjustments make `now - lastRefill` negative. Use a monotonic source (`System.nanoTime()` wrapped in the clock) for rate logic."
+          "**Clock going backwards.** Wall-clock adjustments make `now - lastRefill` negative. Use a monotonic source (for example `() -> System.nanoTime() / 1_000_000`) for rate logic. The code also clamps negative elapsed time to zero."
         ] },
         { t: 'compare', title: 'Granularity of the fix', items: [
           { name: 'synchronized per limiter (our code)', pros: ['Simple and obviously correct', 'Contention only between requests for the same key', 'Works for all four algorithms, including the multi-field ones'], cons: ['One extremely hot key serialises its callers (but they must be ordered anyway)', 'Blocking lock on the request thread'], useWhen: 'Default. Critical sections are a few arithmetic operations.' },
           { name: 'Global lock around the registry', pros: ['Even simpler'], cons: ['All keys contend; one slow key hurts everyone', 'Throughput collapses on multi-core machines'], useWhen: 'Never in production; acceptable only to explain why per-key is better.' },
-          { name: 'Lock-free with atomics (AtomicLong, CAS loop)', pros: ['No blocking; scales on hot keys', 'Fixed window counter is one `AtomicInteger.incrementAndGet()`'], cons: ['Multi-field algorithms (token bucket with tokens + timestamp) need packing both into one long or an immutable state object in an `AtomicReference`', 'Harder to read and test'], useWhen: 'Hot keys with simple state, for example a per-endpoint global counter.' }
+          { name: 'Lock-free with atomics (AtomicLong, CAS loop)', pros: ['No blocking; scales on hot keys', 'Counting inside one window is a single `AtomicInteger.incrementAndGet()`'], cons: ['Multi-field algorithms (token bucket with tokens + timestamp) need packing both into one long or an immutable state object in an `AtomicReference`', 'Harder to read and test'], useWhen: 'Hot keys with simple state, for example a per-endpoint global counter.' }
         ] },
-        { t: 'callout', kind: 'tip', title: 'Memory is a concurrency problem too', text: "With millions of keys the registry grows without bound. Evict idle limiters: a limiter whose state is indistinguishable from a fresh one (token bucket full, window empty) can be dropped safely. Keep a `lastUsed` stamp, or hold the registry in a bounded cache like [[lld-lru-cache]] with TTL slightly above the window length. Dropping a limiter that is not yet full would forgive past requests, so only evict when it is equal to fresh." }
+        { t: 'callout', kind: 'tip', title: 'Memory is a concurrency problem too', text: "With millions of keys the registry grows without bound. Evict idle limiters: a limiter whose state is indistinguishable from a fresh one (token bucket full, window empty) can be dropped safely. Keep a `lastUsed` stamp, or hold the registry in a bounded cache like [[lld-lru-cache]] with TTL slightly above the window length. Dropping a limiter that is not yet full would forgive past requests, so only evict when it is equal to fresh. Eviction also races with use: a thread may still hold the old object while another creates a new one, so do the idle check and the removal inside `computeIfPresent`, and run the permit check inside `compute` as well if that window matters." },
+        { t: 'p', text: "`computeIfAbsent` runs the resolver and factory while other updates to that part of the map may wait, so keep the resolver a fast in-memory lookup; a resolver that calls a remote config service belongs behind a local cache." }
       ]
     },
     {
@@ -398,11 +413,11 @@ free=2 premium=5 keys=2
       title: 'Follow-up questions',
       blocks: [
         { t: 'list', ordered: false, items: [
-          "**Now make it distributed.** Several app servers share one limit per user. Keep the state in a shared store, typically Redis (see [[distributed-cache]]). Each `tryAcquire` becomes one atomic operation: a Lua script that reads state, refills or trims, decides and writes in a single server-side step, because a read-then-write from clients races. Key it as `rl:{user}:{endpoint}` with a TTL slightly above the window so idle keys disappear. Token bucket stores two fields (tokens, last refill) in a hash; fixed window is `INCR` plus `EXPIRE`; sliding log uses a sorted set with `ZREMRANGEBYSCORE`, `ZCARD`, `ZADD`. The `RateLimiter` interface stays the same: you add a `RedisTokenBucket` that implements it. At very high volume, add a local pre-check or allocate each server a share of the budget and reconcile periodically, accepting small over-admission. Decide fail-open (allow if Redis is down) versus fail-closed per use case.",
+          "**Now make it distributed.** Several app servers share one limit per user. Keep the state in a shared store, typically Redis (see [[distributed-cache]]). Each `tryAcquire` becomes one atomic operation: a Lua script that reads state, refills or trims, decides and writes in a single server-side step, because a read-then-write from clients races. Key it as `rl:{user}:{endpoint}` with a TTL long enough that an expired key equals a fresh one (one window for a token bucket, two for the sliding counter), so idle keys disappear. Take the time from one source, such as the Redis server, not from each app server. Token bucket stores two fields (tokens, last refill) in a hash; fixed window is `INCR` plus `EXPIRE` inside one script, because a client that dies between the two commands leaves a counter that never expires; sliding log uses a sorted set with `ZREMRANGEBYSCORE`, `ZCARD`, `ZADD`. The `RateLimiter` interface stays the same: you add a `RedisTokenBucket` that implements it. At very high volume, add a local pre-check or allocate each server a share of the budget and reconcile periodically, accepting small over-admission. Decide fail-open (allow if Redis is down) versus fail-closed per use case.",
           "**Fixed window allows 2x bursts. How exactly?** A client sends the full limit at the end of one window and again at the start of the next, so twice the limit arrives within a short span. Sliding window log or counter fixes it.",
           "**Why is the sliding window counter only an estimate?** It assumes the previous window's requests were evenly spread. If they all arrived at the end of that window the estimate under-counts; the error is bounded and commonly small in practice.",
           "**How do you pick token bucket versus leaky bucket?** Token bucket permits bursts and measures *admission*; leaky bucket smooths output to a constant rate and usually implies a queue. Choose by whether bursts are acceptable to the backend.",
-          "**What do you return to the client?** HTTP 429 with a `Retry-After` header, and optionally `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Good clients back off with jitter ([[retries-backoff-jitter]]).",
+          "**What do you return to the client?** HTTP 429 (defined in RFC 6585) with a `Retry-After` header, and optionally `X-RateLimit-Limit` and `X-RateLimit-Remaining`, which are a widespread convention rather than part of that RFC. Good clients back off with jitter ([[retries-backoff-jitter]]).",
           "**How do you test time-dependent code?** Inject the clock, as in the driver, and assert on exact boundaries such as t=999 and t=1000.",
           "**Where do you place the limiter?** At the API gateway for coarse per-client limits ([[api-gateway]]), and inside services for expensive operations or downstream protection."
         ] }
@@ -454,11 +469,20 @@ free=2 premium=5 keys=2
     { front: 'Why computeIfAbsent for lazy creation?', back: 'containsKey then put is a check-then-act race that can create two limiters and double the budget; computeIfAbsent is atomic.' },
     { front: 'Why inject the clock?', back: 'Tests can set exact times at window boundaries; production can supply a monotonic source immune to NTP adjustments.' },
     { front: 'Distributed token bucket on Redis', back: 'Store tokens and last-refill in a hash and run refill, check and decrement in one Lua script so the decision is atomic.' },
-    { front: 'What HTTP response for a denied request?', back: '429 Too Many Requests with a Retry-After header, optionally X-RateLimit-Remaining.' }
+    { front: 'What HTTP response for a denied request?', back: '429 Too Many Requests, usually with a Retry-After header (in whole seconds, so round up), optionally X-RateLimit-Remaining.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'Redis docs: INCR (rate limiter patterns)', url: 'https://redis.io/docs/latest/commands/incr/', supports: 'INCR-based fixed-window limiters; a separate INCR then EXPIRE can leak a key and a Lua script fixes it.' },
+    { title: 'Redis docs: Scripting with Lua', url: 'https://redis.io/docs/latest/develop/programmability/eval-intro/', supports: 'A script executes atomically and blocks other server activity while it runs.' },
+    { title: 'RFC 6585: Additional HTTP Status Codes', url: 'https://www.rfc-editor.org/rfc/rfc6585', supports: '429 Too Many Requests signals rate limiting and may carry Retry-After.' },
+    { title: 'System.nanoTime (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/System.html', supports: 'nanoTime measures elapsed time, is unrelated to wall-clock time and may be negative.' },
+    { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'computeIfAbsent is atomic and other updates may block while the function runs, so it should be short.' },
+    { title: 'Stripe: Scaling your API with rate limiters', url: 'https://stripe.com/blog/rate-limiters', supports: 'Stripe rate limits with a token bucket.' }
   ],
   resources: [
     { title: 'Scaling your API with rate limiters', url: 'https://stripe.com/blog/rate-limiters', type: 'article', author: 'Stripe Engineering', why: 'Real production reasoning: request rate limiter, concurrent-request limiter and load shedders, built on token buckets.', free: true },
-    { title: 'Rate-limiting strategies and techniques', url: 'https://cloud.google.com/architecture/rate-limiting-strategies-techniques', type: 'docs', author: 'Google Cloud', why: 'Vendor-neutral overview of algorithms, per-client vs global limits and responses to throttled clients.', free: true },
+    { title: 'Redis INCR: rate limiter patterns', url: 'https://redis.io/docs/latest/commands/incr/', type: 'docs', author: 'Redis', why: 'Two fixed-window designs on Redis and the race that forces a script.', free: true },
     { title: 'What is rate limiting', url: 'https://redis.io/glossary/rate-limiting/', type: 'article', author: 'Redis', why: 'Primer on how limiters map onto Redis counters and scripts for the distributed version.', free: true },
     { title: 'Timeouts, retries and backoff with jitter', url: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/', type: 'article', author: 'Amazon Builders Library', why: 'What well-behaved clients do after a 429, so your limiter is not hammered by synchronized retries.', free: true }
   ]

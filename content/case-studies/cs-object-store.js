@@ -28,7 +28,7 @@ SDH.addTopic({
         { t: "table", head: ["Type", "Requirement", "Why it matters"], rows: [
           ["Functional", "Buckets; `PUT`, `GET`, `HEAD`, `DELETE` objects by key; range reads", "Core API"],
           ["Functional", "List objects by prefix with pagination", "Requires an ordered index"],
-          ["Functional", "Multipart upload for large objects (up to 5 TB)", "Resumability and parallelism"],
+          ["Functional", "Multipart upload for large objects (we target up to 5 TB; S3 itself raised its limit to 50 TB in December 2025)", "Resumability and parallelism"],
           ["Functional", "Versioning with delete markers; lifecycle rules (tiering, expiry)", "Protection from mistakes and cost control"],
           ["Functional", "Access control: authentication, bucket policies, presigned URLs", "Security"],
           ["Non-functional", "Durability designed for eleven nines per object per year; 99.99% availability", "The core promise"],
@@ -110,7 +110,7 @@ DELETE /{bucket}/{key}?uploadId=U                      -> abort` },
         { t: "list", ordered: false, items: [
           "**Authentication**: each request is signed with an HMAC of method, path, headers and timestamp using the secret key (never send the secret). **Presigned URLs** embed a signature and expiry so a browser can upload or download directly without your servers proxying bytes.",
           "**Integrity**: the client sends a checksum; the server verifies before acknowledging, and returns it on reads.",
-          "**Idempotency**: `PUT` of the same key replaces the object, so retries are safe. `If-None-Match: *` makes a create-only write (compare-and-set) that fails if the key exists.",
+          "**Idempotency**: `PUT` of the same key replaces the object, so retries are safe. `If-None-Match: *` makes a create-only write (compare-and-set) that fails if the key exists, so a retry of one that had already succeeded also fails; the client should then `HEAD` the object and compare checksums.",
           "**Pagination**: opaque continuation token encoding the last key, so listing cost is proportional to the page, not the offset.",
           "**Throttling**: `503 SlowDown` with retry guidance per bucket or prefix; clients use backoff with jitter ([[retries-backoff-jitter]])."
         ] }
@@ -204,7 +204,7 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
           { from: "f", to: "r", text: "Report missing fragment", dashed: true },
           { from: "f", to: "c", text: "Stream bytes, verifying checksums", dashed: true }
         ] },
-        { t: "p", text: "**Narrative.** Ordering is the key to consistency: bytes are written and checksummed first, then a single metadata commit flips visibility. If the front end dies between the two, nothing is visible and the orphaned bytes are collected later. If it dies after commit but before replying, the client retries and simply creates a newer identical version. A GET looks up the metadata first, so it never sees a half-written object." }
+        { t: "p", text: "**Narrative.** Ordering is the key to consistency: bytes are written and checksummed first, then a single metadata commit flips visibility. If the front end dies between the two, nothing is visible and the orphaned bytes are collected later. If it dies after commit but before replying, an unconditional retry simply creates a newer identical version. A GET looks up the metadata first, so it never sees a half-written object." }
       ]
     },
     {
@@ -227,7 +227,7 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
           { name: "Server-side hashing of keys, with a separate ordered listing index updated asynchronously", pros: ["Writes spread evenly"], cons: ["Listing is no longer strongly consistent unless updated synchronously, which recreates the problem"], useWhen: "Rarely worth the complexity." },
           { name: "Throttle and ask for backoff", pros: ["Protects the cluster while splitting catches up"], cons: ["Client-visible errors"], useWhen: "Always as the safety net ([[rate-limiting-algorithms]])." }
         ] },
-        { t: "p", text: "S3's documentation describes per-prefix request rates (at least 3,500 writes and 5,500 reads per second per partitioned prefix) and advises spreading keys across prefixes for higher throughput; the underlying mechanism is this kind of automatic partitioning. State the guidance to users, and implement the splitting ([[resharding-hotspots]])." },
+        { t: "p", text: "S3's documentation describes per-prefix request rates (at least 3,500 writes and 11,000 reads per second per partitioned prefix) and advises spreading keys across prefixes for higher throughput; the underlying mechanism is this kind of automatic partitioning. State the guidance to users, and implement the splitting ([[resharding-hotspots]])." },
         { t: "h", text: "Keeping metadata available" },
         { t: "p", text: "Each partition is a consensus group of 3 (or 5) replicas across zones. A dead leader is replaced in seconds; a minority partition cannot commit, so during a network split we refuse writes for those keys rather than accept conflicting ones: a CP choice for metadata, while data reads can be served from any replica of an immutable chunk. A front-end cache of partition locations plus metadata caching for hot, immutable versions absorbs read load ([[caching-fundamentals]])." },
         { t: "viz", id: "consistent-hashing", caption: "Contrast ring placement (even spread, no range scans) with the range partitioning used for the key index." }
@@ -278,7 +278,7 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
         { t: "h", text: "Multipart upload and large object streaming" },
         { t: "p", text: "A 5 TB object cannot be one request: a network blip would restart it. **Multipart** uploads parts independently (in parallel, retried individually), then `Complete` atomically assembles the manifest from part manifests without copying bytes. The object appears only at completion." },
         { t: "list", ordered: false, items: [
-          "Parts between 5 MB and 5 GB (except the last), up to 10,000 parts, are S3-style limits worth adopting: `part size x 10,000` must cover the object.",
+          "Parts between 5 MiB and 5 GiB (the last may be smaller), up to 10,000 parts, are S3-style limits worth adopting: `part size x 10,000` must cover the object.",
           "The ETag of a multipart object is not the MD5 of the whole content; document it, and use full-object checksums for integrity.",
           "Abandoned uploads leak space: expire them with a lifecycle rule (for example after 7 days).",
           "**Streaming reads**: the front end fetches chunks sequentially with a bounded read-ahead window and pushes to the client with backpressure, never buffering the object in memory. Range requests map to specific chunks, so video seeking costs only the needed chunks. A [[cdn]] in front absorbs popular objects."
@@ -342,7 +342,7 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
           ["Deletion", "Lazy GC with grace period", "Immediate", "Safety against bugs"],
           ["Placement", "Explicit map by volume", "Pure hashing (CRUSH/consistent hashing)", "Explicit maps allow controlled moves; CRUSH (Ceph) avoids a lookup table and is a fine alternative"]
         ] },
-        { t: "p", text: "**GFS/HDFS comparison.** Those file systems use a single metadata master and large chunks with appends, optimised for batch analytics; an object store trades appends and directory operations for massive key counts, HTTP access and multi-tenancy ([[distributed-file-systems]]). **Ceph** computes placement with CRUSH instead of storing it, removing the map as a bottleneck at the cost of less direct control over where data goes." }
+        { t: "p", text: "**GFS/HDFS comparison.** Those file systems use a single metadata master and large chunks with appends, optimised for batch analytics; an object store trades appends and directory operations for massive key counts, HTTP access and multi-tenancy ([[distributed-file-systems]]). **Ceph** computes placement with CRUSH from a small cluster map instead of looking up each object's location, removing that lookup as a bottleneck at the cost of less direct control over where data goes." }
       ]
     },
     {
@@ -430,5 +430,16 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
     { title: "f4: Facebook's Warm BLOB Storage System", url: "https://www.usenix.org/conference/osdi14/technical-sessions/presentation/muralidhar", type: "paper", author: "Muralidhar et al., OSDI 2014", why: "Moving warm data from replication to erasure coding with concrete effective-replication numbers.", free: true },
     { title: "Amazon S3 multipart upload overview", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html", type: "docs", author: "AWS", why: "The real multipart semantics and limits to compare with your design.", free: true }
   ],
-  viz: ["availability-calculator", "consistent-hashing"]
+  viz: ["availability-calculator", "consistent-hashing"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Amazon S3 strong consistency", url: "https://aws.amazon.com/s3/consistency/", supports: "Strong read-after-write and list consistency" },
+    { title: "Amazon S3: Optimizing performance", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html", supports: "3,500 write and 11,000 read requests per second per partitioned prefix" },
+    { title: "Amazon S3: Multipart upload limits", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html", supports: "10,000 parts, 5 MiB to 5 GiB part size, 48.8 TiB maximum object" },
+    { title: "Amazon S3: Data durability", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html", supports: "Designed for 99.999999999% durability and 99.99% availability" },
+    { title: "Amazon S3: Conditional writes", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html", supports: "If-None-Match and If-Match preconditions on writes" },
+    { title: "Erasure Coding in Windows Azure Storage", url: "https://www.usenix.org/system/files/conference/atc12/atc12-final181_0.pdf", supports: "Local reconstruction codes at 1.33x overhead" },
+    { title: "Finding a needle in Haystack", url: "https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Beaver.pdf", supports: "Packing photos into volumes with in-memory metadata for one disk operation per read" },
+    { title: "f4: Facebook's Warm BLOB Storage System", url: "https://www.usenix.org/system/files/conference/osdi14/osdi14-paper-muralidhar.pdf", supports: "Warm data moved to erasure coding, lowering effective replication from 3.6" }
+  ]
 });

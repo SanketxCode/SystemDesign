@@ -642,6 +642,6 @@ int result = eval(new Add(new Num(2), new Mul(new Num(3), new Num(4))));   // 14
     { title: 'Refactoring.Guru: Observer', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'Publisher/subscriber structure with Java code and notes on pros and cons.', free: true },
     { title: 'Refactoring.Guru: State', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring.Guru', why: 'Finite-state-machine view with a Java example of a media player.', free: true },
     { title: 'Refactoring.Guru: Command', url: 'https://refactoring.guru/design-patterns/command', type: 'article', author: 'Refactoring.Guru', why: 'Undo/redo and queueing with Java code and relationships to Memento and Chain.', free: true },
-    { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Chain of Responsibility, Template Method, Iterator, Mediator and Visitor pages with Java code.', free: true }
+    { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Chain of Responsibility, Template Method, Iterator, Mediator and Visitor pages with Java code.', free: true },
   ]
 });

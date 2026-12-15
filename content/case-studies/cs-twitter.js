@@ -69,7 +69,7 @@ SDH.addTopic({
           { label: 'Average timeline read QPS', expr: '3.75e9 / 86,400', result: '~43,400 /s' },
           { label: 'Peak timeline read QPS (3x)', expr: '43.4k x 3', result: '~130,000 /s' },
           { label: 'Read : write ratio', expr: '3.75e9 / 1.25e8', result: '30 : 1' },
-          { label: 'Fan-out inserts per day (mean 150 non-celebrity followers)', expr: '1.25e8 x 150', result: '1.875e10 /day' },
+          { label: 'Fan-out inserts per day (assume 150 per tweet after skipping celebrities and inactive followers)', expr: '1.25e8 x 150', result: '1.875e10 /day' },
           { label: 'Average fan-out insert rate', expr: '1.875e10 / 86,400', result: '~217,000 /s' },
           { label: 'Peak fan-out insert rate (5x)', expr: '217k x 5', result: '~1.09M /s' },
           { label: 'Tweet storage per day (1 KB per tweet row with metadata)', expr: '1.25e8 x 1 KB', result: '125 GB /day' },
@@ -124,7 +124,7 @@ SDH.addTopic({
         { t: 'h', text: 'Why these databases' },
         { t: 'p', text: "Tweets, edges and likes are enormous, append-mostly, key-addressed collections without multi-row transactions. A partitioned wide-column or key-value store (Cassandra, DynamoDB) or sharded MySQL with a cache layer fits; a monolithic relational database cannot hold hundreds of billions of edge and like rows. We do not need joins because we denormalise by access pattern, which is the standard NoSQL modelling discipline: one table per query. See [[nosql-types]], [[sql-vs-nosql]], [[db-selection-guide]]." },
         { t: 'compare', title: 'Social graph storage', items: [
-          { name: 'Sharded adjacency lists in a key-value or SQL store (edge tables)', pros: ['One-hop queries (followers, following, is-following) are cheap partition scans', 'Scales by hash on user id; can be served from cache', 'Matches what Twitter historically did (FlockDB on sharded MySQL) and what Facebook does with TAO'], cons: ['Multi-hop queries (friends of friends) are expensive', 'Two copies of every edge to serve both directions'], useWhen: 'Fan-out, follow checks, counts. Our choice.' },
+          { name: 'Sharded adjacency lists in a key-value or SQL store (edge tables)', pros: ['One-hop queries (followers, following, is-following) are cheap partition scans', 'Scales by hash on user id; can be served from cache', 'Twitter built FlockDB, a sharded adjacency-list store, for its follow graph, and Facebook serves its social graph from TAO'], cons: ['Multi-hop queries (friends of friends) are expensive', 'Two copies of every edge to serve both directions'], useWhen: 'Fan-out, follow checks, counts. Our choice.' },
           { name: 'Graph database (Neo4j-style)', pros: ['Expressive multi-hop traversals'], cons: ['Hard to shard to billions of edges at low latency', 'We never need deep traversals on the request path'], useWhen: 'Offline recommendation analytics, not the serving path.' },
           { name: 'In-memory graph service', pros: ['Microsecond intersection of follower sets, great for recommendations'], cons: ['Memory-bound; needs durability from elsewhere'], useWhen: 'A derived serving layer on top of the edge tables.' }
         ] },
@@ -188,7 +188,7 @@ SDH.addTopic({
           { from: 'ts', to: 'c', text: '201 with id', dashed: true },
           { from: 'bus', to: 'fw', text: 'deliver event (partition by author)' },
           { from: 'fw', to: 'fw', text: 'author is_high_fanout? if yes stop (readers pull)' },
-          { from: 'fw', to: 'tl', text: 'pipelined ZADD tweet_id into follower timelines, cap 800', note: 'score by timestamp: a 64-bit id does not fit a double exactly' }
+          { from: 'fw', to: 'tl', text: 'pipelined ZADD tweet_id into follower timelines, cap 800', note: 'score = the millisecond timestamp in the id (a 64-bit id does not fit a double exactly); equal scores order by member' }
         ] },
         { t: 'steps', title: 'Narration', items: [
           { title: 'Id first', text: 'The tweet service mints a 64-bit Snowflake id in-process (deep dive 1). The id gives time ordering, uniqueness across shards and a stable pagination bookmark with no coordination service on the hot path.' },
@@ -209,7 +209,7 @@ SDH.addTopic({
           { from: 'tls', to: 'tc', text: 'multi-get 20 tweets + authors + counters' },
           { from: 'tls', to: 'c', text: 'page + next token (last id)', dashed: true }
         ] },
-        { t: 'callout', kind: 'note', title: 'Replies and conversations', text: "A reply is a tweet with reply_to set. Timelines show a reply only if the reader follows both the replier and the original author (or it is a self-reply thread); this filter is applied at read time. Storing the conversation tree is a separate index keyed by conversation_id, a root tweet id, so that opening a tweet is one partition read." }
+        { t: 'callout', kind: 'note', title: 'Replies and conversations', text: "A reply is a tweet with reply_to set. In our design, timelines show a reply only if the reader follows both the replier and the original author (or it is a self-reply thread); this filter is applied at read time. Storing the conversation tree is a separate index keyed by conversation_id, a root tweet id, so that opening a tweet is one partition read." }
       ]
     },
     {
@@ -264,7 +264,7 @@ SDH.addTopic({
           ['Exact hash map per window', 'O(distinct terms) and unbounded with spam', 'None', 'Fine until distinct terms explode; attackers can inflate it.'],
           ['Count-min sketch + heap', 'Fixed (about 21 MB per bucket in our sizing)', 'Overcount only, bounded by epsilon x N', 'Our choice for long-tail term counting.'],
           ['Space-Saving / Misra-Gries (heavy hitters)', 'O(K)', 'Bounded overcount for the top K', 'Great for pure top-K; no arbitrary term queries.'],
-          ['HyperLogLog per term', 'Small', 'About 1-2%', 'Counts distinct users, useful to defeat one bot repeating a tag; combine with CMS.']
+          ['HyperLogLog per term', 'Small', 'About 1% (Redis states 0.81% standard error)', 'Counts distinct users, useful to defeat one bot repeating a tag; combine with CMS.']
         ] },
         { t: 'callout', kind: 'sde2', text: "Mention anti-gaming. Counting tweets lets one account trend a hashtag; count distinct authors (HyperLogLog per term per window) or cap contributions per user per window. State it unprompted." },
         { t: 'h', text: 'Search: the other consumer of the stream' },
@@ -280,7 +280,7 @@ SDH.addTopic({
       title: 'Deep dive 3: notifications and the social graph under mutation',
       blocks: [
         { t: 'h', text: 'Notifications' },
-        { t: 'p', text: "Mentions, replies, likes, retweets and follows generate notifications. We treat them as another consumer of the event stream feeding the pipeline in [[cs-notification-system]]: the event is mapped to recipients (a mention has up to 50 recipients; a like has exactly one: the tweet author), run through user preferences and a rate limiter, written to the recipient's notification inbox (a per-user partition, newest first), and optionally pushed via APNs or FCM." },
+        { t: 'p', text: "Mentions, replies, likes, retweets and follows generate notifications. We treat them as another consumer of the event stream feeding the pipeline in [[cs-notification-system]]: the event is mapped to recipients (a mention has at most 50 recipients, a cap we choose; a like has exactly one: the tweet author), run through user preferences and a rate limiter, written to the recipient's notification inbox (a per-user partition, newest first), and optionally pushed via APNs or FCM." },
         { t: 'list', ordered: false, items: [
           "**Aggregation**: a viral tweet getting 50,000 likes must not send 50,000 pushes. Aggregate in a short window per (recipient, tweet, type) and deliver one notification, 'Asha and 49,999 others liked your tweet'. Aggregation is a stateful stream operation keyed by recipient.",
           '**Priority**: mentions and replies are pushed; likes are inbox-only unless the user opted in. Quiet hours and mute lists apply.',
@@ -292,7 +292,8 @@ SDH.addTopic({
           { title: 'Write the forward edge', text: 'The follows row (follower_id, followee_id) is the source of truth for the follower. It is written with a conditional insert so a double tap is a no-op.' },
           { title: 'Emit FollowCreated', text: 'Published from the follows table change stream (or an outbox on SQL shards), never as a second write that a crash could skip. Consumers: the reverse-edge writer, the counter updater, the timeline backfiller, the notification service.' },
           { title: 'Reverse edge and counters', text: 'The reverse edge is written idempotently. Counters are updated by an aggregator and reconciled nightly against edge counts.' },
-          { title: 'Backfill', text: 'Insert the followee latest 20 tweets into the follower home timeline so the new follow feels instant.' }
+          { title: 'Backfill', text: 'Insert the followee latest 20 tweets into the follower home timeline so the new follow feels instant.' },
+          { title: 'Unfollow', text: 'Delete the forward edge and emit FollowDeleted. Consumers apply follow and unfollow for one pair in order (partition the stream by the pair, or carry a version) so a delayed follow cannot resurrect the edge. Timeline reads filter out authors the reader no longer follows while old entries age out.' }
         ] },
         { t: 'p', text: "Protected accounts add an approval state (pending follow request) that must be honoured by every consumer, including search and trends, which is a good example of why deletion and visibility changes need their own events. Blocks need the strongest guarantee, since a leak is a safety problem: enforce them at read time and again in hydration, never only in derived lists." },
         { t: 'h', text: 'Graph partitions and the hot follower list' },
@@ -345,7 +346,7 @@ SDH.addTopic({
           ['Counters', 'Sharded, batched, approximate', 'Row-level locks on a single counter row', 'Hot tweets would serialise on one lock.'],
           ['Event spine', 'Log with independent consumers', 'Tweet service calling each downstream directly', 'Tight coupling: one slow consumer slows posting; adding a consumer needs a code change in the producer.']
         ], caption: 'Alternatives and reasons.' },
-        { t: 'p', text: "One deeper alternative: a **fully ranked, pull-based For You timeline** built from candidate sources (in-network from the follow graph, out-of-network from embeddings), which is how the modern product works. It moves the weight from storage and fan-out to retrieval and ranking infrastructure. The design here is the in-network core, and the ranking funnel from [[cs-news-feed]] sits on top of it." }
+        { t: 'p', text: "One deeper alternative: a **fully ranked, pull-based For You timeline** built from candidate sources (in-network from the follow graph, out-of-network from embeddings), which is the shape Twitter described when it open sourced its For You pipeline in 2023. It moves the weight from storage and fan-out to retrieval and ranking infrastructure. The design here is the in-network core, and the ranking funnel from [[cs-news-feed]] sits on top of it." }
       ]
     },
     {
@@ -464,7 +465,18 @@ SDH.addTopic({
     { title: 'Timelines at Scale', url: 'https://www.infoq.com/presentations/Twitter-Timeline-Scalability/', type: 'video', author: 'Raffi Krikorian', why: 'Push versus pull timelines, Redis timeline caches and the celebrity exception, from the engineer who ran the platform.', free: true },
     { title: 'Count-min sketch', url: 'https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch', type: 'article', author: 'Wikipedia', why: 'Definition, error bounds and the update/estimate algorithm used for streaming top-K.', free: true },
     { title: 'TAO: Facebook distributed data store for the social graph', url: 'https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf', type: 'paper', author: 'Bronson et al.', why: 'A production approach to storing and caching a huge social graph, comparable to the follow graph here.', free: true },
-    { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', type: 'book', author: 'Martin Kleppmann', why: 'Chapter 1 on describing load with the Twitter timeline example; chapter 11 on stream processing.', free: false }
+    { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', type: 'book', author: 'Martin Kleppmann', why: 'The Twitter timeline example of describing load, and the stream processing chapter.', free: false }
   ],
-  viz: ['snowflake-id', 'feed-fanout']
+  viz: ['snowflake-id', 'feed-fanout'],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Twitter Snowflake (2010 source, IdWorker.scala)", url: "https://github.com/twitter-archive/snowflake/blob/snowflake-2010/src/main/scala/com/twitter/service/snowflake/IdWorker.scala", supports: "Custom epoch 1288834974657, 5 datacenter + 5 worker bits, 12 sequence bits, rejects a backwards clock" },
+    { title: "X developer docs: X IDs", url: "https://docs.x.com/fundamentals/x-ids", supports: "Ids are 64-bit Snowflake values that lose precision in JavaScript, so use strings" },
+    { title: "Redis ZADD", url: "https://redis.io/docs/latest/commands/zadd/", supports: "Scores are doubles, exact only to 2^53; equal scores order lexicographically" },
+    { title: "Earlybird: Real-Time Search at Twitter (Busch et al., ICDE 2012)", url: "https://cs.uwaterloo.ca/~jimmylin/publications/Busch_etal_ICDE2012.pdf", supports: "In-memory real-time index, tweets hash partitioned across servers, usually searchable within 10 seconds" },
+    { title: "FlockDB README", url: "https://github.com/twitter-archive/flockdb", supports: "Twitter's sharded adjacency-list store for the follow graph, no multi-hop queries" },
+    { title: "An improved data stream summary: the count-min sketch (Cormode and Muthukrishnan)", url: "https://dsf.berkeley.edu/cs286/papers/countmin-latin2004.pdf", supports: "Width e/epsilon, depth ln(1/delta), estimate never below the true count and error bounded by epsilon times the total" },
+    { title: "Redis HyperLogLog", url: "https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/", supports: "Distinct counting with 0.81% standard error" },
+    { title: "twitter/the-algorithm", url: "https://github.com/twitter/the-algorithm", supports: "For You candidates come from both followed and unfollowed accounts" }
+  ]
 });

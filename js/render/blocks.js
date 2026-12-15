@@ -6,7 +6,14 @@
   const B = R.blocks;
   const inl = (el, t) => SDH.inlineTo(el, t);
 
-  B.p = b => inl(h('p', { class: 'block' }), b.text);
+  const balanced = s => [/"/g, /`/g, /\*\*/g].every(re => (s.match(re) || []).length % 2 === 0) && (s.match(/[([]/g) || []).length === (s.match(/[)\]]/g) || []).length;
+  R.paragraphs = function (text) {
+    const out = []; let cur = '';
+    String(text).split(/(?<=[.?!]["')]?)\s+(?=[A-Z"`*[])/).forEach(part => { cur += (cur ? ' ' : '') + part; if (cur.length > 260 && balanced(cur)) { out.push(cur); cur = ''; } });
+    if (cur) { if (out.length && cur.length < 90) out[out.length - 1] += ' ' + cur; else out.push(cur); }
+    return out;
+  };
+  B.p = b => { const parts = R.paragraphs(b.text || ''); if (parts.length < 2) return inl(h('p', { class: 'block' }), b.text); return h('div', { class: 'block para' }, parts.map(x => inl(h('p'), x))); };
   B.h = b => inl(h('h3', { class: 'block sub-h' }), b.text);
   B.list = b => { const el = h(b.ordered ? 'ol' : 'ul', { class: 'block list' }); (b.items || []).forEach(it => el.append(inl(h('li'), typeof it === 'string' ? it : (it && (it.text || it.title)) || ''))); return el; };
 

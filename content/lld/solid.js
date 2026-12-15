@@ -497,9 +497,9 @@ svc.place(testOrder);` },
     { front: 'When is SOLID over-engineering?', back: 'Interfaces with one implementation and no test need, splitting cohesive code into tiny classes, abstracting stable JDK types, guessing axes of change nobody has asked for.' }
   ],
   resources: [
-    { title: 'Uncle Bob: The Single Responsibility Principle', url: 'https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html', type: 'article', author: 'Robert C. Martin', why: 'The author\'s own clarification that SRP is about actors and reasons to change, not tiny classes.', free: true },
     { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Patterns are how OCP, DIP and ISP are usually realised; each page has Java examples and a relationship section.', free: true },
     { title: 'Refactoring.Guru: Code smells', url: 'https://refactoring.guru/refactoring/smells', type: 'article', author: 'Refactoring.Guru', why: 'Learn to spot the smells (switch statements, refused bequest) that point to each violated principle.', free: true },
+    { title: 'Uncle Bob: The Single Responsibility Principle', url: 'https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html', type: 'article', author: 'Robert C. Martin', why: 'The author\'s own clarification that SRP is about actors and reasons to change, not tiny classes.', free: true },
     { title: 'Java tutorial: Interfaces and inheritance', url: 'https://docs.oracle.com/javase/tutorial/java/IandI/index.html', type: 'docs', author: 'Oracle', why: 'Official reference for interfaces, default methods and inheritance semantics used in the examples.', free: true }
   ]
 });

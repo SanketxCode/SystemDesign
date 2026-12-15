@@ -19,7 +19,7 @@ SDH.addTopic({
         { t: 'p', text: "You are asked: **design an LRU cache**. A cache keeps a limited number of entries in memory so repeated reads avoid a slow source such as a database or a remote service. When it is full and a new entry arrives, something must go. **LRU (least recently used)** says: throw away the entry that has gone unused the longest, on the bet that recent use predicts future use." },
         { t: 'p', text: "The textbook version is a LeetCode problem: `get(key)` and `put(key, value)`, both O(1). In an LLD round the same prompt is a trap in the other direction. If you recite the HashMap plus doubly linked list and stop, you have shown you memorised a puzzle. The interviewer wants to see you turn it into a small library: generic types, a pluggable eviction policy, TTL, a loader hook, and a defensible answer to 'what happens when 50 threads call it'." },
         { t: 'callout', kind: 'interview', title: 'The LinkedHashMap shortcut', text: "In Java, `LinkedHashMap` with `accessOrder=true` and an overridden `removeEldestEntry` is a three-line LRU. Mention it in the first minute, then say why you will not use it: the interviewer asked you to design the structure, it cannot swap in LFU, it has no TTL, and it is not thread-safe. Naming the shortcut and then building the real thing scores higher than either alone." },
-        { t: 'p', text: "This design is reused everywhere. The CPU page cache, the browser cache, Redis with `maxmemory-policy allkeys-lru` and the in-process caches in front of services all rely on it. See [[caching-fundamentals]] for where a cache sits in a system and [[cache-eviction]] for the policy menu." }
+        { t: 'p', text: "This design is reused everywhere. LRU, or an approximation of it, shows up in operating system page caches, in Redis with `maxmemory-policy allkeys-lru` (which samples keys instead of keeping an exact order) and in the in-process caches in front of services. See [[caching-fundamentals]] for where a cache sits in a system and [[cache-eviction]] for the policy menu." }
       ]
     },
     {
@@ -41,7 +41,7 @@ SDH.addTopic({
         { t: 'list', ordered: true, items: [
           "`put(key, value)` inserts or overwrites; overwriting counts as a use.",
           "`get(key)` returns the value if present and not expired, and marks the key as most recently used.",
-          "When size exceeds capacity after an insert, evict exactly one entry chosen by the eviction policy.",
+          "Before a new key goes into a full cache, evict exactly one entry chosen by the eviction policy, so size never exceeds capacity and the newcomer is never its own victim.",
           "`remove(key)` and `size()`.",
           "Optional TTL: an expired entry behaves as absent.",
           "Optional loader: a miss calls a function to fetch the value and stores it."
@@ -55,7 +55,7 @@ SDH.addTopic({
         ] },
         { t: 'h', text: 'Out of scope (say it explicitly)' },
         { t: 'list', ordered: false, items: [
-          "Distribution across machines (see the follow-up), persistence, byte-size accounting, and statistics beyond a hit counter."
+          "Distribution across machines (see the follow-up), persistence, byte-size accounting and hit/miss statistics."
         ] }
       ]
     },
@@ -124,8 +124,8 @@ SDH.addTopic({
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
           ['Strategy ([[patterns-behavioral]])', '`EvictionPolicy` with `LruPolicy` and `LfuPolicy`', 'Eviction rule is the requirement most likely to change. The cache stays closed to modification.', 'An `enum PolicyType` and a `switch` inside the cache. Every new policy edits the cache and its tests.'],
           ['Dependency injection', 'Policy, clock and loader passed to the constructor', 'Tests inject a fake clock and a stub loader; production wires real ones.', '`new LruPolicy()` inside the cache: hard-wired, untestable.'],
-          ['Decorator / hook (light)', 'Loader function wrapped around `get`', 'Read-through behaviour without subclassing the cache.', 'A `LoadingCache` subclass per source; combinatorial explosion with TTL variants.'],
-          ['Immutable value object', '`Entry` record', 'Readers never see a half-updated value and expiry is trivially thread-safe.', 'Mutable entry with setters: needs locking on every field.'],
+          ['Read-through hook (a plain function)', 'Loader called by `get` on a miss', 'Read-through behaviour without subclassing the cache.', 'A `LoadingCache` subclass per source; combinatorial explosion with TTL variants.'],
+          ['Immutable value object', '`Entry` record', 'Value and expiry are replaced together, never edited in place (the record is shallowly immutable: `V` itself may not be).', 'Mutable entry with setters: needs locking on every field.'],
           ['Builder / factory (optional)', 'Static factory or builder for constructing caches', 'Five constructor arguments is a lot; a builder names them.', 'Telescoping constructors.']
         ], caption: 'Patterns, with the rejected alternative.' },
         { t: 'callout', kind: 'note', title: 'No Singleton', text: "A cache is not a singleton. Applications have many caches (users, sessions, config). A global instance makes tests share state and hides the dependency. If you must share one, inject the same instance." }
@@ -136,10 +136,12 @@ SDH.addTopic({
       title: 'Reference implementation (Java 17)',
       blocks: [
         { t: 'p', text: "The code below compiles as a single file (`Main.java`) and was run with the expected output shown at the end. Read it in four pieces: the policy abstraction and its two implementations, the value types, the thread-safe core, and a driver." },
-        { t: 'code', lang: 'java', caption: '1. Eviction strategy: interface, LRU (hand-built list) and LFU (frequency buckets).', code: `import java.util.HashMap;
+        { t: 'code', lang: 'java', caption: '1. Eviction strategy: interface, LRU (hand-built list) and LFU (frequency buckets).', code: `import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
@@ -227,9 +229,10 @@ class LfuPolicy<K> implements EvictionPolicy<K> {
     }
 
     @Override public K selectVictim() {
-        LinkedHashSet<K> b = buckets.get(minFreq);
-        if (b == null || b.isEmpty()) throw new NoSuchElementException("empty");
-        return b.iterator().next();
+        if (buckets.isEmpty()) throw new NoSuchElementException("empty");
+        // remove() of an arbitrary key can empty the minFreq bucket, leaving the pointer stale
+        if (!buckets.containsKey(minFreq)) minFreq = Collections.min(buckets.keySet());
+        return buckets.get(minFreq).iterator().next();
     }
 
     private void removeFromBucket(K key, int f) {
@@ -237,7 +240,7 @@ class LfuPolicy<K> implements EvictionPolicy<K> {
         b.remove(key);
         if (b.isEmpty()) {
             buckets.remove(f);
-            if (minFreq == f) minFreq = f + 1;   // fixed by the next onInsert if the cache becomes empty
+            if (minFreq == f) minFreq = f + 1;   // right after onAccess; selectVictim repairs other cases
         }
     }
 }` },
@@ -260,7 +263,7 @@ class BoundedCache<K, V> implements Cache<K, V> {
     private final EvictionPolicy<K> policy;
     private final Map<K, Entry<V>> store = new HashMap<>();
     private final ReentrantLock lock = new ReentrantLock();
-    private final Function<K, V> loader;          // write-through/read-through hook, may be null
+    private final Function<K, V> loader;          // read-through hook, may be null
 
     BoundedCache(int capacity, long ttlMillis, LongSupplier clock,
                  EvictionPolicy<K> policy, Function<K, V> loader) {
@@ -274,48 +277,62 @@ class BoundedCache<K, V> implements Cache<K, V> {
         if (hit.isPresent() || loader == null) return hit;
         V loaded = loader.apply(key);             // slow call OUTSIDE the lock
         if (loaded == null) return Optional.empty();
-        put(key, loaded);
-        return Optional.of(loaded);
+        return Optional.of(publishLoaded(key, loaded));
+    }
+
+    /** Someone may have written the key while we were loading; their value wins. */
+    private V publishLoaded(K key, V loaded) {
+        lock.lock();
+        try {
+            Entry<V> current = liveEntry(key);
+            if (current != null) return current.value();
+            put(key, loaded);                     // the lock is reentrant
+            return loaded;
+        } finally { lock.unlock(); }
     }
 
     private Optional<V> lookup(K key) {
         lock.lock();
         try {
-            Entry<V> e = store.get(key);
+            Entry<V> e = liveEntry(key);
             if (e == null) return Optional.empty();
-            if (e.expired(clock.getAsLong())) {   // lazy expiry on read
-                evictKey(key);
-                return Optional.empty();
-            }
             policy.onAccess(key);
             return Optional.of(e.value());
         } finally { lock.unlock(); }
     }
 
     @Override public void put(K key, V value) {
-        long now = clock.getAsLong();
-        long expiresAt = ttlMillis > 0 ? now + ttlMillis : Long.MAX_VALUE;
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(value, "value");
         lock.lock();
         try {
+            long expiresAt = ttlMillis > 0 ? clock.getAsLong() + ttlMillis : Long.MAX_VALUE;
             boolean existed = store.containsKey(key);
+            // Evict BEFORE inserting, so the new key (frequency 1 under LFU) cannot be the victim
+            if (!existed && store.size() >= capacity) evictKey(policy.selectVictim());
             store.put(key, new Entry<>(value, expiresAt));
-            if (existed) {
-                policy.onAccess(key);
-                return;
-            }
-            policy.onInsert(key);
-            if (store.size() > capacity) evictKey(policy.selectVictim());
+            if (existed) policy.onAccess(key);
+            else policy.onInsert(key);
         } finally { lock.unlock(); }
     }
 
     @Override public boolean remove(K key) {
         lock.lock();
-        try { return evictKey(key); } finally { lock.unlock(); }
+        try { return liveEntry(key) != null && evictKey(key); } finally { lock.unlock(); }
     }
 
-    @Override public int size() {
+    @Override public int size() {                  // may count expired entries not yet read
         lock.lock();
         try { return store.size(); } finally { lock.unlock(); }
+    }
+
+    private Entry<V> liveEntry(K key) {            // caller holds the lock; lazy expiry
+        Entry<V> e = store.get(key);
+        if (e != null && e.expired(clock.getAsLong())) {
+            evictKey(key);
+            return null;
+        }
+        return e;
     }
 
     private boolean evictKey(K key) {              // caller holds the lock
@@ -360,9 +377,9 @@ after ttl (reloaded): Optional[loaded-k] size=1
         { t: 'list', ordered: false, items: [
           "**Policy methods are not thread-safe on their own.** They run only while the cache lock is held. This keeps policies simple; the price is that the policy cannot be shared between caches.",
           "**`selectVictim` does not remove.** The cache removes from both its map and the policy through one method (`evictKey`), so the two structures cannot drift apart.",
-          "**The loader runs outside the lock.** Holding a lock across a database call would stall every other thread for the duration. The cost is that two threads that miss on the same key can both load it (a small stampede). A per-key future map fixes that; see concurrency.",
+          "**The loader runs outside the lock.** Holding a lock across a database call would stall every other thread for the duration. The costs: two threads that miss on the same key can both load it (a small stampede), and a key may be written while its load is in flight. `publishLoaded` keeps the newer write instead of overwriting it with the loaded value.",
           "**Overwriting is an access.** `put` on an existing key refreshes recency and resets TTL.",
-          "**`Optional` return** forces the caller to handle a miss and lets the cache hold null-free values."
+          "**`Optional` return** forces the caller to handle a miss; `put` rejects null keys and values so a stored entry can never be mistaken for a miss."
         ] }
       ]
     },
@@ -375,13 +392,13 @@ after ttl (reloaded): Optional[loaded-k] size=1
         ], steps: [
           { from: 'c', to: 'bc', text: 'put(c, 3)', note: 'capacity 2, store has a and b' },
           { from: 'bc', to: 'bc', text: 'lock.lock()' },
-          { from: 'bc', to: 's', text: 'store.put(c, Entry)' },
-          { from: 'bc', to: 'p', text: 'onInsert(c)', note: 'c becomes head.next' },
-          { from: 'bc', to: 'bc', text: 'size 3 > capacity 2' },
+          { from: 'bc', to: 'bc', text: 'new key, size 2 = capacity' },
           { from: 'bc', to: 'p', text: 'selectVictim()' },
           { from: 'p', to: 'bc', text: 'returns b (tail.prev)', dashed: true },
           { from: 'bc', to: 's', text: 'store.remove(b)' },
           { from: 'bc', to: 'p', text: 'onRemove(b)', note: 'unlink in O(1)' },
+          { from: 'bc', to: 's', text: 'store.put(c, Entry)' },
+          { from: 'bc', to: 'p', text: 'onInsert(c)', note: 'c becomes head.next' },
           { from: 'bc', to: 'c', text: 'unlock, return', dashed: true }
         ] },
         { t: 'sequence', caption: 'get with TTL and a loader: expired entry is treated as a miss and reloaded.', actors: [
@@ -393,24 +410,24 @@ after ttl (reloaded): Optional[loaded-k] size=1
           { from: 'bc', to: 'bc', text: 'unlock; miss' },
           { from: 'bc', to: 'l', text: 'apply(k)', note: 'slow call, no lock held' },
           { from: 'l', to: 'bc', text: 'fresh value', dashed: true },
-          { from: 'bc', to: 'bc', text: 'put(k, value): lock, insert, evict if needed' },
+          { from: 'bc', to: 'bc', text: 'lock; insert unless newer value exists' },
           { from: 'bc', to: 'c', text: 'Optional.of(value)', dashed: true }
         ] }
       ]
     },
     {
       id: 'extensibility',
-      title: 'Extensibility: adding X without editing the cache',
+      title: 'Extensibility: what each change touches',
       blocks: [
         { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
           ['FIFO or random eviction', 'A new `EvictionPolicy` class (FIFO ignores `onAccess`).', '`BoundedCache`, `Cache`, all callers.'],
           ['LFU', 'Already shown: `LfuPolicy`. Pass it to the constructor.', 'Everything else.'],
           ['Per-entry TTL', 'Add an overload `put(key, value, ttl)` that computes `expiresAtMillis` itself. `Entry` already carries expiry per entry.', 'Eviction policies.'],
-          ['Eviction listener (write-back, metrics)', 'A `Consumer<K>` or `RemovalListener` passed in; call it from `evictKey` after the lock is released.', 'Policies.'],
+          ['Eviction listener (write-back, metrics)', 'A `Consumer<K>` or `RemovalListener` passed in; `evictKey` records the key and the public method notifies after releasing the lock.', 'Policies.'],
           ['Size-weighted capacity', 'A `Weigher<V>` and a running total in the cache; evict in a loop while the total is over budget.', 'Policy interface.'],
           ['Statistics (hit rate)', 'A decorating `Cache` that counts and delegates.', 'The core class (Open/Closed via Decorator).']
         ], caption: 'Open/Closed in practice.' },
-        { t: 'p', text: "The Open/Closed principle ([[solid]]) is satisfied because the cache is closed to the *eviction rule* but open to new `EvictionPolicy` implementations. The honest limit: adding **weighted** capacity changes the cache's contract with the policy (one insert may evict several entries), so be ready to say that not every change is free, and explain which seam you would modify." }
+        { t: 'p', text: "The Open/Closed principle ([[solid]]) is satisfied because the cache is closed to the *eviction rule* but open to new `EvictionPolicy` implementations. The honest limit: **weighted** capacity changes the cache itself (one insert may evict several entries in a loop), so be ready to say that not every change is free, and explain which seam you would modify." }
       ]
     },
     {
@@ -427,18 +444,19 @@ after ttl (reloaded): Optional[loaded-k] size=1
           "**Duplicate loads.** Two threads miss on the same key and both call the slow loader."
         ] },
         { t: 'compare', title: 'Locking strategies', items: [
-          { name: 'One coarse lock (our code)', pros: ['Trivially correct: the map and the list change atomically', 'Policy classes stay single-threaded and simple'], cons: ['Every operation serialises; throughput caps at one core of cache work', 'Contention under heavy read load'], useWhen: 'Default for an interview and for modest load. Critical sections are a few pointer moves, so the lock is held for nanoseconds.' },
-          { name: 'Striped / segmented locks', pros: ['Shard keys by hash into N independent caches, each with its own lock and policy', 'Near-linear scaling with the number of stripes'], cons: ['LRU is now per stripe, not global: the evicted key is the oldest in its stripe, not the oldest overall', 'Capacity is split, so skewed keys waste space'], useWhen: 'High contention and approximate LRU is acceptable. Same idea as the older `ConcurrentHashMap` segments.' },
-          { name: 'ConcurrentHashMap + approximation', pros: ['Reads do not take a lock', 'Record accesses in a lock-free buffer and apply them to the policy in batches'], cons: ['Eviction order is approximate and delayed', 'Much harder to write and test'], useWhen: 'Production libraries. Caffeine does this: it buffers reads, replays them on a maintenance thread, and uses a TinyLFU admission policy.' }
+          { name: 'One coarse lock (our code)', pros: ['Trivially correct: the map and the list change atomically', 'Policy classes stay single-threaded and simple'], cons: ['Every operation serialises; throughput caps at one core of cache work', 'Contention under heavy read load'], useWhen: 'Default for an interview and for modest load. Critical sections are a few map and pointer operations, so the lock is held very briefly.' },
+          { name: 'Striped / segmented locks', pros: ['Shard keys by hash into N independent caches, each with its own lock and policy', 'Threads on different stripes no longer block each other'], cons: ['LRU is now per stripe, not global: the evicted key is the oldest in its stripe, not the oldest overall', 'Capacity is split, so skewed keys waste space'], useWhen: 'High contention and approximate LRU is acceptable. Same idea as the older `ConcurrentHashMap` segments.' },
+          { name: 'ConcurrentHashMap + approximation', pros: ['Reads do not take a lock', 'Record accesses in a lock-free buffer and apply them to the policy in batches'], cons: ['Eviction order is approximate and delayed', 'Much harder to write and test'], useWhen: 'Production libraries. Caffeine does this: it records reads in buffers, drains them in maintenance work handed to an executor, and uses a Window TinyLFU policy.' }
         ] },
         { t: 'callout', kind: 'sde2', title: 'The sentence interviewers want', text: "\"Reads mutate recency, so a read-write lock gives nothing. I start with one lock because the critical section is tiny. If profiling shows contention I stripe by key hash and accept per-stripe LRU. The step beyond that is what Caffeine does: record accesses in a buffer and apply them asynchronously, so the hot read path takes no lock.\"" },
         { t: 'h', text: 'Fixing the duplicate-load stampede' },
-        { t: 'p', text: "Keep a `ConcurrentHashMap<K, CompletableFuture<V>>` of in-flight loads. The first thread that misses installs a future and loads; others find the future and wait on it. When the future completes, remove it from the map. This is *single flight* or request coalescing, and it is the same fix as for the cache stampede in [[caching-fundamentals]]. Never hold the cache lock while waiting on that future." },
+        { t: 'p', text: "Keep a `ConcurrentHashMap<K, CompletableFuture<V>>` of in-flight loads. The first thread that misses installs a future and loads; others find the future and wait on it. Publish the value into the cache first and only then remove the future, or a late arrival finds neither and loads again. This is *single flight* or request coalescing, and it is the same fix as for the cache stampede in [[caching-fundamentals]]. Never hold the cache lock while waiting on that future." },
+        { t: 'p', text: "One race remains in the reference code: if `remove(k)` runs while a load of `k` is in flight, the load can put the old value back. When invalidation matters, keep a per-key version (or drop the in-flight future on remove) and discard a load whose version changed." },
         { t: 'h', text: 'TTL: lazy versus active expiry' },
         { t: 'table', head: ['Approach', 'How', 'Pro', 'Con'], rows: [
           ['Lazy (our code)', 'Check expiry on `get`; drop if stale', 'No extra thread, zero cost for unread keys', 'Expired but never-read entries occupy capacity until evicted by LRU pressure'],
           ['Active sweeper', 'Background thread scans or uses a `DelayQueue` of expiry times and removes dead entries', 'Memory is reclaimed promptly', 'Another thread to manage, shutdown to handle, and it contends for the same lock'],
-          ['Hybrid', 'Lazy on read plus a periodic sampled sweep (what Redis does)', 'Bounded cost, good reclamation', 'Slightly more code']
+          ['Hybrid', 'Lazy on read plus periodic random sampling of keys with a TTL (what Redis does)', 'Bounded cost, good reclamation', 'Slightly more code']
         ] }
       ]
     },
@@ -451,7 +469,7 @@ after ttl (reloaded): Optional[loaded-k] size=1
           "**When is LFU better than LRU, and what is its weakness?** LFU wins when popularity is stable (a few hot keys, such as a product catalogue). A scan of one-off keys flushes LRU but not LFU. LFU's weakness is that old popular entries never leave (frequency pollution); fixes are ageing counters or a window plus admission filter like TinyLFU.",
           "**How do you test TTL without sleeping?** Inject the clock, as we did with `LongSupplier`. Tests advance a variable.",
           "**Write-through vs write-behind vs read-through?** Read-through: the cache loads on a miss (our loader). Write-through: writes go to the cache and the source synchronously, so they stay consistent at the cost of write latency. Write-behind: writes are queued and flushed later; fast, but data in the queue is lost on a crash. See [[caching-fundamentals]].",
-          "**Make it distributed.** One process cannot hold a large working set, and each app server would otherwise keep its own copy. Partition keys over cache nodes with [[consistent-hashing]] so adding a node moves only about 1/N of the keys; clients (or a proxy) hash the key to find the node. Each node runs this same single-node design, with LRU or approximate LRU and TTL. Replicate hot keys or accept misses on node failure, and protect the database behind it with single-flight loading. Redis and Memcached are exactly this.",
+          "**Make it distributed.** One process cannot hold a large working set, and each app server would otherwise keep its own copy. Partition keys over cache nodes with [[consistent-hashing]] so adding a node moves only about 1/N of the keys; clients (or a proxy) hash the key to find the node. Each node runs a single-node cache like this one, with LRU or approximate LRU and TTL. Replicate hot keys or accept misses on node failure, and protect the database behind it with single-flight loading. Real systems differ in the details: Redis Cluster, for example, maps keys to 16384 hash slots and assigns slots to nodes instead of using a consistent-hash ring.",
           "**How would you add a cache-size limit in bytes?** Introduce a weigher; track total weight; after each insert, evict repeatedly until the total fits. Policy interface does not change.",
           "**Why not use `synchronized` on methods?** It works and is a valid answer. `ReentrantLock` adds `tryLock`, timed waits and fairness, and makes the critical section visible and explicit. For this code either is fine; say that."
         ] }
@@ -480,7 +498,8 @@ after ttl (reloaded): Optional[loaded-k] size=1
           "Forgetting to update the map when evicting from the list, leaving a dangling entry. Route every removal through a single method.",
           "Using a singly linked list or `ArrayList` and silently making `get` O(n).",
           "Putting `get` under a read lock. It mutates recency.",
-          "Evicting before inserting, so a `put` of an existing key wrongly evicts another entry. Check for overwrite first.",
+          "Evicting without first checking for an overwrite, so a `put` of an existing key throws away another entry.",
+          "Inserting before choosing the victim. Under LFU the new key has the lowest frequency and can be evicted the moment it arrives.",
           "Calling the loader while holding the lock.",
           "Returning `null` for a miss, which is ambiguous when null is a legal value."
         ] }
@@ -497,13 +516,13 @@ after ttl (reloaded): Optional[loaded-k] size=1
     'LinkedHashMap with accessOrder is a fine one-line mention, never the whole answer.'
   ],
   interviewQuestions: [
-    { q: 'Design an LRU cache with O(1) get and put and make it thread-safe.', level: 'SDE-2', hint: 'Map + doubly linked list, then talk about the lock.', answer: ['HashMap from key to node plus a doubly linked list with head and tail sentinels; get moves node to front, put inserts at front and evicts tail.prev when over capacity.', 'Generic types and an EvictionPolicy strategy so LFU is a drop-in.', 'Thread safety: reads mutate recency, so use one ReentrantLock around map and list together; discuss striping as the scaling step.'] },
+    { q: 'Design an LRU cache with O(1) get and put and make it thread-safe.', level: 'SDE-2', hint: 'Map + doubly linked list, then talk about the lock.', answer: ['HashMap from key to node plus a doubly linked list with head and tail sentinels; get moves node to front, put inserts at front and evicts tail.prev first when a new key arrives at capacity.', 'Generic types and an EvictionPolicy strategy so LFU is a drop-in.', 'Thread safety: reads mutate recency, so use one ReentrantLock around map and list together; discuss striping as the scaling step.'] },
     { q: 'Why does a read-write lock not help an LRU cache?', level: 'SDE-2', hint: 'What does get do to the list?', answer: ['get moves the node to the front, which writes pointers, so every get is a writer.', 'A read lock would allow two threads to reorder the list concurrently and corrupt it.', 'Options: exclusive lock, striping, or buffering accesses and applying them asynchronously like Caffeine.'] },
     { q: 'Extend it to support LFU and TTL without rewriting the cache.', level: 'SDE-2', hint: 'What varies?', answer: ['Eviction rule varies: Strategy interface with onInsert, onAccess, onRemove, selectVictim.', 'LFU uses frequency buckets of LinkedHashSets and a minFreq pointer for O(1).', 'TTL lives in the entry (absolute expiry from an injected clock) and is checked lazily on read, optionally with a sweeper.'] },
     { q: 'Two threads miss on the same key at the same time. What goes wrong and how do you fix it?', level: 'SDE-2', hint: 'Think slow loader.', answer: ['Both call the loader, doubling load on the source; at scale this is a stampede.', 'Keep a map of in-flight CompletableFutures per key so the second caller waits for the first.', 'Do not hold the cache lock while waiting.'] }
   ],
   quiz: [
-    { q: 'You implement the order list as a singly linked list with a HashMap from key to node. What breaks?', options: ['Nothing, the map finds the node so the list is fine', 'Moving a node to the front needs its predecessor, which forces an O(n) scan', 'Eviction becomes O(n) because the tail is unreachable', 'The map can no longer hold more than capacity entries'], answer: 1, explain: 'To unlink a node you must repoint its predecessor. A singly linked list stores only next, so you scan from the head to find it, making every get O(n). The tail is reachable if you keep a pointer, so option 2 is not the real issue.' },
+    { q: 'You implement the order list as a singly linked list with a HashMap from key to node. What breaks?', options: ['Nothing, the map finds the node so the list is fine', 'Moving a node to the front needs its predecessor, which forces an O(n) scan', 'Eviction becomes O(n) because the tail is unreachable', 'The map can no longer hold more than capacity entries'], answer: 1, explain: 'To unlink a node you must repoint its predecessor. A singly linked list stores only next, so you scan from the head to find it, making every get O(n). The tail is reachable if you keep a pointer, so reachability of the tail is not the real issue.' },
     { q: 'Ten threads read hot keys from your LRU. A teammate replaces the lock with a ReentrantReadWriteLock, using the read lock in get. What is the result?', options: ['Reads run in parallel but both can reorder the list at once, corrupting it', 'Higher throughput with no correctness change', 'Deadlock between readers', 'Puts become faster because they no longer wait'], answer: 0, explain: 'get is a write to the recency list. Under a read lock multiple threads would rewrite prev/next pointers concurrently, losing nodes or forming cycles. The throughput gain is real but the structure is broken.' },
     { q: 'Capacity is 2. The cache holds a and b. put(a, 9) is called. What should happen?', options: ['Evict b to make room for the new a', 'Evict a, then insert the new a', 'Overwrite a, mark it most recent, evict nothing', 'Throw because the key already exists'], answer: 2, explain: 'Overwriting an existing key does not grow the cache, so no eviction is needed. Evicting first (the classic bug) would throw away a perfectly good entry.' },
     { q: 'Your cache calls a 200 ms database loader inside the lock. What is the symptom under load?', options: ['All threads, even those hitting cached keys, stall behind each load', 'Cache hits become slower only for the same key', 'The loader runs twice per miss', 'Nothing, because the lock is reentrant'], answer: 0, explain: 'A lock is not per key. While one thread holds it for 200 ms, every get and put queues behind it. Reentrancy only helps the holding thread. Load outside the lock and coalesce per key.' },
@@ -519,6 +538,13 @@ after ttl (reloaded): Optional[loaded-k] size=1
     { front: 'Lazy vs active TTL expiry', back: 'Lazy checks on read and costs nothing for unread keys but keeps dead entries; active uses a sweeper or DelayQueue to reclaim memory at the cost of a thread and lock contention.' },
     { front: 'Cost of striping an LRU', back: 'LRU becomes per stripe (approximate) and capacity is partitioned, in exchange for lock parallelism.' },
     { front: 'Single-flight loading', back: 'Concurrent misses for one key share one in-flight CompletableFuture, so the loader runs once.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'LinkedHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html', supports: 'Access order and removeEldestEntry build an LRU; the class is not synchronized; in access-ordered maps get is a structural modification.' },
+    { title: 'Redis docs: EXPIRE', url: 'https://redis.io/docs/latest/commands/expire/', supports: 'Redis expires keys passively on access and actively by testing random keys that have a TTL.' },
+    { title: 'Redis docs: Key eviction', url: 'https://redis.io/docs/latest/develop/reference/eviction/', supports: 'allkeys-lru policy; Redis approximates LRU by sampling; LFU mode decays its counters over time.' },
+    { title: 'Caffeine wiki: Design', url: 'https://github.com/ben-manes/caffeine/wiki/Design', supports: 'Reads are recorded in striped ring buffers, maintenance is delegated to an executor, and eviction uses Window TinyLFU.' }
   ],
   resources: [
     { title: 'Caffeine: Design of the cache (wiki)', url: 'https://github.com/ben-manes/caffeine/wiki/Design', type: 'repo', author: 'Ben Manes', why: 'How a production Java cache avoids a global lock: buffered reads, TinyLFU admission, and a maintenance thread.', free: true },

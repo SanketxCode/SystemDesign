@@ -661,9 +661,9 @@ public class ParkingFloor {
     { front: 'Single-JVM locks versus multiple servers', back: 'synchronized and ReentrantLock only protect within one process; across instances use database constraints, optimistic versioning or distributed locks.' }
   ],
   resources: [
+    { title: 'Refactoring.Guru: Singleton (thread-safe implementation)', url: 'https://refactoring.guru/design-patterns/singleton', type: 'article', author: 'Refactoring.Guru', why: 'A concrete applied case of locking and double-checked initialisation in Java.', free: true },
     { title: 'Oracle Java Tutorials: Concurrency', url: 'https://docs.oracle.com/javase/tutorial/essential/concurrency/', type: 'docs', author: 'Oracle', why: 'Official walk-through of threads, synchronization, liveness, immutable objects and high-level concurrency utilities.', free: true },
     { title: 'java.util.concurrent package summary', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/package-summary.html', type: 'docs', author: 'Oracle', why: 'Reference for executors, queues, concurrent collections and atomics with the memory consistency guarantees.', free: true },
     { title: 'Java Concurrency in Practice', url: 'https://jcip.net/', type: 'book', author: 'Brian Goetz, Tim Peierls et al.', why: 'The standard text on thread safety, the Java memory model, safe publication and designing concurrent classes.', free: false },
-    { title: 'Refactoring.Guru: Singleton (thread-safe implementation)', url: 'https://refactoring.guru/design-patterns/singleton', type: 'article', author: 'Refactoring.Guru', why: 'A concrete applied case of locking and double-checked initialisation in Java.', free: true }
   ]
 });

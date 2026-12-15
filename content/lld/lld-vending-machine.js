@@ -140,7 +140,7 @@ SDH.addTopic({
       id: 'code',
       title: 'Reference implementation (Java 17)',
       blocks: [
-        { t: 'p', text: "Money is in integer minor units. Inserted coins are tracked separately from the bank so a cancel returns the **exact** coins inserted. On purchase the inserted coins are added to the bank tentatively, change is computed from the combined bank, and everything rolls back cleanly if change is impossible." },
+        { t: 'p', text: "Money is in integer minor units. Inserted coins are tracked separately from the bank so a cancel returns the **exact** coins inserted. On purchase, change is computed on a scratch copy of bank plus inserted coins; the real maps change only after change is known to be possible." },
         { t: 'code', lang: 'java', caption: '1. Model and change-making strategies',
           code: `import java.util.ArrayList;
 import java.util.EnumMap;
@@ -307,15 +307,21 @@ class VendingMachine {
 
     // ---- admin API ----
     synchronized void refill(String code, Product product, int quantity) {
+        if (quantity <= 0) throw new IllegalArgumentException("quantity must be positive");
         Slot slot = slots.get(code);
-        if (slot == null) slots.put(code, new Slot(product, quantity));
-        else slot.add(quantity);
+        if (slot == null || slot.quantity() == 0) slots.put(code, new Slot(product, quantity));
+        else if (slot.product().equals(product)) slot.add(quantity);
+        else throw new IllegalStateException("Empty slot " + code + " before changing its product or price");
     }
 
-    synchronized void loadCoins(Coin coin, int count) { bank.merge(coin, count, Integer::sum); }
+    synchronized void loadCoins(Coin coin, int count) {
+        if (count <= 0) throw new IllegalArgumentException("count must be positive");
+        bank.merge(coin, count, Integer::sum);
+    }
 
     /** Removes cash above a float of 'keepPerCoin' coins of each kind so change stays possible. */
     synchronized Map<Coin, Integer> collectCash(int keepPerCoin) {
+        if (keepPerCoin < 0) throw new IllegalArgumentException("float cannot be negative");
         Map<Coin, Integer> taken = new EnumMap<>(Coin.class);
         for (Coin c : Coin.values()) {
             int have = bank.getOrDefault(c, 0);
@@ -327,13 +333,16 @@ class VendingMachine {
         return taken;
     }
 
-    synchronized void setOutOfService(boolean outOfService) {
+    /** Returns the coins ejected to the customer (empty if no purchase was in progress). */
+    synchronized Map<Coin, Integer> setOutOfService(boolean outOfService) {
         if (outOfService) {
-            refundInserted(); // never keep customer money
+            Map<Coin, Integer> refund = refundInserted(); // never keep customer money
             state = new OutOfServiceState();
-        } else {
-            state = new IdleState();
+            return refund;
         }
+        // only leave OUT_OF_SERVICE; resetting a live purchase would strand its coins
+        if (state instanceof OutOfServiceState) state = new IdleState();
+        return Map.of();
     }
 
     // ---- operations used by states; called only while the machine lock is held ----
@@ -358,12 +367,12 @@ class VendingMachine {
         int price = slot.product().price();
         if (balance < price) throw new IllegalStateException("Insert " + (price - balance) + " more");
 
-        merge(bank, inserted, 1); // inserted coins may be used for change (tentative)
-        Optional<Map<Coin, Integer>> change = changeMaker.makeChange(balance - price, bank);
-        if (change.isEmpty()) {
-            merge(bank, inserted, -1); // roll back: nothing changed, customer may cancel for a refund
-            throw new IllegalStateException("Exact change only");
-        }
+        // Work on a copy: inserted coins may be used for change, but nothing is committed yet
+        Map<Coin, Integer> available = new EnumMap<>(bank);
+        merge(available, inserted, 1);
+        Optional<Map<Coin, Integer>> change = changeMaker.makeChange(balance - price, available);
+        if (change.isEmpty()) throw new IllegalStateException("Exact change only"); // customer may cancel
+        merge(bank, inserted, 1);
         merge(bank, change.get(), -1);
         slot.take();
         inserted.clear();
@@ -408,8 +417,8 @@ class VendingMachine {
         } catch (IllegalStateException e) {
             System.out.println("select failed: " + e.getMessage());
         }
-        vm.setOutOfService(true);
-        System.out.println("state=" + vm.stateName() + " balance=" + vm.balance());
+        Map<Coin, Integer> ejected = vm.setOutOfService(true);
+        System.out.println("state=" + vm.stateName() + " balance=" + vm.balance() + " ejected=" + ejected);
 
         // Greedy vs exact change: 60 to return from 1 x FIFTY and 3 x TWENTY.
         Map<Coin, Integer> coins = new EnumMap<>(Map.of(Coin.FIFTY, 1, Coin.TWENTY, 3));
@@ -425,12 +434,12 @@ select failed: Insert 15 more
 cancel -> {TWENTY=1} state=IDLE
 buy B1 -> Purchase[product=Product[name=Chips, price=20], change={}]
 select failed: Chips is sold out
-state=OUT_OF_SERVICE balance=0
+state=OUT_OF_SERVICE balance=0 ejected={TWENTY=1}
 greedy: Optional.empty
 exact:  Optional[{TWENTY=3}]
 */`
         },
-        { t: 'callout', kind: 'note', title: 'Why a failed select leaves everything intact', text: "`completePurchase` mutates nothing until change is proven possible: it merges inserted coins into the bank, tries to make change, and on failure subtracts them again before throwing. The state object is only changed after success, in `HasMoneyState.select`. A thrown exception therefore means 'nothing happened', which is the contract a customer expects." }
+        { t: 'callout', kind: 'note', title: 'Why a failed select leaves everything intact', text: "`completePurchase` mutates nothing until change is proven possible: it computes change on a copy of bank plus inserted coins, so a failure (even an exception inside the change maker) has nothing to undo. The state object is only changed after success, in `HasMoneyState.select`. A thrown exception therefore means 'nothing happened', which is the contract a customer expects." }
       ]
     },
     {
@@ -452,7 +461,7 @@ exact:  Optional[{TWENTY=3}]
             { from: 'st', to: 'vm', text: 'completePurchase: stock and funds ok' },
             { from: 'vm', to: 'cm', text: 'makeChange(15, bank + inserted)' },
             { from: 'cm', to: 'vm', text: '{TEN:1, FIVE:1}', dashed: true },
-            { from: 'vm', to: 'c', text: 'Purchase(Cola, change)', note: 'inventory -1, bank updated, state -> Idle', dashed: true }
+            { from: 'vm', to: 'c', text: 'Purchase(Cola, change)', note: 'stock -1, bank updated, -> Idle', dashed: true }
           ] },
         { t: 'sequence', caption: 'Cancel with refund, and the exact-change failure path.',
           actors: [
@@ -464,7 +473,7 @@ exact:  Optional[{TWENTY=3}]
             { from: 'c', to: 'vm', text: 'select("B1") with 100 inserted' },
             { from: 'vm', to: 'cm', text: 'makeChange(80, bank + inserted)' },
             { from: 'cm', to: 'vm', text: 'empty: not enough small coins', dashed: true },
-            { from: 'vm', to: 'vm', text: 'roll back tentative bank merge' },
+            { from: 'vm', to: 'vm', text: 'discard the scratch copy' },
             { from: 'vm', to: 'c', text: 'IllegalStateException: Exact change only', dashed: true },
             { from: 'c', to: 'vm', text: 'cancel()' },
             { from: 'vm', to: 'c', text: '{HUNDRED:1} refunded, state -> Idle', dashed: true }
@@ -477,14 +486,14 @@ exact:  Optional[{TWENTY=3}]
       blocks: [
         { t: 'table', head: ['Requirement', 'What changes', 'What stays untouched'], rows: [
           ['New state (maintenance, dispensing animation, card-processing)', "New class implementing `VendingState`; add transitions from the states that should reach it (`setState(new X())`).", 'Other states, inventory, change makers'],
-          ['Card or mobile payment', "Introduce `PaymentMethod` (cash, card) with `authorize/refund`. A `CardPaymentState` handles `select` by authorising the price. The change maker is simply not involved.", 'Slots, `ChangeMaker`'],
+          ['Card or mobile payment', "Introduce `PaymentMethod` (cash, card) with `authorize/refund`. A `CardPaymentState` handles `select`, and the change maker is not involved. Authorising is slow network I/O, so move to a pending state, call the gateway outside the lock and apply the result under it.", 'Slots, `ChangeMaker`'],
           ['New coin or notes', "Add enum constants (notes have a different escrow/refund rule: introduce a `Money` interface if behaviour differs).", 'States'],
           ['Different change algorithm (minimise coins, preserve small coins)', "New `ChangeMaker` implementation.", 'Machine and states'],
           ['Promotions (buy 2 get 1, discounts)', "A `PricingStrategy` consulted in `completePurchase` for the effective price.", 'State classes'],
           ['Multiple products per transaction', "Add a `Cart` to the context and an `AddToCartState`; purchase computes the total.", 'Change making'],
           ['Remote monitoring', "Observer notified on stock-low, cash-low, out-of-service (see [[lld-notification]]).", 'Customer flow']
         ] },
-        { t: 'p', text: "The Open/Closed story ([[solid]]) is strongest here: three of the seven rows are 'write one new class'. The honest cost of State is that **transitions are scattered**: to see the whole machine you read every state class, which is why the diagram above should always accompany the code." }
+        { t: 'p', text: "The Open/Closed story ([[solid]]) is strongest here: several rows are mainly 'write one new class'. The honest cost of State is that **transitions are scattered**: to see the whole machine you read every state class, which is why the diagram above should always accompany the code." }
       ]
     },
     {
@@ -495,8 +504,8 @@ exact:  Optional[{TWENTY=3}]
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
           ['Last item sold twice', "Two `select` calls both see `quantity == 1`, both dispense, quantity goes to -1.", "All customer operations are `synchronized` on the machine, so check-then-decrement is atomic."],
           ['Refill during purchase', "Admin changes a slot while a purchase reads its price or quantity.", "Admin methods use the same lock. Purchase sees either before or after, never in between."],
-          ['Cash collected while change is being computed', "`collectCash` empties the bank between `makeChange` and the bank update; change coins do not exist any more.", "Same lock around both; `collectCash` also leaves a float so small coins are never fully drained."],
-          ['Out-of-service during a transaction', "Remote thread flips the state while coins are inserted; customer money is lost or state is overwritten.", "`setOutOfService` refunds inserted coins inside the lock before changing state."],
+          ['Cash collected while change is being computed', "`collectCash` empties the bank between `makeChange` and the bank update; change coins do not exist any more.", "Same lock around both; `collectCash` also leaves a float so that collecting does not drain the small coins."],
+          ['Out-of-service during a transaction', "Remote thread flips the state while coins are inserted; customer money is lost or state is overwritten.", "`setOutOfService` refunds inserted coins inside the lock before changing state and returns them for ejection; switching service back on never resets a live purchase."],
           ['Double cancel/refund', "Two cancel clicks both refund the inserted coins.", "`refundInserted` clears `inserted` atomically under the lock; the second call returns an empty refund (idempotent)."],
           ['Torn state transition', "State pointer updated while another thread is mid-method on the old state.", "The state field is only read and written under the machine lock, and states are stateless."]
         ] },
@@ -505,7 +514,7 @@ exact:  Optional[{TWENTY=3}]
           { name: 'Separate locks (inventory, bank, balance)', pros: ['Finer parallelism'], cons: ['Purchase needs all three and an ordering rule; bugs likely and no gain for one customer'], useWhen: 'almost never' },
           { name: 'Single-threaded actor (event queue)', pros: ['No locks, serial by design, easy to log and replay'], cons: ['Async API; callers get futures'], useWhen: 'networked fleet agents' }
         ] },
-        { t: 'callout', kind: 'sde2', title: 'Hardware I/O inside the lock?', text: "Dispensing is a physical, slow action. Update logical state first (inventory, bank, balance) under the lock, then enqueue a hardware command to a dispenser worker. If the motor fails, a compensating state (`FaultState`) triggers an automatic refund. Never hold the machine lock while waiting on a motor." }
+        { t: 'callout', kind: 'sde2', title: 'Hardware I/O inside the lock?', text: "Dispensing is a physical, slow action. Update logical state first (inventory, bank, balance) under the lock, then enqueue a hardware command to a dispenser worker. If the motor fails, a compensating step refunds the price and a `FaultState` takes the machine or slot out of use. Never hold the machine lock while waiting on a motor." }
       ]
     },
     {
@@ -513,15 +522,15 @@ exact:  Optional[{TWENTY=3}]
       title: 'Follow-up questions interviewers ask',
       blocks: [
         { t: 'h', text: '1. Is greedy change-making always correct?' },
-        { t: 'p', text: "Greedy is optimal for canonical coin systems (like 5, 10, 20, 50, 100) when stock is unlimited. With **limited** coin counts it can fail while a solution exists: to return 60 with one 50 and three 20s, greedy takes the 50 and is stuck with 10 remaining, while 20+20+20 works. The exact search tries fewer large coins and backs off. For arbitrary denominations (like 1, 3, 4) even unlimited greedy fails (6 = 4+1+1 vs 3+3), and the right tool is dynamic programming over amounts (coin change DP, O(amount x denominations)). Our denominations are small, so bounded DFS is fine; for large amounts use bounded DP." },
+        { t: 'p', text: "Greedy gives the fewest coins for canonical coin systems (like 5, 10, 20, 50, 100) when stock is unlimited. With **limited** coin counts it can fail while a solution exists: to return 60 with one 50 and three 20s, greedy takes the 50 and is stuck with 10 remaining, while 20+20+20 works. The exact search tries fewer large coins and backs off. For arbitrary denominations (like 1, 3, 4) even unlimited greedy is not optimal (6 as 4+1+1 instead of 3+3), and the right tool is dynamic programming over amounts (coin change DP, O(amount x denominations)). Our denominations are small, so bounded DFS is fine; for large amounts use bounded DP." },
         { t: 'h', text: '2. Why not just use an enum State and a switch?' },
         { t: 'p', text: "It is a legitimate answer for two or three states, and simpler to read. But with the switch repeated in `insertCoin`, `select`, `cancel` and every new action, adding a state means editing every method. State classes invert that: adding a state touches one new class plus the incoming transitions. I choose State once there are three or more states or more states are likely." },
         { t: 'h', text: '3. How do you handle the machine running out of change in general?' },
-        { t: 'p', text: "Display 'exact change only' when the bank's small coins fall below a threshold (an Observer on the bank), refuse purchases that would require unavailable change (as in the code) and notify the operator to restock. A smarter greedy preserves small coins by preferring large coins last, or minimising the damage to scarce denominations." },
+        { t: 'p', text: "Display 'exact change only' when the bank's small coins fall below a threshold (an Observer on the bank), refuse purchases that would require unavailable change (as in the code) and notify the operator to restock. A smarter change maker preserves scarce small coins: among the valid combinations, pick the one that uses the fewest coins of the denominations running low." },
         { t: 'h', text: '4. Make it a fleet of 100,000 networked machines.' },
         { t: 'p', text: "Each machine stays authoritative for its own inventory and cash (it must work offline). It publishes events (sale, low stock, low change, fault) to a message queue ([[message-queues]]) and a central service builds dashboards, routes restocking trips and pushes price updates as versioned config the machine pulls. Sales are deduplicated by (machineId, sequence number), because machines retry after connectivity loss; this is the idempotent consumer idea from [[idempotency-exactly-once]]." },
         { t: 'h', text: '5. How do you test this?' },
-        { t: 'p', text: "Unit test each state by constructing a machine and asserting the transition: idle plus select throws, has-money plus cancel refunds exactly the inserted coins. Table-test change makers with scarce-coin scenarios and compare greedy to exact. A property test: after any sequence of random actions, `bank + inserted + sold value + collected` equals the money that entered, so no coin is created or lost." },
+        { t: 'p', text: "Unit test each state by constructing a machine and asserting the transition: idle plus select throws, has-money plus cancel refunds exactly the inserted coins. Table-test change makers with scarce-coin scenarios and compare greedy to exact. A property test: after any sequence of random actions, per denomination, coins loaded plus coins inserted equals `bank + inserted` plus everything refunded, given as change or collected. So no coin is created or lost." },
         { t: 'h', text: '6. What if the user presses select twice quickly?' },
         { t: 'p', text: "The first call completes under the lock and moves to Idle with balance zero. The second now runs `IdleState.select`, which throws 'Insert coins first'. Correctness comes from the state machine plus the lock, not from special double-click handling." }
       ]
@@ -556,7 +565,7 @@ exact:  Optional[{TWENTY=3}]
     { q: 'Design a vending machine. Why would you use the State pattern?', level: 'SDE-2', hint: 'Behaviour of each action depends on the current state.',
       answer: ['Insert, select and cancel behave differently in idle, has-money and out-of-service.', 'Each state is a class implementing the same interface; the machine delegates and transitions by replacing its state.', 'Avoids flag combinations and lets new states be added without editing others.', 'Keep states stateless; data lives in the context.'] },
     { q: 'How do you return change when the machine has limited coins?', level: 'SDE-2', hint: 'Greedy can fail; exact search or DP.',
-      answer: ['Strategy interface ChangeMaker over the actual coin counts.', 'Greedy (largest first) is simple but can fail: 60 from one 50 and three 20s.', 'Bounded DFS or DP finds a solution if one exists.', 'If impossible, roll back and refuse the purchase; the customer cancels for a refund.'] },
+      answer: ['Strategy interface ChangeMaker over the actual coin counts.', 'Greedy (largest first) is simple but can fail: 60 from one 50 and three 20s.', 'Bounded DFS or DP finds a solution if one exists.', 'If impossible, refuse the purchase with nothing committed; the customer cancels for a refund.'] },
     { q: 'What happens if a customer cancels, or the machine goes out of service, mid-transaction?', level: 'SDE-2', hint: 'Refund exactly the inserted coins.',
       answer: ['Inserted coins are tracked separately from the bank; cancel returns them exactly.', 'setOutOfService refunds first, then switches state.', 'Cancel is idempotent: the second call refunds nothing.', 'Everything occurs under the machine lock.'] },
     { q: 'What concurrency issues exist in a vending machine?', level: 'SDE-2', hint: 'Admin, customer and monitor threads.',
@@ -571,7 +580,7 @@ exact:  Optional[{TWENTY=3}]
       explain: 'Greedy commits to the largest coin and never backs off. With bounded stock and no 10 coin, 50 leaves an unpayable remainder, while three 20s make 60. A search that reduces the number of large coins finds it.' },
     { q: 'A customer inserted 100 for a 35 item and the machine cannot make 65 in change. What must happen to the state?',
       options: ['Keep the 100 as a donation', 'Dispense the product anyway and owe change later', 'Move to out-of-service', 'Throw an error, leave coins, balance and inventory unchanged, allow cancel for a refund'], answer: 3,
-      explain: 'A failed purchase must be atomic: no inventory taken, no coins moved. The tentative merge of inserted coins into the bank is rolled back and the customer can cancel to get the exact coin back. Dispensing without change or keeping money is wrong.' },
+      explain: 'A failed purchase must be atomic: no inventory taken, no coins moved. Change is tried on a copy, so the real maps are untouched and the customer can cancel to get the exact coin back. Dispensing without change or keeping money is wrong.' },
     { q: 'Why are inserted coins tracked in a separate map from the bank?',
       options: ['So cancel returns exactly the coins the customer inserted and the bank is not touched until a purchase succeeds', 'To make the machine run faster', 'Because Java maps cannot hold two kinds of coin', 'To allow negative balances'], answer: 0,
       explain: 'If inserted coins went straight into the bank, a refund would hand back whatever the change maker chooses, not the customer\'s coins, and a failed purchase would be hard to undo. A separate map gives exact refund and simple rollback.' },
@@ -583,15 +592,20 @@ exact:  Optional[{TWENTY=3}]
     { front: 'Why State pattern for a vending machine?', back: 'Each action (insert, select, cancel) behaves differently in idle, has-money and out-of-service. State classes replace flag combinations and are added without editing others.' },
     { front: 'Why should states be stateless?', back: 'All data lives in the machine (context), so swapping a state loses nothing and states can be shared or created freely.' },
     { front: 'When does greedy change-making fail?', back: 'With bounded coin stock or non-canonical denominations; e.g. 60 from one 50 plus three 20s. Use bounded DFS or DP.' },
-    { front: 'How do you make purchase atomic?', back: 'Mutate nothing until change is proven possible: tentatively merge inserted coins, compute change, roll back and throw if impossible, otherwise commit inventory and bank.' },
+    { front: 'How do you make purchase atomic?', back: 'Mutate nothing until change is proven possible: compute change on a copy of bank plus inserted coins, throw if impossible, otherwise commit inventory and bank under the same lock.' },
     { front: 'Why separate inserted coins from the bank?', back: 'Exact refunds on cancel and trivial rollback when a purchase fails.' },
     { front: 'What goes inside the machine lock?', back: 'Inventory, bank, inserted coins, balance and state transitions. Slow hardware I/O stays outside.' },
     { front: 'What does setOutOfService do with inserted money?', back: 'Refunds it first, then switches to OutOfServiceState so no customer money is lost.' }
   ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'JLS 17, section 8.4.3.6: synchronized methods', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-8.html#jls-8.4.3.6', supports: 'A synchronized instance method holds the monitor of this object while it runs, so the machine methods exclude each other.' },
+    { title: 'EnumMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/EnumMap.html', supports: 'EnumMap iterates in enum declaration order, which fixes the printed coin order.' }
+  ],
   resources: [
     { title: 'State pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring Guru', why: 'The canonical explanation of the pattern, including how it differs from Strategy.', free: true },
     { title: 'Change-making problem (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Change-making_problem', type: 'article', author: 'Wikipedia', why: 'Why greedy works only for canonical coin systems and how dynamic programming solves the general case.', free: true },
-    { title: 'Head First Design Patterns', url: 'https://www.oreilly.com/library/view/head-first-design/9781492077992/', type: 'book', author: 'Eric Freeman, Elisabeth Robson', why: 'Its gumball machine is the classic beginner walk-through of State.', free: false }
+    { title: 'Strategy pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring Guru', why: 'The pattern behind the interchangeable change makers; compare it with State.', free: true }
   ],
   viz: []
 });

@@ -68,8 +68,8 @@ SDH.addTopic({
           ['notification request', '`Notification` record', 'Immutable input with an id that doubles as the idempotency key.'],
           ['type (transactional, marketing)', '`NotificationType` enum', 'Drives preference rules: marketing respects opt-out, transactional does not.'],
           ['priority', '`Priority` enum', 'Orders the queue.'],
-          ['template, render', '`Template` record and `TemplateRegistry`', 'Pure function from parameters to text; no I/O, trivially testable.'],
-          ['user, preferences', '`User` record and `UserDirectory` interface', 'Contact points plus opted-in channels; behind an interface because the real source is a service.'],
+          ['template, render', '`Template` record, looked up in a `Map<String, Template>` registry', 'Pure function from parameters to text; no I/O, trivially testable.'],
+          ['user, preferences', '`User` record and `UserDirectory` interface', 'Contact points, preferred channels and a marketing opt-out flag; behind an interface because the real source is a service.'],
           ['delivery attempt', '`DeliveryTask` (comparable)', 'One notification x one channel x attempt number: the unit that is queued and retried.'],
           ['retry / backoff', '`RetryPolicy`', 'Max attempts and delay as a function of attempt. Separate so it can change.'],
           ['observer', '`DeliveryListener` interface', 'Metrics, audit and callbacks subscribe without the service knowing them.'],
@@ -114,9 +114,9 @@ SDH.addTopic({
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
           ['Strategy ([[patterns-behavioral]])', '`ChannelSender` with Email, Sms, Push', 'Channels differ in transport and error handling but share one operation. The service picks by enum from a registry map.', 'A `switch (channel)` inside the service: every new channel edits core code and its tests.'],
           ['Observer', '`DeliveryListener` registered on the service', 'Metrics, audit logs and webhooks react to outcomes without the service referencing them.', 'Calling a `MetricsClient` and `AuditLog` directly from the worker: tight coupling, harder tests.'],
-          ['Template method / pure function', '`Template.render(params)`', 'Rendering has no side effects and changes independently of delivery.', 'Building message strings inside each sender: duplicated and untestable.'],
+          ['Pure function (not a GoF pattern)', '`Template.render(params)`', 'Rendering has no side effects and changes independently of delivery.', 'Building message strings inside each sender: duplicated and untestable.'],
           ['Command (task object)', '`DeliveryTask`', 'A queued, retryable, prioritised unit that carries its own attempt count.', 'Queuing lambdas: cannot be ordered, inspected or retried with state.'],
-          ['Factory / registry ([[patterns-creational]])', '`Map<Channel, ChannelSender>`', 'Look up the sender once by key, not by class name.', 'Reflection or `instanceof` chains.'],
+          ['Registry (a lookup map, not a Factory)', '`Map<Channel, ChannelSender>`', 'Look up the sender once by key, not by class name.', 'Reflection or `instanceof` chains.'],
           ['Dependency injection', 'Clock, retry policy, directory, senders', 'Tests run in milliseconds with fake time and scripted failures.', 'Static providers and `Thread.sleep` in production code.']
         ], caption: 'Patterns, with the rejected alternative.' },
         { t: 'h', text: 'Retry design in one table' },
@@ -142,6 +142,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
@@ -149,6 +150,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 enum Channel { EMAIL, SMS, PUSH }
 enum NotificationType { TRANSACTIONAL, MARKETING }
@@ -157,7 +160,8 @@ enum Priority { LOW, NORMAL, HIGH }
 record Notification(String id, String userId, String templateId, Map<String, String> params,
                     NotificationType type, Priority priority) { }
 
-record User(String id, String email, String phone, String deviceToken, Set<Channel> optedIn) { }
+record User(String id, String email, String phone, String deviceToken,
+            Set<Channel> preferred, boolean marketingOptOut) { }
 
 record RenderedMessage(String subject, String body) { }
 
@@ -165,10 +169,15 @@ record Template(String id, String subject, String body) {
     RenderedMessage render(Map<String, String> params) {
         return new RenderedMessage(fill(subject, params), fill(body, params));
     }
+    private static final Pattern SLOT = Pattern.compile("[{]([A-Za-z0-9_]+)[}]");
+
+    // One pass: a value that itself contains "{code}" is not expanded again
     private static String fill(String text, Map<String, String> params) {
-        String out = text;
-        for (Map.Entry<String, String> e : params.entrySet()) out = out.replace("{" + e.getKey() + "}", e.getValue());
-        return out;
+        return SLOT.matcher(text).replaceAll(slot -> {
+            String value = params.get(slot.group(1));
+            if (value == null) throw new IllegalArgumentException("missing parameter " + slot.group(1));
+            return Matcher.quoteReplacement(value);      // "$" in a value is literal text
+        });
     }
 }
 
@@ -270,14 +279,14 @@ class NotificationService {
     private final Map<Channel, ChannelSender> senders = new HashMap<>();
     private final RetryPolicy retry;
     private final UserThrottle throttle;
-    private final List<DeliveryListener> listeners = Collections.synchronizedList(new ArrayList<>());
+    private final List<DeliveryListener> listeners = new CopyOnWriteArrayList<>();
     private final Set<String> seen = ConcurrentHashMap.newKeySet();
     private final PriorityBlockingQueue<DeliveryTask> queue = new PriorityBlockingQueue<>();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "retry-scheduler"));
     private final AtomicLong seq = new AtomicLong();
     private final AtomicInteger inFlight = new AtomicInteger();   // tasks queued, running or waiting to retry
     private final Object idle = new Object();
-    private volatile boolean started;
+    private boolean started;                                      // guarded by this
 
     NotificationService(UserDirectory users, Map<String, Template> templates, List<ChannelSender> senderList,
                         RetryPolicy retry, UserThrottle throttle) {
@@ -289,28 +298,46 @@ class NotificationService {
 
     void addListener(DeliveryListener l) { listeners.add(l); }
 
-    private void emit(String event) { synchronized (listeners) { for (DeliveryListener l : listeners) l.onEvent(event); } }
+    private void emit(String event) {
+        for (DeliveryListener l : listeners) {
+            // a broken listener must not turn a delivery into a failure or kill the worker
+            try { l.onEvent(event); } catch (RuntimeException ignored) { }
+        }
+    }
 
-    /** Returns false if this id was already accepted. Fast: no network I/O on the caller's thread. */
+    /** False means "not accepted now": a duplicate, rejected or throttled. No provider call on this thread. */
     boolean submit(Notification n) {
         if (!seen.add(n.id())) { emit("DUPLICATE " + n.id()); return false; }       // atomic check-and-mark
+        boolean accepted = false;
+        try {
+            accepted = accept(n);
+        } finally {
+            if (!accepted) seen.remove(n.id());       // nothing was queued, so a retry of this id must work
+        }
+        return accepted;
+    }
+
+    private boolean accept(Notification n) {
         User user = users.find(n.userId());
         Template t = templates.get(n.templateId());
         if (user == null || t == null) { emit("REJECTED " + n.id()); return false; }
-        if (n.priority() != Priority.HIGH && !throttle.tryAcquire(n.userId())) { emit("THROTTLED " + n.id()); return true; }
-        RenderedMessage msg = t.render(n.params());
-        for (Channel c : channelsFor(user, n.type())) enqueue(new DeliveryTask(n, c, msg, 1, seq.incrementAndGet()));
+        RenderedMessage msg = t.render(n.params());                 // throws if a parameter is missing
+        Set<Channel> channels = channelsFor(user, n.type());
+        if (channels.isEmpty()) { emit("SUPPRESSED " + n.id()); return true; }      // handled: nothing to send
+        if (n.priority() != Priority.HIGH && !throttle.tryAcquire(n.userId())) { emit("THROTTLED " + n.id()); return false; }
+        for (Channel c : channels) enqueue(new DeliveryTask(n, c, msg, 1, seq.incrementAndGet()));
         return true;
     }
 
     private Set<Channel> channelsFor(User user, NotificationType type) {
-        if (type == NotificationType.TRANSACTIONAL) return EnumSet.copyOf(user.optedIn());   // OTP ignores marketing opt-out
-        return user.optedIn();
+        // the opt-out covers marketing only; an OTP or receipt still goes out
+        if (type == NotificationType.MARKETING && user.marketingOptOut()) return Set.of();
+        return user.preferred();
     }
 
     private void enqueue(DeliveryTask task) { inFlight.incrementAndGet(); queue.add(task); }
 
-    void start() {
+    synchronized void start() {
         if (started) return;
         started = true;
         daemon(this::workLoop, "notify-worker").start();
@@ -365,8 +392,8 @@ class NotificationService {
         { t: 'code', lang: 'java', caption: '4. Driver: priority order, preferences, retry, duplicate, throttle.', code: `public class Main {
     public static void main(String[] args) throws Exception {
         Map<String, User> db = new HashMap<>();
-        db.put("alice", new User("alice", "a@x.com", "+100", "tok-a", EnumSet.of(Channel.EMAIL, Channel.SMS)));
-        db.put("bob", new User("bob", "b@x.com", "+200", "tok-b", EnumSet.of(Channel.PUSH)));
+        db.put("alice", new User("alice", "a@x.com", "+100", "tok-a", EnumSet.of(Channel.EMAIL, Channel.SMS), true));
+        db.put("bob", new User("bob", "b@x.com", "+200", "tok-b", EnumSet.of(Channel.PUSH), false));
 
         Map<String, Template> templates = Map.of(
             "shipped", new Template("shipped", "Order {order} shipped", "Hi {name}, order {order} is on its way."),
@@ -414,11 +441,11 @@ DELIVERED n-2#SMS attempt=3
 */` },
         { t: 'h', text: 'Decisions worth saying out loud' },
         { t: 'list', ordered: false, items: [
-          "**`seen.add` is the idempotency gate.** `Set.add` on a concurrent set is atomic: exactly one of two simultaneous submissions of the same id wins.",
+          "**`seen.add` is the idempotency gate.** `Set.add` on a concurrent set is atomic: exactly one of two simultaneous submissions of the same id wins. If nothing gets queued (unknown template, throttled, directory down) the id is released again; keeping it would silently lose the notification when the caller retries.",
           "**Delay uses a scheduler, not `sleep`.** The worker never idles during a backoff, so one slow retry does not delay other users.",
           "**Priority queue ordering has a tie-break.** Without the sequence number, equal-priority tasks have no defined order and can starve.",
-          "**`inFlight` counts retries too**, so `awaitIdle` and graceful shutdown wait for tasks sleeping in the scheduler.",
-          "**Transactional vs marketing.** Transactional messages ignore marketing opt-out but still need a contact point; permanent errors (`no phone number`) are not retried."
+          "**`inFlight` counts retries too**, so `awaitIdle` (and any shutdown built on it) waits for tasks waiting in the scheduler.",
+          "**Transactional vs marketing.** Transactional messages (even to alice, who opted out of marketing) ignore the opt-out but still need a contact point; permanent errors (`no phone number`) are not retried."
         ] }
       ]
     },
@@ -432,8 +459,8 @@ DELIVERED n-2#SMS attempt=3
           { from: 'c', to: 's', text: 'submit(n-3, OTP, HIGH)' },
           { from: 's', to: 's', text: 'seen.add("n-3")', note: 'false means duplicate: return immediately' },
           { from: 's', to: 'u', text: 'find(alice)' },
-          { from: 's', to: 's', text: 'throttle (skipped for HIGH), render template' },
-          { from: 's', to: 'q', text: 'enqueue task per opted-in channel', note: 'EMAIL and SMS' },
+          { from: 's', to: 's', text: 'render, pick channels, throttle', note: 'HIGH skips the throttle' },
+          { from: 's', to: 'q', text: 'enqueue task per channel', note: 'EMAIL and SMS' },
           { from: 's', to: 'c', text: 'accepted', dashed: true }
         ] },
         { t: 'sequence', caption: 'Transient SMS failure: retry with exponential backoff, other channels unaffected.', actors: [
@@ -455,7 +482,7 @@ DELIVERED n-2#SMS attempt=3
       title: 'Extensibility',
       blocks: [
         { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
-          ['WhatsApp or Slack channel', 'A new enum value and a `ChannelSender`; pass it in the sender list.', 'Service pipeline, queue, retry, listeners.'],
+          ['WhatsApp or Slack channel', 'A new enum value, a contact field on `User` and a `ChannelSender`; pass it in the sender list.', 'Service pipeline, queue, retry, listeners.'],
           ['New message (password reset)', 'A new `Template` entry; no code if templates are data.', 'Everything.'],
           ['Locale-specific templates', 'Make the registry key `(templateId, locale)`; `User` carries a locale.', 'Senders.'],
           ['Provider failover (SES then SendGrid)', 'A `FailoverSender` implementing `ChannelSender` and wrapping two senders (Composite/Decorator).', 'Service and callers.'],
@@ -476,15 +503,15 @@ DELIVERED n-2#SMS attempt=3
           "**Throttle counter race.** Read count, compare, increment is check-then-act. `ConcurrentHashMap.compute` runs the whole function atomically per key, so two requests for the same user serialise while different users do not.",
           "**Lost wakeup on idle.** `inFlight` is incremented *before* the task is queued and decremented only when finished or permanently failed. If you increment after queueing, a fast worker can finish first and drive the counter negative or announce idle too early.",
           "**Priority starvation.** A steady stream of HIGH tasks can starve LOW. Mitigations: reserve a worker for lower priorities, age tasks (raise priority over time) or use separate queues with weighted polling.",
-          "**Retry concurrent with shutdown.** Tasks waiting in the scheduler are invisible to the queue. Count them in `inFlight` (done) so a graceful stop waits for them, then stop the scheduler.",
-          "**Visibility of listeners.** Listener list is a synchronised list; iteration holds its monitor. Slow listeners block delivery, so in production hand events to their own executor."
+          "**Retry concurrent with shutdown.** Tasks waiting in the scheduler are invisible to the queue. The code counts them in `inFlight`; a `stop()` method (not shown) would reject new submissions, call `awaitIdle`, then stop the scheduler and the worker.",
+          "**Listeners.** A `CopyOnWriteArrayList` lets any thread register and emit without a lock, and `emit` swallows a listener's exception so it cannot mark a delivered message as failed. A slow listener still runs on the calling thread, so in production hand events to their own executor."
         ] },
         { t: 'compare', title: 'Scaling the worker', items: [
           { name: 'Single worker (demo)', pros: ['Deterministic order', 'No sender thread-safety concerns'], cons: ['One slow provider call delays everything behind it'], useWhen: 'Tests and demos only.' },
           { name: 'Worker pool over one shared priority queue', pros: ['Simple; parallelism limited only by pool size', 'Priority still respected at dequeue time'], cons: ['A slow channel can occupy all workers and starve fast ones', 'Per-user ordering is lost'], useWhen: 'A small service with similar channel latencies.' },
           { name: 'One queue and pool per channel', pros: ['Bulkhead: SMS outage cannot stop email', 'Tune concurrency to each provider limit'], cons: ['More moving parts and configuration'], useWhen: 'Production. This is what the diagram becomes: submit fans out into three queues.' }
         ] },
-        { t: 'callout', kind: 'sde2', text: "Locking granularity here is mostly *avoidance*: the idempotency set and throttle are lock-free or per-key via concurrent collections; the only blocking structures are the queue (built for it) and a tiny monitor for idle signalling. No lock is held while calling a provider." }
+        { t: 'callout', kind: 'sde2', text: "Locking granularity here is mostly *avoidance*: the idempotency set and throttle are lock-free or per-key via concurrent collections; the only blocking points are the queue (built for it), `start`, and a tiny monitor for idle signalling. No lock is held while calling a provider." }
       ]
     },
     {
@@ -492,7 +519,7 @@ DELIVERED n-2#SMS attempt=3
       title: 'Follow-up questions',
       blocks: [
         { t: 'list', ordered: false, items: [
-          "**Now make it distributed.** Replace the in-memory queue with a durable broker such as Kafka or SQS ([[message-queues]]), one topic or queue per channel (and a separate high-priority queue). `submit` writes the request to a database (or uses a transactional outbox) and publishes; stateless workers on many machines consume. The idempotency store becomes a shared one, for example a unique `notification_id` constraint or Redis `SET NX` with TTL. Retries use delayed queues or a retry topic with increasing delays, ending in a dead-letter queue for permanent failures. Per-user throttling moves to Redis counters ([[lld-rate-limiter]]). Providers are called with an idempotency key so a retried request cannot double-send. Delivery state (queued, sent, delivered, failed) is stored per (notification, channel) for status APIs.",
+          "**Now make it distributed.** Replace the in-memory queue with a durable broker such as Kafka or SQS ([[message-queues]]), one topic or queue per channel (and a separate high-priority queue). `submit` writes the request and an outbox row in one database transaction, and a relay publishes the outbox rows to the broker (writing to the database and then publishing directly can lose the message in between); stateless workers on many machines consume. The idempotency store becomes a shared one, for example a unique `notification_id` constraint or Redis `SET NX` with TTL. Retries use delayed queues or a retry topic with increasing delays, ending in a dead-letter queue for permanent failures. Per-user throttling moves to Redis counters ([[lld-rate-limiter]]). Providers are called with an idempotency key so a retried request cannot double-send. Delivery state (queued, sent, delivered, failed) is stored per (notification, channel) for status APIs.",
           "**Exactly-once?** Not achievable end to end because the provider may accept a message and fail to answer. Aim for at-least-once delivery plus deduplication by id at the service and by provider idempotency keys: effectively once.",
           "**How do you handle OTP versus marketing at 9 AM Monday volume?** Separate queues and worker pools by priority class, so a million-email campaign cannot delay OTPs. Rate-limit campaigns at the source.",
           "**Quiet hours?** Preference field with a time window; marketing submissions inside the window are scheduled for its end, transactional ones bypass it.",
@@ -550,6 +577,12 @@ DELIVERED n-2#SMS attempt=3
     { front: 'Transactional vs marketing messages', back: 'Marketing respects opt-out and quiet hours; transactional messages such as OTP and receipts are always deliverable.' },
     { front: 'Bulkhead per channel', back: 'Separate queue and worker pool per channel so an SMS provider outage cannot starve email or push.' },
     { front: 'Where does Observer fit?', back: 'DeliveryListener subscribers receive delivered/failed/throttled events, keeping metrics and audit out of the pipeline.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'PriorityBlockingQueue (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/PriorityBlockingQueue.html', supports: 'The queue is unbounded and gives no ordering guarantee for equal priority; a secondary key provides FIFO tie-breaking.' },
+    { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'newKeySet creates a concurrent set; compute-style methods run atomically per invocation, so the function should be short.' },
+    { title: 'Timeouts, retries, and backoff with jitter', url: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/', supports: 'A timeout does not prove the side effect did not happen, so retried operations should be idempotent; jitter spreads out retries.' },
   ],
   resources: [
     { title: 'Timeouts, retries and backoff with jitter', url: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/', type: 'article', author: 'Amazon Builders Library', why: 'The reference treatment of retry storms, backoff and jitter that justifies the RetryPolicy design.', free: true },

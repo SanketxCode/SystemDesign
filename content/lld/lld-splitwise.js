@@ -140,6 +140,7 @@ SDH.addTopic({
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -160,7 +161,11 @@ record Transfer(String from, String to, long amount) {
 }
 
 record Expense(String id, String groupId, String paidBy, long total,
-               Map<String, Long> shares, String description) {}
+               Map<String, Long> shares, String description) {
+    Expense {   // copy, so no caller can edit history through the map they hold
+        shares = Collections.unmodifiableMap(new LinkedHashMap<>(shares));
+    }
+}
 
 final class Money {
     private Money() {}
@@ -201,6 +206,9 @@ class ExactSplit implements SplitStrategy {
         if (!amounts.keySet().equals(new LinkedHashSet<>(participants))) {
             throw new IllegalArgumentException("Exact amounts must cover exactly the participants");
         }
+        if (amounts.values().stream().anyMatch(a -> a < 0)) {
+            throw new IllegalArgumentException("Exact amounts cannot be negative");
+        }
         long sum = amounts.values().stream().mapToLong(Long::longValue).sum();
         if (sum != total) {
             throw new IllegalArgumentException("Exact amounts sum to " + sum + " but total is " + total);
@@ -219,6 +227,9 @@ class PercentSplit implements SplitStrategy {
     public Map<String, Long> split(long total, List<String> participants) {
         if (!percents.keySet().equals(new LinkedHashSet<>(participants))) {
             throw new IllegalArgumentException("Percentages must cover exactly the participants");
+        }
+        if (percents.values().stream().anyMatch(p -> p.signum() < 0)) {
+            throw new IllegalArgumentException("Percentages cannot be negative");
         }
         BigDecimal sum = percents.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         if (sum.compareTo(HUNDRED) != 0) throw new IllegalArgumentException("Percentages sum to " + sum);
@@ -252,6 +263,7 @@ class PercentSplit implements SplitStrategy {
     private final Map<String, Long> net = new HashMap<>();   // + : is owed, - : owes
     private final Map<Pair, Long> owes = new HashMap<>();    // only one direction per pair is non-zero
     private final List<Expense> history = new ArrayList<>();
+    private final List<Transfer> payments = new ArrayList<>();
 
     synchronized void record(Expense e) {
         history.add(e);
@@ -267,12 +279,25 @@ class PercentSplit implements SplitStrategy {
 
     synchronized void settle(String from, String to, long amount) {
         if (amount <= 0) throw new IllegalArgumentException("Amount must be positive");
+        if (from.equals(to)) throw new IllegalArgumentException("Cannot pay yourself");
+        payments.add(new Transfer(from, to, amount));
         net.merge(from, amount, Long::sum);
         net.merge(to, -amount, Long::sum);
-        addDebt(to, from, amount); // paying reduces what 'from' owes 'to' (or creates the reverse debt)
+        if (owes.getOrDefault(new Pair(from, to), 0L) >= amount) {
+            addDebt(to, from, amount);          // cancels part of an existing debt
+        } else {
+            // Paid along the simplified plan (or overpaid). Keeping the old pairs would show people
+            // who are square as still owing each other, so re-derive the pairs from the nets.
+            owes.clear();
+            for (Transfer t : simplify()) owes.put(new Pair(t.from(), t.to()), t.amount());
+        }
     }
 
     private void addDebt(String debtor, String creditor, long amount) {
+        if (amount < 0) {                       // a reversing expense flips the direction
+            addDebt(creditor, debtor, -amount);
+            return;
+        }
         Long reverse = owes.get(new Pair(creditor, debtor));
         if (reverse != null) {
             if (reverse > amount) { owes.put(new Pair(creditor, debtor), reverse - amount); return; }
@@ -326,8 +351,11 @@ class Group {
     Group(String id, String name, Set<String> members) {
         this.id = id;
         this.name = name;
-        this.members = new LinkedHashSet<>(members);
+        this.members = ConcurrentHashMap.newKeySet();   // members can join while expenses are added
+        this.members.addAll(members);
     }
+
+    void add(String userId) { members.add(userId); }
 
     boolean has(String userId) { return members.contains(userId); }
     String id() { return id; }
@@ -363,7 +391,11 @@ class Group {
     }
 
     void settleUp(String groupId, String from, String to, long amount) {
-        groups.get(groupId).ledger().settle(from, to, amount);
+        Group g = groups.get(groupId);
+        if (g == null || !g.has(from) || !g.has(to)) {
+            throw new IllegalArgumentException("Unknown group or member");
+        }
+        g.ledger().settle(from, to, amount);
     }
 
     Group group(String id) { return groups.get(id); }
@@ -427,7 +459,7 @@ chain simplified: [A pays D 40.00]
           ['2', 'Cat 10', 'Bo 10', 'Cat (20) pays the larger of Ann 10 / Bo 10 (tie broken by id: Ann) 10. Cat has 10 left.'],
           ['3', 'none', 'none', 'Cat (10) pays Bo 10. Done.']
         ], caption: 'Three transfers for four people: always at most n-1, because each transfer fully settles at least one person.' },
-        { t: 'callout', kind: 'warn', title: 'Greedy is not always minimal', text: "The truly minimum number of transfers needs to partition people into the largest number of subsets whose net balances each sum to zero (each subset needs size-1 transfers). Finding that partition is NP-hard (it reduces from subset-sum). Greedy gives at most n-1 and is optimal when no proper subset nets to zero. Say this in the interview: it shows you know the limit. For real groups (n < 20) a bitmask DP over subsets finds the optimum in O(2^n * n)." },
+        { t: 'callout', kind: 'warn', title: 'Greedy is not always minimal', text: "The truly minimum number of transfers needs to partition people into the largest number of subsets whose net balances each sum to zero (each subset needs size-1 transfers). Finding that partition is NP-hard (it reduces from subset-sum). Greedy gives at most n-1 and is optimal when no proper subset nets to zero. Say this in the interview: it shows you know the limit. For small groups (up to about 20 people) a bitmask DP over subsets finds the optimum in O(2^n * n)." },
         { t: 'p', text: "Complexity of the greedy pass: building the heaps is O(n log n); each loop iteration removes at least one participant from a heap, so there are at most n-1 iterations, each O(log n). Total **O(n log n)**." }
       ]
     },
@@ -475,7 +507,7 @@ chain simplified: [A pays D 40.00]
           ['Split by shares (2:1:1) or by adjustment (+10 for one person)', "New `SplitStrategy` classes (`ShareSplit`, `AdjustmentSplit`). Same largest-remainder helper can be extracted into a shared utility.", '`ExpenseService`, `Ledger`'],
           ['Multiple payers for one expense', "Replace `paidBy` with `Map<String, Long> paidAmounts` in `Expense`; `Ledger.record` credits each payer by what they paid and debits each participant by their share.", 'Strategies'],
           ['Multi-currency', "Add `Currency` to `Expense`; each group has a base currency; a `ExchangeRateProvider` interface converts at record time (store the rate used).", 'Split algorithms'],
-          ['Expense edit or delete', "Delete = record a reversing expense (negated shares); edit = delete + add. History remains auditable.", 'Ledger arithmetic'],
+          ['Expense edit or delete', "Delete = call `Ledger.record` with a reversing expense (negated total and shares; `addDebt` flips the direction). Edit = delete + add, under one lock so no reader sees the gap. History remains auditable.", 'Ledger arithmetic'],
           ['Recurring expenses (rent)', "A scheduler that creates expenses from a template.", 'Everything else'],
           ['Notifications (you were added to an expense)', "Observer on `ExpenseService`, as in [[lld-notification]].", 'Ledger'],
           ['Alternate simplification (optimal)', "Another implementation of a `DebtSimplifier` interface (subset DP). Today `simplify` lives on the ledger; extract the interface when a second algorithm exists.", 'Net-balance computation']
@@ -487,10 +519,10 @@ chain simplified: [A pays D 40.00]
       title: 'Concurrency: the races in this design',
       blocks: [
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
-          ['Torn expense', "Thread 1 applies shares of an expense to Bob and Carol; thread 2 reads balances in between and sees Bob charged but Carol not. The nets no longer sum to zero.", "`Ledger.record` and every reader are `synchronized` on the ledger: an expense is applied as one unit and balances are a consistent snapshot."],
+          ['Torn expense', "Thread 1 applies shares of an expense to Bob and Carol; thread 2 reads balances in between and sees Bob charged but Carol not. The nets no longer sum to zero.", "`Ledger.record` and every reader are `synchronized` on the ledger: an expense is applied as one unit and each read is a consistent snapshot."],
           ['Lost update on a balance', "Two expenses read-modify-write the same user's balance; one write overwrites the other.", "Same lock; or atomic merges. `HashMap` is not thread-safe, so the lock is not optional."],
           ['Settle races with simplify', "A settlement lands while simplify iterates the maps: ConcurrentModificationException or an inconsistent plan.", "`simplify` copies work under the same lock. It computes from the net map while holding it; the plan is a snapshot and may be stale by the time someone pays, which is normal."],
-          ['Duplicate submission', "The client retries after a timeout and the same expense is recorded twice.", "Idempotency key on the request (client-generated id) stored with the expense; a repeat returns the existing one. See [[idempotency-exactly-once]]."],
+          ['Duplicate submission', "The client retries after a timeout and the same expense is recorded twice.", "Idempotency key on the request (client-generated id) stored with the expense; a repeat returns the existing one (not in the reference code). See [[idempotency-exactly-once]]."],
           ['Cross-group deadlock', "A transfer touching two groups' ledgers locks them in opposite orders.", "There is no cross-group operation: the group is the lock boundary. If one is added, lock by group id order."]
         ] },
         { t: 'compare', title: 'Lock granularity', items: [
@@ -498,7 +530,7 @@ chain simplified: [A pays D 40.00]
           { name: 'One global lock', pros: ['Simplest'], cons: ['All groups queue behind each other'], useWhen: 'toy projects' },
           { name: 'Per-user atomic balances (LongAdder / atomic map)', pros: ['No lock for single-balance updates'], cons: ['An expense touches many balances: atomic individually, not together, so readers can see a torn expense'], useWhen: 'only if eventual consistency of the sum is acceptable' }
         ] },
-        { t: 'p', text: "In a database the same atomicity is one transaction that inserts the expense row, its share rows and updates the per-pair balance rows, with a `CHECK` that nets sum to zero maintained by construction. Concurrent writers to one group serialise on the group row (`SELECT ... FOR UPDATE`) or use an optimistic version column ([[transactions-acid]])." }
+        { t: 'p', text: "In a database the same atomicity is one transaction that inserts the expense row, its share rows and updates the per-pair balance rows. Nets sum to zero by construction, because every transaction applies equal and opposite amounts; do not expect a `CHECK` constraint to enforce it, since it cannot look at other rows. Concurrent writers to one group serialise on the group row (`SELECT ... FOR UPDATE`) or use an optimistic version column ([[transactions-acid]])." }
       ]
     },
     {
@@ -512,9 +544,9 @@ chain simplified: [A pays D 40.00]
         { t: 'h', text: '3. Is the greedy simplification optimal?' },
         { t: 'p', text: "No, only bounded: at most n-1 transfers. The optimum equals n minus the maximum number of disjoint zero-sum subsets of net balances, which is NP-hard in general (subset sum). For small groups use bitmask DP over subsets. In practice products often skip optimality and prefer **stable, explainable** plans." },
         { t: 'h', text: '4. Should simplification change what users see as debts?' },
-        { t: 'p', text: "It is a view, not the record. Keep the true pairwise ledger and the expense history; show the simplified plan as a suggestion. Rewriting real debts to fictional ones ('you now owe Dave, who you never met') surprises users and complicates disputes. Splitwise-like products make it an opt-in group setting." },
+        { t: 'p', text: "Viewing the plan changes nothing: it is a suggestion. The record is the expense and payment history. But once someone actually pays along the plan, to a person they did not directly owe, the old pairwise view no longer adds up (people with zero net would still appear to owe each other), so the reference code re-derives the pairs from the nets. Changing who owes whom can surprise users ('I now owe Dave, who I never met'), so a product should make simplification an opt-in group setting and say so." },
         { t: 'h', text: '5. Now make it a distributed, multi-region product.' },
-        { t: 'p', text: "Shard by group id: a group's expenses, ledger and balances live on one shard, so ledger atomicity stays a local transaction. Store expenses as an append-only log and derive balances (event sourcing, [[event-sourcing]]) so balances can be rebuilt and audited. Mobile clients work offline and sync with idempotency keys; conflicting edits to the same expense use last-writer-wins with version numbers or are surfaced to users. Notifications go through a queue." },
+        { t: 'p', text: "Shard by group id: a group's expenses, ledger and balances live on one shard, so ledger atomicity stays a local transaction. Store expenses as an append-only log and derive balances (event sourcing, [[event-sourcing]]) so balances can be rebuilt and audited. Mobile clients work offline and sync with idempotency keys; conflicting edits to the same expense are detected with version numbers and surfaced to users (silently keeping the last write loses a money change). Notifications go through a queue." },
         { t: 'h', text: '6. How would you test the split strategies?' },
         { t: 'p', text: "Property tests: for random totals and participant counts, shares sum exactly to the total, no share is negative, equal shares differ by at most one minor unit, percent shares differ from the exact value by less than one unit. Plus examples: 1 minor unit among 3 people, 100% to one person, percentages like 33.33/33.33/33.34." }
       ]
@@ -542,7 +574,7 @@ chain simplified: [A pays D 40.00]
     "Simplify debts on net balances: two heaps, largest debtor pays largest creditor, at most n-1 transfers, O(n log n).",
     "Greedy simplification is not always minimal; the optimum is NP-hard (subset-sum-like), so state the limit and mention bitmask DP for small groups.",
     "A group is the unit of consistency and locking; cross-group operations do not exist.",
-    "Treat simplified plans as a suggestion layer, not a rewrite of real debt history."
+    "A simplified plan is a suggestion until someone pays along it; then pairwise debts must be re-derived from net balances, while expense and payment history stay untouched."
   ],
   interviewQuestions: [
     { q: 'Design Splitwise. How do you represent splits and keep the balances correct?', level: 'SDE-2', hint: 'Strategy, minor units, atomic ledger.',
@@ -583,7 +615,14 @@ chain simplified: [A pays D 40.00]
     { front: 'How does debt simplification work?', back: 'Compute net balance per person; repeatedly let the largest debtor pay the largest creditor min(amounts) using two heaps. At most n-1 transfers, O(n log n).' },
     { front: 'Is greedy simplification optimal?', back: 'No. Minimum transfers requires the maximum number of disjoint zero-sum subsets, NP-hard. Greedy gives at most n-1; bitmask DP finds optimal for small n.' },
     { front: 'Why does Ledger.record need to be atomic?', back: 'An expense touches many balances. Readers must never see half of it, and concurrent writers must not lose updates, or nets stop summing to zero.' },
-    { front: 'Should simplification rewrite stored debts?', back: 'No. Keep true pairwise debts and history; present the simplified plan as a suggestion or opt-in view.' }
+    { front: 'Should simplification rewrite stored debts?', back: 'Never the history. Viewing the plan changes nothing, but a payment along it forces the derived pairwise view to be rebuilt from net balances, so offer it as an opt-in group setting.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'BigDecimal (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html', supports: '0.1 cannot be represented exactly as a double or any finite binary fraction.' },
+    { title: 'HashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/HashMap.html', supports: 'HashMap is not synchronized and needs external synchronization under concurrent modification.' },
+    { title: 'Arrays (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Arrays.html', supports: 'Sorting an object array is stable, so equal remainders keep input order.' },
+    { title: 'PostgreSQL docs: Constraints', url: 'https://www.postgresql.org/docs/current/ddl-constraints.html', supports: 'A CHECK constraint cannot reference rows other than the one being checked.' },
   ],
   resources: [
     { title: 'Strategy pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring Guru', why: 'The pattern behind the equal, exact and percentage splits.', free: true },

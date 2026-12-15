@@ -31,7 +31,7 @@ SDH.addTopic({
           ["Functional", "Partial fills, and execution reports to both sides for every state change", "A 1,000-share order may fill in ten pieces"],
           ["Functional", "Pre-trade risk checks: sufficient funds or holdings, position and order size limits, price collars", "A single bad order can move the market"],
           ["Functional", "Publish market data: trades, top of book and depth, with sequence numbers", "Every participant needs the same view"],
-          ["Functional", "Recover without losing or altering any acknowledged order or trade", "Regulatory and financial integrity"],
+          ["Functional", "Recover without losing or altering any acknowledged order or trade (after any single machine failure in the primary site)", "Regulatory and financial integrity"],
           ["Non-functional", "Median order-to-ack latency in the tens of microseconds inside the exchange, p99 under 1 ms", "The product competes on latency"],
           ["Non-functional", "Throughput: 500k inbound messages/s at peak across all symbols", "Sizing"],
           ["Non-functional", "Determinism: same input sequence produces identical output", "Replay, audit, hot standby"],
@@ -109,7 +109,7 @@ SDH.addTopic({
   "leaves_qty": 700, "cum_qty": 300, "trade_id": 5512, "exch_seq": 991100232 }
 { "msg": "Reject", "client_order_id": "BRK7-000393", "reason": "PRICE_COLLAR" }` },
         { t: "list", ordered: false, items: [
-          "**Idempotency**: `(session, client_order_id)` is unique for the day. A client that reconnects after a timeout resends the same id; the gateway or engine recognises it and returns the original outcome instead of creating a second order ([[idempotency-exactly-once]]). Prices are integers in ticks internally, never floating point.",
+          "**Idempotency**: `(session, client_order_id)` is unique for the day. A client that reconnects after a timeout resends the same id; the gateway or engine recognises it and returns the original outcome instead of creating a second order ([[idempotency-exactly-once]]). Check for the duplicate before risk reserves anything; the engine's own record, rebuilt by replay, has the final say, and a rejected duplicate releases any reservation. Prices are integers in ticks internally, never floating point.",
           "**Sequence numbers both ways**: each session numbers its messages; after a reconnect, the client asks for a resend from the last number it saw. This is how FIX sessions recover.",
           "**Acks mean sequenced and durable**, not merely received: the ack is sent only after the order is in the replicated journal."
         ] },
@@ -136,7 +136,7 @@ Recovery:  client buffers increments, requests snapshot, discards increments wit
           { name: "Array indexed by price in ticks", pros: ["O(1) access to any level; contiguous memory, cache friendly", "No allocation per level"], cons: ["Needs a bounded price range (price collars give one); wastes space for wide, sparse books", "Finding the next best level after the best empties requires a scan (cheap in practice; a bitmap helps)"], useWhen: "Low latency venues with tick-bounded prices. Our choice." },
           { name: "Heap (priority queue) of orders", pros: ["Easy to get the best order"], cons: ["Cancel by id is O(n) or needs lazy deletion that bloats", "No efficient depth view per price"], useWhen: "Avoid. It is the common beginner answer." }
         ] },
-        { t: "p", text: "Inside a level, use an **intrusive doubly linked list** of order objects (FIFO: append at tail, match from head), and keep a hash map `order_id -> order node` so **cancel is O(1)**: look up, unlink, adjust the level total. Most orders in real markets are cancelled, not filled, so cancel performance matters as much as matching." },
+        { t: "p", text: "Inside a level, use an **intrusive doubly linked list** of order objects (FIFO: append at tail, match from head), and keep a hash map `order_id -> order node` so **cancel is O(1)**: look up, unlink, adjust the level total. In US equity markets far more displayed orders are cancelled than executed, so cancel performance matters as much as matching." },
         { t: "code", lang: "java", code: `final class Order {
     long id; long account; int qtyLeft; int priceTicks; boolean buy;
     Order prev, next;              // position inside its price level (FIFO)
@@ -285,8 +285,8 @@ void onBuy(Order in, Book book, Out out) {
         { t: "list", ordered: false, items: [
           "**Market orders** are dangerous in a thin book, so convert them into limit orders at a protective collar (for example a few percent from the last trade).",
           "**Modify**: increasing quantity or changing price loses time priority (cancel plus new); decreasing quantity usually keeps it. State the rule; it affects fairness.",
-          "**Self-trade prevention**: if the incoming order would match the same account or firm, cancel one side. Wash trades are illegal in many markets.",
-          "**Halts and collars** are sequenced events: once halted, new orders are rejected and cancels are still allowed."
+          "**Self-trade prevention**: if the incoming order would match the same account or firm, cancel one side. Trading with yourself can be an unlawful wash sale (US commodity law, for example, bans wash sales).",
+          "**Halts and collars** are sequenced events: in our design, once halted, new orders are rejected and cancels are still allowed."
         ] },
         { t: "callout", kind: "warn", title: "Determinism killers", text: "Reading the system clock, iterating an unordered hash map to decide priority, using floating point prices, or calling an external service from inside the engine all make replay diverge. Timestamps come from the sequencer in the event; prices are integer ticks; any iteration that affects output uses ordered structures." }
       ]
@@ -300,17 +300,17 @@ void onBuy(Order in, Book book, Out out) {
         { t: "p", text: "The sequencer is a process per shard that receives accepted messages from gateways, stamps each with a monotonically increasing `exch_seq` and a timestamp, appends it to the journal and forwards it. It is a serialisation point by design: **the order it chooses is the order of the market**. Keep it minimal so it is fast and hard to break, and ensure only one is active per shard with an epoch number for fencing ([[distributed-locks]], [[leader-election]])." },
         { t: "h", text: "Making the journal durable fast" },
         { t: "compare", title: "When is an order safe to act on?", items: [
-          { name: "fsync to local disk before processing", pros: ["Survives a process or power failure on that box"], cons: ["An fsync costs from tens of microseconds on NVMe with power-loss protection to milliseconds on ordinary disks, per message unless grouped", "Still lost if the machine is destroyed"], useWhen: "Low-volume systems with group commit." },
-          { name: "Replicate to another machine's memory, then act (chosen)", pros: ["A round trip over a fast local network costs about 5-20 microseconds with kernel bypass", "Survives single machine failure", "Disk persistence happens asynchronously"], cons: ["A simultaneous loss of both machines' power can lose the unflushed tail; use separate power and racks", "Needs a protocol for which replica is authoritative on failover"], useWhen: "Low-latency venues." },
-          { name: "Consensus (Raft) across three nodes", pros: ["Well-defined leader election and no split brain; tolerates one failure"], cons: ["Each commit waits for a majority round trip; typical implementations cost tens of microseconds or more", "Implementation complexity on the hot path"], useWhen: "A strong choice when you can afford the extra microseconds; see [[consensus-raft-paxos]]." }
+          { name: "fsync to local disk before processing", pros: ["Survives a process or power failure on that box"], cons: ["Adds a disk flush to every message unless writes are grouped; we plan on tens of microseconds on a fast NVMe drive and milliseconds on a slow disk (measure your own hardware)", "Still lost if the machine is destroyed"], useWhen: "Low-volume systems with group commit." },
+          { name: "Replicate to another machine's memory, then act (chosen)", pros: ["We budget about 5-20 microseconds for the round trip on a local network with kernel bypass (a planning assumption)", "Survives single machine failure", "Disk persistence happens asynchronously"], cons: ["A simultaneous loss of both machines' power can lose the unflushed tail; use separate power and racks", "Needs a protocol for which replica is authoritative on failover", "If the replica is unreachable, stop accepting orders or bring in another replica; never acknowledge with a single copy"], useWhen: "Low-latency venues." },
+          { name: "Consensus (Raft) across three nodes", pros: ["Well-defined leader election and no split brain; tolerates one failure"], cons: ["Each commit waits for a majority round trip; we would expect tens of microseconds or more", "Implementation complexity on the hot path"], useWhen: "A strong choice when you can afford the extra microseconds; see [[consensus-raft-paxos]]." }
         ] },
         { t: "p", text: "Several real systems use purpose-built low-latency messaging for this (Aeron is one open-source example, including a clustered Raft mode). The interview point is the principle: **an order is acknowledged only after a second machine has it**." },
         { t: "h", text: "Replay, snapshots and hot standby" },
         { t: "list", ordered: false, items: [
-          "**Replay**: restart from an empty book, apply journal events in order. At a few million events per second of replay speed, a full day of about 1e9 events would take several minutes, so also take **snapshots** (book plus risk state plus last applied seq) every few minutes. Recovery = load latest snapshot, replay the tail.",
+          "**Replay**: restart from an empty book, apply journal events in order. Assuming replay runs at a few million events per second, a full day of about 1e9 events would take several minutes, so also take **snapshots** (book plus risk state plus last applied seq) every few minutes. Recovery = load latest snapshot, replay the tail.",
           "**Hot standby**: a second engine applies the same events continuously and suppresses its outputs. Compare state hashes periodically to prove they agree. Promotion is sub-second.",
           "**Outputs after failover**: the new primary must not skip or duplicate reports. One input can produce several outputs, so identify each output by `(input exch_seq, index within that input)`, which a deterministic engine reproduces exactly. Keep the last published position, republish from there, and let consumers deduplicate on that pair. (Each market data feed also carries its own gap-free message number, derived inside the same deterministic state, for gap detection.) That is at-least-once delivery with idempotent consumers ([[delivery-semantics]]).",
-          "**Fencing**: an old primary that was merely paused (GC, kernel stall) must not keep publishing. Epoch numbers checked by gateways and publishers discard its messages."
+          "**Fencing**: an old primary that was merely paused (GC, kernel stall) must not keep publishing. Epoch numbers checked by gateways and publishers discard its messages. The journal replica must also refuse appends that carry an old epoch, and the promotion decision needs a third party (a small consensus-backed coordinator), because two machines alone cannot tell a dead peer from a broken link."
         ] },
         { t: "p", text: "**Deploying a new engine version** is itself a determinism hazard: replaying yesterday's journal with today's code must give yesterday's trades, or your audit trail lies. Gate logic changes behind versioned rules that activate at a specific sequence number, and replay-test new builds against recorded days before release ([[deployment-strategies]])." },
         { t: "h", text: "What we deliberately do not do" },
@@ -325,7 +325,7 @@ void onBuy(Order in, Book book, Out out) {
         { t: "steps", items: [
           { title: "Remove work from the path", text: "No database, no synchronous logging, no JSON parsing, no TLS termination in the engine. Do it in the gateway or afterwards." },
           { title: "Pin and isolate", text: "Dedicate CPU cores to the sequencer and engine, avoid context switches, keep data in cache, use huge pages; busy-poll the network card instead of sleeping." },
-          { title: "Bypass the kernel where it matters", text: "Kernel-bypass networking cuts the network stack's overhead from tens of microseconds to a few." },
+          { title: "Bypass the kernel where it matters", text: "Kernel-bypass networking skips most of the operating system's network stack; we budget a few microseconds of overhead instead of tens (measure it)." },
           { title: "Avoid allocation and GC pauses", text: "Pre-allocate and pool objects (or write in C++/Rust). A 50 ms garbage-collection pause is a market outage in slow motion." },
           { title: "Mechanical sympathy", text: "The LMAX Disruptor pattern passes messages between stages through a preallocated ring buffer with single-writer sequence counters, avoiding locks and false sharing. LMAX reported millions of orders per second on a single business logic thread, the point being that one well-designed thread is enough." }
         ] },
@@ -346,7 +346,7 @@ void onBuy(Order in, Book book, Out out) {
         { t: "h", text: "Fairness" },
         { t: "list", ordered: false, items: [
           "**First come, first served at the sequencer**, with gateways designed so no gateway is systematically faster (load clients fairly, do not queue some behind batch work).",
-          "**Physical equalisation**: venues offering colocation give participants equal-length network paths, so nobody wins by cable length.",
+          "**Physical equalisation**: some venues that offer colocation use equal-length cabling to the matching engine, so nobody wins by cable length.",
           "**Publish market data only after the engine has processed and the data is durable**, and to all subscribers simultaneously.",
           "**Order rate limits** per session protect the venue and keep one participant from crowding the gateway ([[rate-limiting-algorithms]])."
         ] },
@@ -397,7 +397,7 @@ void onBuy(Order in, Book book, Out out) {
       title: "Follow-up questions interviewers ask",
       blocks: [
         { t: "h", text: "1. Why not just use Kafka as the order log?" },
-        { t: "p", text: "Kafka gives an ordered, replicated log, which is the right concept, but its latency is in milliseconds with `acks=all`, far above a tens-of-microseconds budget. Use a specialised in-memory replicated log on the hot path, then feed Kafka asynchronously for downstream systems (reporting, clearing, analytics) where milliseconds are fine." },
+        { t: "p", text: "Kafka gives an ordered, replicated log, which is the right concept, but it is a general-purpose batched, disk-backed log, and we do not expect `acks=all` writes to fit a tens-of-microseconds budget. Use a specialised in-memory replicated log on the hot path, then feed Kafka asynchronously for downstream systems (reporting, clearing, analytics) where milliseconds are fine." },
         { t: "h", text: "2. How do you guarantee the two sides of a trade are both updated?" },
         { t: "p", text: "Within the engine a match is a single step in a single thread, so both sides update atomically in memory, and the trade is one output event carrying both order ids. Downstream (positions, balances) consume that one event idempotently by trade id. There is no distributed transaction between buyer and seller on the hot path." },
         { t: "h", text: "3. A client sends an order, the network drops, and they resend. What happens?" },
@@ -429,7 +429,7 @@ void onBuy(Order in, Book book, Out out) {
           "Synchronous database writes inside the matching loop.",
           "Engine reads the clock or external services while matching.",
           "No idempotency for resent orders.",
-          "Ignoring that most orders are cancelled, not filled."
+          "Ignoring that cancels far outnumber fills."
         ] },
         { t: "callout", kind: "sde2", title: "The 60-second pitch", text: "'Gateways authenticate and parse orders, a risk engine reserves exposure by account, and a per-shard sequencer numbers each message and replicates it to a journal before anything acts. A single-threaded in-memory engine per symbol group matches with price levels in a tick array, FIFO lists per level and an id map for O(1) cancel. Because it is deterministic, a hot standby consumes the same journal and takes over with fencing; recovery is snapshot plus replay. Outputs go to execution reports, multicast market data with sequence numbers and snapshots, and trade capture feeding clearing. Scale by symbol, never split a book, and halt rather than diverge.'" }
       ]
@@ -474,8 +474,20 @@ void onBuy(Order in, Book book, Out out) {
   resources: [
     { title: "The LMAX Architecture", url: "https://martinfowler.com/articles/lmax.html", type: "article", author: "Martin Fowler", why: "A real exchange built as a single-threaded in-memory business logic processor with an event-sourced journal; read this first.", free: true },
     { title: "LMAX Disruptor", url: "https://lmax-exchange.github.io/disruptor/", type: "docs", author: "LMAX Exchange", why: "The ring-buffer pattern for passing messages between stages with low latency and why locks and false sharing cost so much.", free: true },
-    { title: "Aeron", url: "https://github.com/real-logic/aeron", type: "repo", author: "Real Logic", why: "Open-source low-latency messaging with an archive and a clustered Raft mode used to build sequencer-style systems.", free: true },
+    { title: "Aeron", url: "https://github.com/aeron-io/aeron", type: "repo", author: "Real Logic", why: "Open-source low-latency messaging with an archive and a clustered Raft mode used to build sequencer-style systems.", free: true },
     { title: "How to Build a Fast Limit Order Book", url: "https://web.archive.org/web/20110314134116/http://howtohft.wordpress.com/2011/02/15/how-to-build-a-fast-limit-order-book/", type: "article", author: "WK Selph (archived)", why: "A concrete discussion of order book data structures and the cost of each operation.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "The LMAX Architecture (Martin Fowler)", url: "https://martinfowler.com/articles/lmax.html", supports: "Single-threaded in-memory business logic processor at 6 million orders per second, event replay with snapshots, replicas, Disruptor ring buffer" },
+    { title: "Aeron", url: "https://github.com/aeron-io/aeron", supports: "Open-source low-latency UDP transport with an archive and a Raft-based cluster" },
+    { title: "FIX Session Layer specification", url: "https://www.fixtrading.org/wp-content/uploads/download-manager-files/FIX_Session_Layer_June_2020.pdf", supports: "Per-message sequence numbers, gap detection and resend requests" },
+    { title: "Nasdaq MoldUDP64 protocol", url: "https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/moldudp64.pdf", supports: "Market data over UDP multicast with sequence numbers and re-request servers" },
+    { title: "CME Globex supported matching algorithms", url: "https://cmegroupclientsite.atlassian.net/wiki/spaces/EPICSANDBOX/pages/457218479/Supported+Matching+Algorithms", supports: "Price-time (FIFO) priority, loss of priority on price change or size increase, pro-rata matching" },
+    { title: "SR-NASDAQ-2017-031 rule text (opening cross)", url: "https://www.sec.gov/file/exhibit-5-4415", supports: "Auction price maximises executed shares, then minimises imbalance" },
+    { title: "SEC T+1 settlement FAQ", url: "https://www.sec.gov/exams/educationhelpguidesfaqs/t1-faq", supports: "US T+1 compliance date of May 28, 2024" },
+    { title: "DTCC: Continuous Net Settlement", url: "https://www.dtcc.com/clearing-and-settlement-services/equities-clearing-services/cns", supports: "NSCC acts as central counterparty through novation and nets obligations" },
+    { title: "SEC data highlight on order cancellations", url: "https://sec.gov/marketstructure/research/highlight-2014-03.html", supports: "Roughly 20 displayed orders cancelled per order executed in US equities (2012-2013 data)" }
+  ]
 });

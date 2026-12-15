@@ -14,9 +14,9 @@
   if (g.matchMedia) g.matchMedia('(prefers-color-scheme: light)').addEventListener && g.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (Store.state.settings.theme === 'system') SDH.applySettings(); });
 
   /* ---- shell ---- */
-  const NAV = [['/', 'Home', 'home'], ['/tracks', 'Tracks', 'tracks'], ['/paths', 'Study paths', 'map'], ['/flashcards', 'Flashcards', 'cards'], ['/progress', 'Progress', 'chart'], ['/library', 'Library', 'book'], ['/glossary', 'Glossary', 'az'], ['/viz', 'Visualizations', 'viz'], ['/settings', 'Settings', 'gear']];
+  const NAV = [['/', 'Home', 'home'], ['/tracks', 'Tracks', 'tracks'], ['/paths', 'Study paths', 'map'], ['/practice', 'Practice', 'clock'], ['/asked', 'Asked in interviews', 'search'], ['/flashcards', 'Flashcards', 'cards'], ['/progress', 'Progress', 'chart'], ['/library', 'Library', 'book'], ['/glossary', 'Glossary', 'az'], ['/viz', 'Visualizations', 'viz'], ['/settings', 'Settings', 'gear']];
   const SECONDARY = '/library'; // first of the quieter reference links
-  const inTracks = cur => !!cur && ['tracks', 'track', 'topic'].includes(cur.name);
+  const inTracks = cur => !!cur && ['tracks', 'track'].includes(cur.name);
   function buildTopbar() {
     const tb = document.getElementById('topbar'); tb.textContent = '';
     const menu = h('button', { type: 'button', class: 'icon-btn menu-btn', id: 'menu-btn', 'aria-label': 'Open navigation', 'aria-controls': 'sidebar', 'aria-expanded': 'false' }, ui.icon('menu', 22));

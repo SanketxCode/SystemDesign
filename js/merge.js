@@ -33,6 +33,10 @@
       const a = local.notes[k], b = remote.notes[k];
       if (a && b && a !== b) out.notes[k] = a.includes(b) ? a : b.includes(a) ? b : a + '\n\n--- from another device ---\n' + b;
     }
+    for (const k of Object.keys(out.practice)) {          // one attempt is one unit: keep the latest edit whole
+      const a = local.practice[k], b = remote.practice[k];
+      if (a && b) out.practice[k] = b.at > a.at ? b : a;
+    }
     out.settings = Object.assign({}, local.settings, { startedAt: min(local.settings.startedAt, remote.settings.startedAt) });
     for (const k of Object.keys(out.paths.started)) out.paths.started[k] = min(local.paths.started[k], remote.paths.started[k]);
     out.lastTopic = local.lastTopic || remote.lastTopic;

@@ -32346,9 +32346,9 @@ svc.place(testOrder);` },
     { front: 'When is SOLID over-engineering?', back: 'Interfaces with one implementation and no test need, splitting cohesive code into tiny classes, abstracting stable JDK types, guessing axes of change nobody has asked for.' }
   ],
   resources: [
-    { title: 'Uncle Bob: The Single Responsibility Principle', url: 'https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html', type: 'article', author: 'Robert C. Martin', why: 'The author\'s own clarification that SRP is about actors and reasons to change, not tiny classes.', free: true },
     { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Patterns are how OCP, DIP and ISP are usually realised; each page has Java examples and a relationship section.', free: true },
     { title: 'Refactoring.Guru: Code smells', url: 'https://refactoring.guru/refactoring/smells', type: 'article', author: 'Refactoring.Guru', why: 'Learn to spot the smells (switch statements, refused bequest) that point to each violated principle.', free: true },
+    { title: 'Uncle Bob: The Single Responsibility Principle', url: 'https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html', type: 'article', author: 'Robert C. Martin', why: 'The author\'s own clarification that SRP is about actors and reasons to change, not tiny classes.', free: true },
     { title: 'Java tutorial: Interfaces and inheritance', url: 'https://docs.oracle.com/javase/tutorial/java/IandI/index.html', type: 'docs', author: 'Oracle', why: 'Official reference for interfaces, default methods and inheritance semantics used in the examples.', free: true }
   ]
 });
@@ -34149,7 +34149,7 @@ int result = eval(new Add(new Num(2), new Mul(new Num(3), new Num(4))));   // 14
     { title: 'Refactoring.Guru: Observer', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'Publisher/subscriber structure with Java code and notes on pros and cons.', free: true },
     { title: 'Refactoring.Guru: State', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring.Guru', why: 'Finite-state-machine view with a Java example of a media player.', free: true },
     { title: 'Refactoring.Guru: Command', url: 'https://refactoring.guru/design-patterns/command', type: 'article', author: 'Refactoring.Guru', why: 'Undo/redo and queueing with Java code and relationships to Memento and Chain.', free: true },
-    { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Chain of Responsibility, Template Method, Iterator, Mediator and Visitor pages with Java code.', free: true }
+    { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Chain of Responsibility, Template Method, Iterator, Mediator and Visitor pages with Java code.', free: true },
   ]
 });
 
@@ -34608,11 +34608,11 @@ public class Room {
     { front: 'Entity versus value object', back: 'Entity has identity and lifecycle (Booking). Value object is immutable and compared by value (TimeSlot, Money).' }
   ],
   resources: [
+    { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Class diagrams for every pattern, a good place to practise reading UML.', free: true },
     { title: 'UML Class Diagrams (overview)', url: 'https://www.uml-diagrams.org/class-diagrams-overview.html', type: 'article', author: 'uml-diagrams.org', why: 'Complete reference for class diagram notation and relationships; use it to check arrow shapes.', free: true },
     { title: 'Martin Fowler: UML Mode', url: 'https://martinfowler.com/bliki/UmlMode.html', type: 'article', author: 'Martin Fowler', why: 'Sketch versus blueprint versus programming language: how much UML is worth drawing.', free: true },
     { title: 'UML Distilled', url: 'https://martinfowler.com/books/uml.html', type: 'book', author: 'Martin Fowler', why: 'Short, pragmatic book covering the 20 percent of UML that people actually use.', free: false },
     { title: 'Mermaid diagramming syntax', url: 'https://mermaid.js.org', type: 'tool', author: 'Mermaid', why: 'Text-to-diagram tool for class, sequence and state diagrams you can keep next to code.', free: true },
-    { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Class diagrams for every pattern, a good place to practise reading UML.', free: true }
   ]
 });
 
@@ -35283,10 +35283,10 @@ public class ParkingFloor {
     { front: 'Single-JVM locks versus multiple servers', back: 'synchronized and ReentrantLock only protect within one process; across instances use database constraints, optimistic versioning or distributed locks.' }
   ],
   resources: [
+    { title: 'Refactoring.Guru: Singleton (thread-safe implementation)', url: 'https://refactoring.guru/design-patterns/singleton', type: 'article', author: 'Refactoring.Guru', why: 'A concrete applied case of locking and double-checked initialisation in Java.', free: true },
     { title: 'Oracle Java Tutorials: Concurrency', url: 'https://docs.oracle.com/javase/tutorial/essential/concurrency/', type: 'docs', author: 'Oracle', why: 'Official walk-through of threads, synchronization, liveness, immutable objects and high-level concurrency utilities.', free: true },
     { title: 'java.util.concurrent package summary', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/package-summary.html', type: 'docs', author: 'Oracle', why: 'Reference for executors, queues, concurrent collections and atomics with the memory consistency guarantees.', free: true },
     { title: 'Java Concurrency in Practice', url: 'https://jcip.net/', type: 'book', author: 'Brian Goetz, Tim Peierls et al.', why: 'The standard text on thread safety, the Java memory model, safe publication and designing concurrent classes.', free: false },
-    { title: 'Refactoring.Guru: Singleton (thread-safe implementation)', url: 'https://refactoring.guru/design-patterns/singleton', type: 'article', author: 'Refactoring.Guru', why: 'A concrete applied case of locking and double-checked initialisation in Java.', free: true }
   ]
 });
 
@@ -35788,8 +35788,8 @@ void neverExceedsMaxUsesUnderContention() throws Exception {
     { front: 'What to say if the interviewer says "you decide"?', back: 'State the simplest sensible assumption aloud (for example single JVM, in-memory, integer paise) and note where it could change.' }
   ],
   resources: [
-    { title: 'Hello Interview: Low-Level Design in a Hurry', url: 'https://www.hellointerview.com/learn/low-level-design/in-a-hurry/introduction', type: 'article', author: 'Hello Interview', why: 'A practitioner delivery framework for LLD rounds; compare its steps with the eight here and keep what suits you.', free: true },
     { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Quick reference to confirm which pattern fits a smell and to recall class structure under time pressure.', free: true },
+    { title: 'Hello Interview: Low-Level Design in a Hurry', url: 'https://www.hellointerview.com/learn/low-level-design/in-a-hurry/introduction', type: 'article', author: 'Hello Interview', why: 'A practitioner delivery framework for LLD rounds; compare its steps with the eight here and keep what suits you.', free: true },
     { title: 'Uncle Bob: The Single Responsibility Principle', url: 'https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html', type: 'article', author: 'Robert C. Martin', why: 'Use it as the review lens when you check your class diagram for god classes.', free: true },
     { title: 'Java Concurrency in Practice', url: 'https://jcip.net/', type: 'book', author: 'Brian Goetz et al.', why: 'Reference for the concurrency step: thread safety, immutability and safe publication.', free: false }
   ]
@@ -35830,7 +35830,7 @@ SDH.addTopic({
         { t: 'h', text: 'Clarifying questions to ask' },
         { t: 'list', ordered: false, items: [
           "How many floors and entrances? (Assume N floors, several gates; each gate can be used concurrently.)",
-          "Which vehicle types, and which spot types? Can a motorcycle use a car spot? Can a car use a large spot when regular spots are full? (Assume: motorcycle, car, truck; compact, regular, large spots; a vehicle may use a bigger spot but we prefer the tightest fit.)",
+          "Which vehicle types, and which spot types? Can a motorcycle use a car spot? Can a car use a large spot when regular spots are full? (Assume: motorcycle, car, truck; compact, regular, large spots, where compact means a motorcycle-sized bay; a vehicle may use a bigger spot but we prefer the tightest fit.)",
           "How is the spot chosen? Nearest to the entrance, lowest floor, or first free? (Assume nearest, behind a strategy so it can change.)",
           "How is the fee computed? Hourly, flat, per vehicle type, free grace period? (Assume hourly rate per vehicle type, rounded up, minimum one hour, replaceable.)",
           "Payment methods: cash, card, UPI? Is payment at the exit gate or at a kiosk? (Assume exit gate, pluggable processor.)",
@@ -35863,7 +35863,7 @@ SDH.addTopic({
         { t: 'p', text: "The reliable technique ([[uml-and-modeling]]) is to underline **nouns** (candidate classes or fields) and **verbs** (candidate methods) in the requirements, then decide what each noun really is: an entity with identity and behaviour, a value, an enum for a closed set, or an interface for a rule that varies." },
         { t: 'table', head: ['Noun / verb', 'Becomes', 'Why'], rows: [
           ['Vehicle (motorcycle, car, truck)', '`record Vehicle(plate, type)` + `enum VehicleType`', 'The type set is closed and carries no behaviour of its own, so an enum plus a value record beats a class hierarchy. Subclasses `Car extends Vehicle` would only add a constant.'],
-          ['Spot size (compact, regular, large)', '`enum SpotType` with `fits(VehicleType)`', 'The compatibility rule lives next to the data it describes, so adding a type means editing one enum and nothing else.'],
+          ['Spot size (compact, regular, large)', '`enum SpotType` with `fits(VehicleType)`', 'The compatibility rule lives next to the data it describes, so it is changed in one place.'],
           ['Parking spot', '`class ParkingSpot`', 'Has identity (id, floor), mutable state (taken) and one operation that must be atomic: `tryOccupy()`.'],
           ['Floor', '`class ParkingFloor`', 'Groups spots in order of distance from the entrance. Owns no business rules.'],
           ['Ticket', '`record Ticket`', 'Immutable proof of entry: id, vehicle, spot, entry time. Immutability makes it safe to share across threads.'],
@@ -35939,7 +35939,7 @@ SDH.addTopic({
           ['Strategy: `PricingStrategy`', "Fees differ by vehicle type, time of day, weekend, passes. Pricing is the most frequently changing business rule.", "`if (vehicle is truck) ... else if` in `exit()`: this is exactly the scattered-rule smell from [[oop-principles]]. Each rule lives in one class instead."],
           ['Decorator: `GracePeriodPricing`', "'First 15 minutes free' wraps any pricing without touching it. Rules compose: grace over weekend over hourly.", "A boolean flag `hasGracePeriod` in `HourlyPricing`: the class grows a flag per rule and the combinations explode."],
           ['Value objects (records) + enums', 'Tickets, vehicles and receipts are immutable facts. Types are a closed set.', "Class hierarchy `Car extends Vehicle`: adds boilerplate and no behaviour. Mutable tickets: need locking for no gain."],
-          ['Dependency injection', "Time (`Supplier<LocalDateTime>`), strategies and payment are passed in so tests can control them.", "`LocalDateTime.now()` inside the service: untestable without sleeping, and a hidden dependency."]
+          ['Dependency injection', "Time (`Supplier<Instant>`), strategies and payment are passed in so tests can control them.", "`Instant.now()` inside the service: untestable without sleeping, and a hidden dependency."]
         ], caption: 'Each pattern is justified by a concrete change request, not by the pattern name.' },
         { t: 'callout', kind: 'warn', title: 'Singleton trap', text: "Many tutorials make `ParkingLot` a Singleton. Resist it: a global makes tests share state and forbids two lots in one process (two branches, or two test cases). Create one instance in `main` and pass it around. If asked, say 'the application needs one lot object, which is different from the class enforcing it'." }
       ]
@@ -35952,7 +35952,7 @@ SDH.addTopic({
         { t: 'code', lang: 'java', caption: '1. Model: enums, records and the atomic spot',
           code: `import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -35963,7 +35963,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 enum VehicleType { MOTORCYCLE, CAR, TRUCK }
 
@@ -35974,7 +35973,7 @@ enum SpotType {
     boolean fits(VehicleType v) {
         return switch (v) {
             case MOTORCYCLE -> true;
-            case CAR -> this != COMPACT;
+            case CAR -> this == REGULAR || this == LARGE;   // a new spot type takes no cars until listed
             case TRUCK -> this == LARGE;
         };
     }
@@ -35982,7 +35981,8 @@ enum SpotType {
 
 record Vehicle(String plate, VehicleType type) {}
 
-record Ticket(String id, Vehicle vehicle, ParkingSpot spot, LocalDateTime entryTime) {}
+// Instant, not LocalDateTime: wall-clock arithmetic is wrong across a daylight-saving change
+record Ticket(String id, Vehicle vehicle, ParkingSpot spot, Instant entryTime) {}
 
 record Receipt(String ticketId, Duration parked, BigDecimal amount) {}
 
@@ -36048,19 +36048,24 @@ class NearestEntryStrategy implements SpotAllocationStrategy {
 }
 
 interface PricingStrategy {
-    BigDecimal fee(Vehicle vehicle, Duration parked);
+    BigDecimal fee(Vehicle vehicle, Instant entry, Instant exit); // timestamps allow time-of-day rules
 }
 
 class HourlyPricing implements PricingStrategy {
     private final Map<VehicleType, BigDecimal> ratePerHour;
 
     HourlyPricing(Map<VehicleType, BigDecimal> ratePerHour) {
-        this.ratePerHour = new EnumMap<>(ratePerHour);
+        this.ratePerHour = new EnumMap<>(VehicleType.class);
+        this.ratePerHour.putAll(ratePerHour);
+        if (this.ratePerHour.size() != VehicleType.values().length) {   // fail at startup, not at an exit gate
+            throw new IllegalArgumentException("every vehicle type needs a rate");
+        }
     }
 
     @Override
-    public BigDecimal fee(Vehicle vehicle, Duration parked) {
-        long hours = Math.max(1, (parked.toMinutes() + 59) / 60); // round up, minimum one hour
+    public BigDecimal fee(Vehicle vehicle, Instant entry, Instant exit) {
+        long millis = Duration.between(entry, exit).toMillis();
+        long hours = Math.max(1, (millis + 3_599_999) / 3_600_000); // round up, minimum one hour
         return ratePerHour.get(vehicle.type()).multiply(BigDecimal.valueOf(hours));
     }
 }
@@ -36076,8 +36081,9 @@ class GracePeriodPricing implements PricingStrategy {
     }
 
     @Override
-    public BigDecimal fee(Vehicle vehicle, Duration parked) {
-        return parked.compareTo(grace) <= 0 ? BigDecimal.ZERO : delegate.fee(vehicle, parked);
+    public BigDecimal fee(Vehicle vehicle, Instant entry, Instant exit) {
+        return Duration.between(entry, exit).compareTo(grace) <= 0
+                ? BigDecimal.ZERO : delegate.fee(vehicle, entry, exit);
     }
 }
 
@@ -36099,13 +36105,13 @@ class CardPayment implements PaymentProcessor {
     private final List<ParkingFloor> floors;
     private final SpotAllocationStrategy allocator;
     private final PricingStrategy pricing;
-    private final Supplier<LocalDateTime> clock;
+    private final Supplier<Instant> clock;
     private final Map<String, Ticket> activeTickets = new ConcurrentHashMap<>();
     private final Set<String> platesInside = ConcurrentHashMap.newKeySet();
     private final AtomicLong ticketSeq = new AtomicLong(1000);
 
     ParkingLot(List<ParkingFloor> floors, SpotAllocationStrategy allocator,
-               PricingStrategy pricing, Supplier<LocalDateTime> clock) {
+               PricingStrategy pricing, Supplier<Instant> clock) {
         this.floors = List.copyOf(floors);
         this.allocator = allocator;
         this.pricing = pricing;
@@ -36136,23 +36142,32 @@ class CardPayment implements PaymentProcessor {
         if (ticket == null) {
             throw new IllegalArgumentException("Unknown or already used ticket: " + ticketId);
         }
-        Duration parked = Duration.between(ticket.entryTime(), clock.get());
-        BigDecimal fee = pricing.fee(ticket.vehicle(), parked);
-        if (!payer.charge(ticket.id(), fee)) {
-            activeTickets.put(ticket.id(), ticket); // payment failed: ticket stays valid
-            throw new IllegalStateException("Payment failed for " + ticketId);
+        boolean paid = false;
+        try {
+            Instant now = clock.get();
+            BigDecimal fee = pricing.fee(ticket.vehicle(), ticket.entryTime(), now);
+            if (!payer.charge(ticket.id(), fee)) {   // ticket id doubles as the idempotency key
+                throw new IllegalStateException("Payment failed for " + ticketId);
+            }
+            paid = true;
+            ticket.spot().release();
+            platesInside.remove(ticket.vehicle().plate());
+            return new Receipt(ticket.id(), Duration.between(ticket.entryTime(), now), fee);
+        } finally {
+            // declined OR thrown (gateway timeout, pricing bug): the car is still parked
+            if (!paid) activeTickets.put(ticket.id(), ticket);
         }
-        ticket.spot().release();
-        platesInside.remove(ticket.vehicle().plate());
-        return new Receipt(ticket.id(), parked, fee);
     }
 
     Map<SpotType, Long> availability() {
-        return floors.stream()
-                .flatMap(f -> f.spots().stream())
-                .filter(ParkingSpot::isFree)
-                .collect(Collectors.groupingBy(ParkingSpot::type,
-                        () -> new EnumMap<>(SpotType.class), Collectors.counting()));
+        Map<SpotType, Long> free = new EnumMap<>(SpotType.class);
+        for (SpotType t : SpotType.values()) free.put(t, 0L);   // the display must show "0", not omit it
+        for (ParkingFloor floor : floors) {
+            for (ParkingSpot spot : floor.spots()) {
+                if (spot.isFree()) free.merge(spot.type(), 1L, Long::sum);
+            }
+        }
+        return free;
     }
 }`
         },
@@ -36166,7 +36181,7 @@ class CardPayment implements PaymentProcessor {
                 new ParkingSpot("F1-R1", 1, SpotType.REGULAR),
                 new ParkingSpot("F1-L1", 1, SpotType.LARGE)));
 
-        LocalDateTime[] now = { LocalDateTime.of(2025, 1, 6, 9, 0) }; // test-controlled time
+        Instant[] now = { Instant.parse("2025-01-06T09:00:00Z") }; // test-controlled time
         PricingStrategy pricing = new GracePeriodPricing(new HourlyPricing(Map.of(
                 VehicleType.MOTORCYCLE, new BigDecimal("10"),
                 VehicleType.CAR, new BigDecimal("40"),
@@ -36189,7 +36204,7 @@ class CardPayment implements PaymentProcessor {
             System.out.println("refused: " + e.getMessage());
         }
 
-        now[0] = now[0].plusMinutes(130); // 2h10m later -> 3 billable hours
+        now[0] = now[0].plus(Duration.ofMinutes(130)); // 2h10m later -> 3 billable hours
         Receipt r = lot.exit(car.id(), new CardPayment());
         System.out.println("receipt: " + r);
         try {
@@ -36205,12 +36220,12 @@ class CardPayment implements PaymentProcessor {
 bike -> G-C1
 car -> G-R1
 truck -> F1-L1
-free: {REGULAR=1}
+free: {COMPACT=0, REGULAR=1, LARGE=0}
 refused: No free spot for TRUCK
   card charged 120 for T1002
 receipt: Receipt[ticketId=T1002, parked=PT2H10M, amount=120]
 second exit: Unknown or already used ticket: T1002
-free: {REGULAR=2}
+free: {COMPACT=0, REGULAR=2, LARGE=0}
 */`
         },
         { t: 'callout', kind: 'note', title: 'Why allocation is not under one big lock', text: "A global `synchronized` on `enter()` would be correct and trivially simple, and for a single lot with a few gates it is even acceptable. The lock-free claim shown here scales better and, more importantly, teaches the pattern interviewers want: **find candidates without holding a lock, then claim atomically and retry on loss**." }
@@ -36250,14 +36265,14 @@ free: {REGULAR=2}
           steps: [
             { from: 'g', to: 'lot', text: 'exit(ticketId, payer)' },
             { from: 'lot', to: 'lot', text: 'activeTickets.remove(id)', note: 'atomic; second scan finds nothing' },
-            { from: 'lot', to: 'pr', text: 'fee(vehicle, parked)' },
+            { from: 'lot', to: 'pr', text: 'fee(vehicle, entry, now)' },
             { from: 'pr', to: 'lot', text: 'amount', dashed: true },
             { from: 'lot', to: 'pay', text: 'charge(ticketId, amount)' },
             { from: 'pay', to: 'lot', text: 'true', dashed: true },
             { from: 'lot', to: 'sp', text: 'release()' },
             { from: 'lot', to: 'g', text: 'Receipt', dashed: true }
           ] },
-        { t: 'p', text: "Note the order in `exit`: **free the spot only after payment succeeds**. If payment fails we re-insert the ticket, so the car is still legitimately parked and the driver can retry with another method." }
+        { t: 'p', text: "Note the order in `exit`: **free the spot only after payment succeeds**. If payment is declined or throws, the `finally` block re-inserts the ticket, so the car is still legitimately parked and the driver can retry. A timeout leaves the outcome unknown, which is why the ticket id goes to the processor: a real gateway integration uses it as the idempotency key so the retry is not charged twice. While a payment is in progress a second scan is told the ticket is unknown or used." }
       ]
     },
     {
@@ -36266,9 +36281,9 @@ free: {REGULAR=2}
       blocks: [
         { t: 'p', text: "Interviewers love the 'now add X' round. The answer format that works: name the **one class that changes**, name the classes that must not change, and say 'this is Open/Closed' ([[solid]])." },
         { t: 'table', head: ['Requirement', 'What changes', 'What stays untouched'], rows: [
-          ['New vehicle type (electric scooter, bus)', "Add an enum constant to `VehicleType`, extend the `switch` in `SpotType.fits` (the compiler flags the incomplete switch), add its rate to the pricing map.", '`ParkingLot`, strategies, tickets'],
-          ['New spot type (EV charging)', "Add `EV_CHARGING` to `SpotType`; give `VehicleType` an `electric` flag or add an `ELECTRIC_CAR` vehicle type and update `fits`.", '`ParkingLot`, `ParkingFloor`'],
-          ['New pricing (weekend surge, flat night rate, monthly pass)', "New class implementing `PricingStrategy`, or another decorator. Compose: `new WeekendSurge(new GracePeriodPricing(new HourlyPricing(...)))`.", 'Every existing pricing class and the service'],
+          ['New vehicle type (electric scooter, bus)', "Add an enum constant to `VehicleType`, extend the `switch` in `SpotType.fits` (the compiler rejects a switch expression that misses a constant), add its rate to the pricing map (`HourlyPricing` refuses to start without it).", '`ParkingLot`, strategies, tickets'],
+          ['New spot type (EV charging)', "Add `EV_CHARGING` to `SpotType`, add an `ELECTRIC_CAR` vehicle type and update `fits`. The compiler does not check this side, so decide explicitly who may use the new spot and where it ranks in the tightest-fit order.", '`ParkingLot`, `ParkingFloor`'],
+          ['New pricing (weekend surge, flat night rate, monthly pass)', "New class implementing `PricingStrategy`, or another decorator. Compose: `new WeekendSurge(new GracePeriodPricing(new HourlyPricing(...)))`; it has the entry and exit instants to work from.", 'Every existing pricing class and the service'],
           ["New allocation (lowest floor first, near the elevator)", "New `SpotAllocationStrategy`. Sort by a different key.", 'Service, spots, pricing'],
           ['New payment (UPI, wallet, FASTag)', "New `PaymentProcessor` implementation, or a lambda.", 'Everything else'],
           ['Reservations', "Add a `Reservation` entity and a `RESERVED` state to the spot (turn the boolean into an enum guarded by compare-and-set on an `AtomicReference`).", 'Pricing, payment'],
@@ -36291,7 +36306,7 @@ free: {REGULAR=2}
         ], caption: 'Every race here is a check-then-act. The cure is making the check and the act one atomic operation.' },
         { t: 'h', text: 'Locking granularity trade-offs' },
         { t: 'compare', title: 'How coarse should the lock be?', items: [
-          { name: 'One lock on the whole lot', pros: ['Obviously correct, 3 lines', 'Easy to add multi-step invariants'], cons: ['All gates serialise, including the O(N) candidate scan', 'A slow payment call inside the lock would block entries'], useWhen: 'prototype, one or two gates, few spots' },
+          { name: 'One lock on the whole lot', pros: ['Obviously correct, little code', 'Easy to add multi-step invariants'], cons: ['All gates serialise, including the O(N) candidate scan', 'A slow payment call inside the lock would block entries'], useWhen: 'prototype, one or two gates, few spots' },
           { name: 'Per-spot atomic claim (this design)', pros: ['Contention only on the same spot', 'No lock held while ranking or paying', 'No deadlock possible'], cons: ['Candidate scan repeats work if many races lose', 'Cross-spot invariants (reserve two adjacent spots) need extra care'], useWhen: 'default for this problem' },
           { name: 'Per-floor lock', pros: ['Middle ground; simple counters per floor'], cons: ['Nearest-spot across floors needs multiple locks, so ordering rules to avoid deadlock'], useWhen: 'if you keep per-floor free-spot counters or queues' }
         ] },
@@ -36304,10 +36319,10 @@ free: {REGULAR=2}
       blocks: [
         { t: 'p', text: "Injected time and payment make the interesting cases one-liners. Mention these in the interview; they show you designed for testability on purpose." },
         { t: 'list', ordered: false, items: [
-          "**Pricing table tests:** 14 minutes with grace gives 0; 16 minutes gives one hour; 61 minutes gives two hours; no sleep needed because the clock is a `Supplier`.",
+          "**Pricing table tests:** 14 or 15 minutes with grace gives 0; 16 minutes gives one hour; 60 minutes and 1 second gives two hours; no sleep needed because the clock is a `Supplier`.",
           "**Compatibility matrix test:** loop all `VehicleType` x `SpotType` and assert the 9 expected booleans of `fits`.",
           "**Refusal test:** fill the large spots, then enter a truck and expect `ParkingFullException` and that the plate can try again later (the rollback path).",
-          "**Race test:** start 50 threads entering vehicles into a lot with 10 spots using a `CountDownLatch`; assert exactly 10 tickets, 40 refusals and 10 distinct spot ids.",
+          "**Race test:** start 50 threads entering motorcycles (they fit every spot) into a lot with 10 spots using a `CountDownLatch`; assert exactly 10 tickets, 40 refusals and 10 distinct spot ids.",
           "**Failed payment test:** pass `(id, amt) -> false`, assert the exception, then that a retry with a working processor succeeds and the spot is released."
         ] }
       ]
@@ -36327,7 +36342,7 @@ free: {REGULAR=2}
         { t: 'h', text: '5. What if the lot has a million entries a day: data and history?' },
         { t: 'p', text: "On exit, publish a `ParkingCompleted` event (ticket, spot, duration, amount) and let a separate consumer write it to analytics storage. The hot path only holds active tickets, so memory is bounded by the lot capacity." },
         { t: 'h', text: '6. How do you handle a lost ticket?' },
-        { t: 'p', text: "Look up the active ticket by plate through a secondary index (`plate -> ticketId`), charge the maximum daily fee as policy, then proceed through the same `exit` path. The lost-ticket penalty is another `PricingStrategy` branch or a wrapper decorator, not a new flow." }
+        { t: 'p', text: "Look up the active ticket by plate through a secondary index (`plate -> ticketId`), charge the maximum daily fee as policy, then proceed through the same `exit` path. `PricingStrategy` cannot tell that a ticket was lost, so the lost-ticket method passes a penalty pricing into the shared exit code instead of branching inside the normal one." }
       ]
     },
     {
@@ -36340,7 +36355,7 @@ free: {REGULAR=2}
           ['Patterns', "Singleton lot, 'factory' for no reason.", 'Strategy for allocation and pricing because those change; decorator when composition appears; DI for time and payment.'],
           ['Edge cases', 'Happy path only.', 'Lot full, duplicate plate, ticket reuse, failed payment, spot freed order, rounding rules.'],
           ['Concurrency', "Says 'add synchronized' when asked.", 'Spots the check-then-act race unprompted, uses compare-and-set, explains granularity and the failure mode of each alternative.'],
-          ['Testability', 'Uses LocalDateTime.now() in the service.', 'Injects clock, payment and strategies; lists concrete tests.'],
+          ['Testability', 'Calls Instant.now() inside the service.', 'Injects clock, payment and strategies; lists concrete tests.'],
           ['Trade-offs', 'Presents one design as the answer.', "States what was rejected (global lock, subclass hierarchy) and when it would be right."]
         ] },
         { t: 'callout', kind: 'sde2', title: 'One-minute close', text: "'The core is an in-memory ParkingLot service over floors and spots. Allocation and pricing are strategies because they change; payment is injected. Entry ranks candidate spots then claims one with compareAndSet, exit removes the ticket from a concurrent map so it is redeemable once, and we only release the spot after payment succeeds. For multiple lots I would keep each lot authoritative locally and publish availability events centrally.'" }
@@ -36362,7 +36377,7 @@ free: {REGULAR=2}
     { q: 'Two cars arrive at two gates at the same time and the only free spot is the same one. What happens?', level: 'SDE-2', hint: 'Check-then-act; make the claim one atomic operation.',
       answer: ['Naive code checks isFree then sets taken, so both win.', 'Fix: AtomicBoolean.compareAndSet in tryOccupy; exactly one succeeds.', 'The loser moves on to the next ranked candidate or gets a ParkingFullException.', 'No lock held across scan or payment, so gates do not block each other.'] },
     { q: 'How would you add dynamic pricing (surge at peak hours) and a monthly pass without touching ParkingLot?', level: 'SDE-2', hint: 'New PricingStrategy classes; compose with decorators.',
-      answer: ['Implement PricingStrategy for surge, wrapping a base strategy as a decorator.', 'Pass holder: a strategy consulting a PassRepository returns zero.', 'Wire the composition in the application bootstrap; ParkingLot unchanged (Open/Closed).', 'Time-of-day rules take the clock as input for testability.'] },
+      answer: ['Implement PricingStrategy for surge, wrapping a base strategy as a decorator.', 'Pass holder: a strategy consulting a PassRepository returns zero.', 'Wire the composition in the application bootstrap; ParkingLot unchanged (Open/Closed).', 'Time-of-day rules read the entry and exit instants passed to `fee`, so they stay testable.'] },
     { q: 'How do you make spot allocation O(1) and still pick the nearest spot?', level: 'SDE-2', hint: 'Free-spot index per floor and type.',
       answer: ['Maintain a sorted concurrent set or queue of free spots per (floor, type).', 'Allocate by polling the tightest-fit non-empty set scanning floors in order.', 'Release offers the spot back; polling is atomic so no separate claim race.', 'Cost is O(floors x types) per entry instead of O(spots).'] },
     { q: 'Why is a Singleton ParkingLot a bad idea in an interview answer?', level: 'SDE-2', hint: 'Global state, tests, multiple instances.',
@@ -36394,9 +36409,15 @@ free: {REGULAR=2}
     { front: 'How do you prevent two cars from getting the same spot?', back: 'Make the claim atomic: AtomicBoolean.compareAndSet(false, true). The loser tries the next ranked candidate.' },
     { front: 'Why release the spot only after payment succeeds?', back: 'If payment fails the car is still parked. Releasing early could give the spot away; keep the ticket valid and let the driver retry.' },
     { front: 'How is "first 15 minutes free" added without editing HourlyPricing?', back: 'A GracePeriodPricing decorator implementing PricingStrategy that returns zero within the grace window and otherwise delegates.' },
-    { front: 'Why inject a Supplier<LocalDateTime> clock?', back: 'So tests can simulate any duration instantly, and time is an explicit dependency instead of a hidden call to now().' },
+    { front: 'Why inject a Supplier<Instant> clock?', back: 'So tests can simulate any duration instantly, and time is an explicit dependency instead of a hidden call to now(). Use Instant, not LocalDateTime, so a daylight-saving change cannot distort the duration.' },
     { front: 'Why avoid a Singleton ParkingLot?', back: 'Global state shared across tests, no multi-branch support and hidden dependencies. Create one instance and pass it explicitly.' },
     { front: 'How to make nearest-spot allocation O(1)?', back: 'Keep a concurrent sorted set or queue of free spots per (floor, SpotType); poll the tightest-fit one. Release offers it back.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'JLS 17, section 15.28: switch expressions', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-15.html#jls-15.28', supports: 'A switch expression over an enum without default must list every constant or it does not compile.' },
+    { title: 'LocalDateTime (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/LocalDateTime.html', supports: 'LocalDateTime has no time zone and cannot represent an instant on the time-line.' },
+    { title: 'AtomicBoolean (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicBoolean.html', supports: 'compareAndSet atomically sets the value only if it equals the expected one and reports success.' },
   ],
   resources: [
     { title: 'Strategy pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring Guru', why: 'A clear walk-through of the pattern used for allocation and pricing, with the same structure as our interfaces.', free: true },
@@ -36452,19 +36473,19 @@ SDH.addTopic({
           "A hall call (floor, direction) is assigned to exactly one elevator chosen by a dispatch strategy.",
           "A cabin request (elevator, destination floor) adds a stop to that elevator.",
           "Each elevator moves one floor per tick, stops at requested floors in LOOK order, opens its door at a stop, then closes it.",
-          "An elevator whose load exceeds capacity keeps its door open until the load is reduced.",
-          "An elevator can be taken out of service; it receives no new assignments.",
+          "Passengers get on or off only while the door is open; an elevator whose load exceeds capacity keeps its door open until the load is reduced.",
+          "An elevator can be taken out of service; it receives no new hall calls, but still serves the stops it has and the cabin buttons of people inside.",
           "Invalid floors are rejected."
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
           "**Thread-safe:** passengers press buttons from many threads while a ticker thread advances cars.",
           "**Extensible:** swap dispatch algorithm, add states (maintenance, fire) without rewriting the car.",
-          "**Starvation-free:** no request waits indefinitely (LOOK guarantees each stop is visited within one sweep).",
+          "**Starvation-free:** a moving car reaches every pending stop within one sweep up and down (LOOK). The exception is deliberate or physical holding: a button pressed again and again on the car\'s current floor, or an overload, keeps the doors open.",
           "**Testable:** movement is driven by `tick()`, no sleeping, no wall-clock."
         ] },
         { t: 'h', text: 'Out of scope' },
-        { t: 'p', text: "Hardware control, door sensors, destination-dispatch panels, energy optimisation, security and floor access control, and a real-time scheduler. We also simplify hall-call direction handling: a hall call adds a stop for the floor and the car serves it on its sweep, without checking that passengers want the same direction as the sweep. We call this out explicitly and show how to refine it under follow-ups." }
+        { t: 'p', text: "Hardware control, door sensors, destination-dispatch panels, energy optimisation, security and floor access control, and a real-time scheduler. We also simplify hall-call direction handling: a hall call adds a stop for the floor and the car serves it on its sweep, without checking that passengers want the same direction as the sweep. Repeated presses of one hall button are also not recognised as the same call, so two cars may answer it. We call both out here and show how to refine direction handling under follow-ups." }
       ]
     },
     {
@@ -36538,7 +36559,7 @@ SDH.addTopic({
         { t: 'table', head: ['Pattern', 'Problem it solves HERE', 'Alternative rejected, and why'], rows: [
           ['State: `ElevatorState`', "`tick()` behaves differently when idle (pick a direction), moving (advance one floor) and door open (wait, check overload). New states (maintenance, fire recall) must not touch existing ones.", "An `enum Status` and a `switch` in `tick()` plus direction flags: one method grows with every state and every combination of flags (doorOpen && overloaded && movingUp) becomes a bug farm."],
           ['Strategy: `DispatchStrategy`', "Which car takes a hall call is a policy: nearest, least busy, zoned for express, destination dispatch. Buildings differ and the policy is the thing product experiments with.", "Hard-coding 'nearest' in the controller: swapping means editing and re-testing the controller. Subclassing the controller: couples the policy to everything else."],
-          ['LOOK via sorted set (not a pattern, a data-structure choice)', "Within a car, serve stops in the current direction, reverse only when nothing is ahead. A `TreeSet` answers 'next stop up/down' in O(log n).", "FCFS queue of requests: the car zig-zags between floors and wastes trips. SCAN (go to the end of the building before reversing): wasted travel when no stops exist at the ends."],
+          ['LOOK via sorted set (not a pattern, a data-structure choice)', "Within a car, serve stops in the current direction, reverse only when nothing is ahead. A `TreeSet` finds the next stop up or down without scanning (it is a balanced tree).", "FCFS queue of requests: the car zig-zags between floors and wastes trips. SCAN (go to the end of the building before reversing): wasted travel when no stops exist at the ends."],
           ['Immutable snapshot (`ElevatorView`)', "Strategies need car data while the car is being modified by other threads.", "Passing the live `Elevator` to strategies: forces them to know locking rules and risks reading half-updated state."],
           ['Dependency injection', 'Strategy and the cars are passed to the controller; tick is driven externally.', "Controller creating its own cars and a private thread: untestable and timing-dependent."]
         ] },
@@ -36628,19 +36649,41 @@ class DoorOpenState implements ElevatorState {
     }
 
     // ---- public, thread-safe API ----
+    /** Hall call: refused when out of service, so the controller can pick another car. */
     synchronized boolean addStop(int target) {
-        if (target < minFloor || target > maxFloor) {
-            throw new IllegalArgumentException("Floor out of range: " + target);
-        }
+        requireValid(target);
         if (outOfService) return false;
         stops.add(target); // set semantics: repeated presses collapse
         return true;
     }
 
+    /** Cabin button: always accepted, so riders in a draining car can still get out. */
+    synchronized boolean addCabinStop(int target) {
+        requireValid(target);
+        stops.add(target);
+        return true;
+    }
+
+    private void requireValid(int target) {
+        if (target < minFloor || target > maxFloor) {
+            throw new IllegalArgumentException("Floor out of range: " + target);
+        }
+    }
+
     synchronized void tick() { state.step(this); }
 
-    synchronized void board(int kg) { loadKg += kg; }
-    synchronized void unboard(int kg) { loadKg = Math.max(0, loadKg - kg); }
+    /** Load changes only through an open door, so a closed car can never become overloaded. */
+    synchronized boolean board(int kg) {
+        if (!(state instanceof DoorOpenState)) return false;
+        loadKg += kg;
+        return true;
+    }
+
+    synchronized boolean unboard(int kg) {
+        if (!(state instanceof DoorOpenState)) return false;
+        loadKg = Math.max(0, loadKg - kg);
+        return true;
+    }
     synchronized void setOutOfService(boolean value) { outOfService = value; }
 
     synchronized ElevatorView view() {
@@ -36654,8 +36697,9 @@ class DoorOpenState implements ElevatorState {
         return "E" + id + "@" + floor + " " + state.name() + " " + direction + " stops=" + stops;
     }
 
+    int id() { return id; } // final field: safe to read without the lock
+
     // ---- helpers for states: valid only while tick() holds the lock ----
-    int id() { return id; }
     Direction direction() { return direction; }
     void setDirection(Direction d) { direction = d; }
     void setState(ElevatorState s) { state = s; }
@@ -36758,7 +36802,7 @@ class ElevatorController {
 
     boolean cabinRequest(int elevatorId, int floor) {
         for (Elevator e : elevators) {
-            if (e.view().id() == elevatorId) return e.addStop(floor);
+            if (e.id() == elevatorId) return e.addCabinStop(floor); // id is final
         }
         throw new IllegalArgumentException("No such elevator: " + elevatorId);
     }
@@ -36856,10 +36900,10 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
       title: 'Extensibility: how do we add...?',
       blocks: [
         { t: 'table', head: ['Requirement', 'What changes', 'What stays untouched'], rows: [
-          ['Another dispatch algorithm (zoned, express, destination dispatch)', "New class implementing `DispatchStrategy`; wire it in `main`.", '`Elevator`, states, controller'],
-          ['Maintenance / fire-recall mode', "New `ElevatorState` (`FireRecallState`: clears stops, adds ground floor, ignores new stops). Add a controller method to set it via `setState`.", 'Other states, strategies'],
+          ['Another dispatch algorithm (zoned, express)', "New class implementing `DispatchStrategy`; wire it in `main`.", '`Elevator`, states, controller'],
+          ['Maintenance / fire-recall mode', "New `ElevatorState` (`FireRecallState`: clears stops, adds ground floor, ignores new stops). Switch to it through a new `synchronized` method on `Elevator` (`setState` itself must only run under the car lock), and make `addStop` refuse while in that state.", 'Other states, strategies'],
           ['Hall call direction awareness (only pick up passengers going the same way)', "Track `upStops` and `downStops` sets in the car (or a `Stop(floor, direction)` record) and have `chooseDirection` consult the matching set.", 'Controller and strategy contracts'],
-          ['Different car capacities and speeds', "Constructor parameters; cost function can use `ElevatorView.speed`.", 'Everything else'],
+          ['Different car capacities and speeds', "Constructor parameters; add the speed to `ElevatorView` so the cost function can use it.", 'Everything else'],
           ['VIP/express floors', "A strategy that only considers cars whose `serves(floor)` is true, plus a per-car floor predicate.", 'LOOK logic'],
           ['Metrics and logging', "Observer on state transitions: `setState` publishes an event to listeners.", 'State classes']
         ], caption: 'New behaviour arrives as new classes; existing ones change only where noted.' },
@@ -36872,11 +36916,11 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
       blocks: [
         { t: 'p', text: "Three kinds of thread touch the system: **passenger threads** pressing buttons (many at once), **ticker threads** moving cars, and an **admin thread** toggling service state. See [[concurrency-basics]] for the vocabulary." },
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
-          ['Corrupted stop set', "Passenger thread calls `stops.add` while the ticker iterates or calls `higher/lower`. `TreeSet` is not thread-safe, so you get lost updates or a `ConcurrentModificationException`.", "Every public method of `Elevator` is `synchronized` on the car. One lock per car guards stops, floor, direction and state together, which keeps the invariant 'direction matches stops' intact."],
+          ['Corrupted stop set', "Passenger thread calls `stops.add` while the ticker reads or removes. `TreeSet` is not synchronized, so concurrent modification can lose updates or corrupt the tree, and an iteration (such as `toString`) may throw `ConcurrentModificationException`.", "Every public method of `Elevator` is `synchronized` on the car. One lock per car guards stops, floor, direction and state together, which keeps the invariant 'direction matches stops' intact."],
           ['Stale dispatch decision', "Strategy reads car A as the nearest, then A moves or goes out of service before `addStop`.", "Accept staleness: the decision is advisory. `addStop` returns false for an out-of-service car and the controller re-selects. A suboptimal choice is correct, never corrupt."],
-          ['Two simultaneous calls pick the same idle car', "Both strategy calls see car A idle at distance 2 and both assign it.", "Harmless for correctness (set semantics). For balance, include `pending` in the cost (LeastBusy) so the second call sees the first's stop."],
+          ['Two simultaneous calls pick the same idle car', "Both strategy calls see car A idle at distance 2 and both assign it.", "Harmless for safety; only the balance suffers. Adding `pending` to the cost helps sequential calls, but truly simultaneous ones can still read the same snapshot; to prevent that, serialise dispatch with one controller-level lock around select plus addStop."],
           ['Deadlock between cars', "A controller method locks car A then car B (for a transfer or rebalance) while another does B then A.", "Never hold two car locks. The controller calls one car at a time and snapshots via `view()` which releases the lock immediately. If rebalancing is needed, take locks in id order."],
-          ['Board/unboard vs door state', "Passengers board while the ticker decides to close the door.", "`board` and `isOverloaded` share the car lock, so the door check always sees a consistent load."],
+          ['Board/unboard vs door state', "Passengers board while the ticker decides to close the door.", "`board` and `tick` share the car lock, and `board` succeeds only while the door is open. Either the load is added before the door check, which then holds the door, or the door has closed and boarding is refused."],
           ['Lost tick or double tick', "Two ticker threads advance the same car.", "Exactly one ticker per car by construction (single scheduler), and `tick` is synchronized so even a mistake cannot interleave steps."]
         ] },
         { t: 'compare', title: 'Locking models for the controller', items: [
@@ -36894,11 +36938,11 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
         { t: 'h', text: '1. How do you honour the up/down on the hall button?' },
         { t: 'p', text: "Replace the single stop set with two sets, `upStops` and `downStops`, plus the cabin destinations. A car sweeping UP serves cabin stops and `upStops` above it, goes to the highest stop of either set, and then sweeps DOWN serving `downStops`. A hall call UP on floor 3 when the car is moving DOWN past 3 goes into `upStops` and is served on the next upward sweep. The cost function in the dispatcher already prefers cars whose direction matches." },
         { t: 'h', text: '2. Can you guarantee no starvation?' },
-        { t: 'p', text: "LOOK bounds the wait by one full sweep up and down because the car only reverses when nothing is ahead, and each pending stop lies either ahead or behind. Nearest-first (SSTF) can starve a distant floor under constant nearby traffic, which is why the within-car rule is LOOK even though the dispatcher uses distance." },
+        { t: 'p', text: "LOOK bounds the travel before a stop is served by one sweep up and down, because the car only reverses when nothing is ahead. The one hole in this code is a button pressed repeatedly on the current floor, which reopens the doors before the car can leave, like a door-open button; a real car would add a maximum dwell time. Nearest-first (SSTF) can starve a distant floor under constant nearby traffic, which is why the within-car rule is LOOK even though the dispatcher uses distance." },
         { t: 'h', text: '3. What if all elevators are busy or out of service?' },
-        { t: 'p', text: "`hallCall` returns false only when no car is available. In practice we keep an unassigned queue and retry on every tick; once any car becomes available the call is assigned. The UI shows the call as pending. We never drop the request silently." },
+        { t: 'p', text: "`hallCall` returns false only when no car is available. The code stops there; an extension would keep an unassigned queue and retry it on every tick; once any car becomes available the call is assigned. The UI shows the call as pending. The caller must never drop the request silently." },
         { t: 'h', text: '4. How would you add destination dispatch (passengers type their floor before boarding)?' },
-        { t: 'p', text: "The controller receives (from, to) pairs and a strategy groups passengers with similar destinations into the same car, choosing the car that minimises total stops. The `Elevator` API stays the same: addStop(from) and, after boarding, addStop(to). Only a new `DispatchStrategy` is written." },
+        { t: 'p', text: "The controller receives (from, to) pairs and a strategy groups passengers with similar destinations into the same car, choosing the car that minimises total stops. The car API can stay the same (addStop(from), then addCabinStop(to) after boarding), but `DispatchStrategy.select` must now receive the destination, so its signature and the controller change too." },
         { t: 'h', text: '5. Now make it distributed / a fleet of buildings.' },
         { t: 'p', text: "Each building runs its own controller because latency and safety demand local control; a central service collects telemetry (events from state transitions published through a queue, see [[message-queues]]) for dashboards, predictive maintenance and traffic analytics. If a building has several controller processes for HA, use leader election so exactly one ticks the cars, and persist the stop sets so a failover resumes where it stopped." },
         { t: 'h', text: '6. How do you test it?' },
@@ -36943,9 +36987,9 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
       answer: ['Keep upStops and downStops plus cabin destinations.', 'Sweep UP serves cabin stops and upStops; reverse at the highest; sweep DOWN serves downStops.', 'Dispatcher cost prefers cars whose direction matches the call.', 'Only the car internals and cost function change.'] }
   ],
   quiz: [
-    { q: 'A car is going UP, currently at floor 4, with stops {2, 6}. Under LOOK, what does it do next?',
-      options: ['Go down to 2 because it is closer in count of floors', 'Continue up to 6, then reverse to 2', 'Stop immediately and re-plan', 'Go to the top floor first (SCAN), then come back'], answer: 1,
-      explain: 'LOOK keeps its direction while any stop exists ahead (6), then reverses. Going to 2 first is nearest-first and can starve. Going to the top floor is SCAN, which wastes travel when no stops exist there.' },
+    { q: 'A car is going UP, currently at floor 4, with stops {2, 7}. Under LOOK, what does it do next?',
+      options: ['Go down to 2 because it is closer in count of floors', 'Continue up to 7, then reverse to 2', 'Stop immediately and re-plan', 'Go to the top floor first (SCAN), then come back'], answer: 1,
+      explain: 'LOOK keeps its direction while any stop exists ahead (7), then reverses. Going to 2 first is nearest-first and can starve. Going to the top floor is SCAN, which wastes travel when no stops exist there.' },
     { q: 'Why does the dispatcher receive ElevatorView snapshots rather than Elevator objects?',
       options: ['Snapshots are faster to allocate', 'Records cannot be mutated by the garbage collector', 'To make Elevator immutable', 'Strategies would otherwise need to know the car locking rules and could read half-updated state'], answer: 3,
       explain: 'A snapshot is read under the car lock once, then used lock-free. Passing the live car spreads synchronization knowledge into every strategy and invites inconsistent reads. Speed and immutability of the car are not the reasons.' },
@@ -36977,7 +37021,13 @@ later: E1@9 DOOR_OPEN UP stops=[] | E2@7 IDLE IDLE stops=[] |
     { title: 'Elevator algorithm (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Elevator_algorithm', type: 'article', author: 'Wikipedia', why: 'The SCAN/LOOK idea in its original disk-scheduling setting, with the starvation reasoning.', free: true },
     { title: 'Java synchronized and intrinsic locks (Oracle tutorial)', url: 'https://docs.oracle.com/javase/tutorial/essential/concurrency/syncmeth.html', type: 'docs', author: 'Oracle', why: 'How synchronized methods give each elevator a monitor guarding its mutable state.', free: true }
   ],
-  viz: []
+  viz: [],
+  sources: [
+    { title: 'Java SE 17 API: TreeSet', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/TreeSet.html', supports: 'TreeSet is not synchronized, its iterators are fail-fast on a best-effort basis, add/remove/contains are log(n), and higher/lower return null when nothing is found.' },
+    { title: 'Oracle Java Tutorials: Synchronized Methods', url: 'https://docs.oracle.com/javase/tutorial/essential/concurrency/syncmeth.html', supports: 'Synchronized methods on one object do not interleave and establish happens-before, which is why one lock per car is enough.' },
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'Monitor semantics, final-field safety, and that the language does not prevent deadlock between locks taken in opposite orders.' }
+  ],
+  checked: '2026-12-13'
 });
 
 } catch (e) { console.error('[bundle] lld-elevator.js:', e); } })();
@@ -37158,7 +37208,12 @@ enum MemberType {
     }
 }
 
-record Book(String isbn, String title, List<String> authors, Set<String> subjects) {}
+record Book(String isbn, String title, List<String> authors, Set<String> subjects) {
+    Book { // defensive copies: a record does not make its collections immutable
+        authors = List.copyOf(authors);
+        subjects = Set.copyOf(subjects);
+    }
+}
 
 record Reservation(String memberId, String isbn, LocalDate createdOn) {}
 
@@ -37294,10 +37349,11 @@ final class Books {
     private final Map<String, Inventory> inventories = new ConcurrentHashMap<>();
     private final Map<String, Member> members = new ConcurrentHashMap<>();
     private final Map<String, Loan> loansByBarcode = new ConcurrentHashMap<>();
+    private final Set<String> barcodes = ConcurrentHashMap.newKeySet();
     private final List<LibraryObserver> observers = new CopyOnWriteArrayList<>();
     private final FineStrategy fineStrategy;
     private final Supplier<LocalDate> clock;
-    private int loanSeq = 0;
+    private final AtomicInteger loanSeq = new AtomicInteger(); // shared by all titles
 
     Library(FineStrategy fineStrategy, Supplier<LocalDate> clock) {
         this.fineStrategy = fineStrategy;
@@ -37311,6 +37367,7 @@ final class Books {
 
     void addCopy(String isbn, String barcode) {
         Inventory inv = inventory(isbn);
+        if (!barcodes.add(barcode)) throw new IllegalArgumentException("Duplicate barcode " + barcode);
         LibraryEvent event;
         synchronized (inv) {
             BookCopy copy = new BookCopy(barcode, isbn);
@@ -37347,7 +37404,7 @@ final class Books {
                 inv.holds.removeIf(r -> r.memberId().equals(memberId)); // fulfils their reservation, if any
                 copy.markLoaned();
                 LocalDate today = clock.get();
-                Loan loan = new Loan("L" + (++loanSeq), copy, member, today, today.plusDays(member.type().loanDays));
+                Loan loan = new Loan("L" + loanSeq.incrementAndGet(), copy, member, today, today.plusDays(member.type().loanDays));
                 loansByBarcode.put(copy.barcode(), loan);
                 success = true;
                 return loan;
@@ -37380,6 +37437,9 @@ final class Books {
             for (BookCopy c : inv.copies) {
                 if (c.status() == CopyStatus.AVAILABLE) {
                     throw new IllegalStateException("A copy is available; borrow it instead");
+                }
+                if (memberId.equals(c.heldFor())) {
+                    throw new IllegalStateException("A copy is already held for you; borrow it");
                 }
             }
             for (Reservation r : inv.holds) {
@@ -37421,7 +37481,13 @@ final class Books {
 
     private void publish(LibraryEvent event) {
         if (event == null) return;
-        for (LibraryObserver o : observers) o.onEvent(event);
+        for (LibraryObserver o : observers) {
+            try {
+                o.onEvent(event);
+            } catch (RuntimeException e) { // the loan or return already happened; do not fail the caller
+                System.err.println("observer failed: " + e);
+            }
+        }
     }
 
     private Member member(String id) {
@@ -37494,7 +37560,7 @@ bob got DUNE-1
 alice: alice has unpaid fines of 12.00
 */`
         },
-        { t: 'callout', kind: 'note', title: 'Where the lock boundaries are', text: "Lending state for one title is guarded by one monitor (`Inventory`). The member's loan limit is an atomic counter. Active loans are a `ConcurrentHashMap` whose `remove` makes a return happen once. We never hold an inventory lock while calling observers or while touching a second inventory." }
+        { t: 'callout', kind: 'note', title: 'Where the lock boundaries are', text: "Lending state for one title is guarded by one monitor (`Inventory`). The member's loan limit is an atomic counter, and so is the loan id sequence, because different titles' locks do not protect anything they share. Active loans are a `ConcurrentHashMap` whose `remove` makes a return happen once. We never hold an inventory lock while calling observers or while touching a second inventory." }
       ]
     },
     {
@@ -37561,8 +37627,9 @@ alice: alice has unpaid fines of 12.00
           ['Last copy borrowed twice', "Two members check `status == AVAILABLE` on the same copy and both mark it loaned.", "The check and the `markLoaned` happen under the title's `Inventory` monitor, so they are one atomic step."],
           ['Member exceeds loan limit', "A member with two loans borrows two different titles at the same time; each check sees 2 of 3.", "`tryTakeSlot()` is a compare-and-set loop on an `AtomicInteger`; only one wins the third slot. The slot is released if the borrow fails (try/finally)."],
           ['Copy given to the wrong person', "A return puts the copy on the shelf; a stranger borrows it in the instant before the first reserver does.", "`handOff` runs under the same lock as the return and sets `ON_HOLD` for the first in the queue; `findCopyFor` only gives a held copy to its member."],
-          ['Double return', "Two threads (a double click, two desks) return the same barcode: double fine, slot decremented twice.", "`ConcurrentHashMap.remove(barcode)` returns the loan to one caller only."],
-          ['Slow observer blocks lending', "An observer sends email while the inventory lock is held; every borrow for that title waits.", "Events are created inside the lock but published after it is released."],
+          ['Shared counter under per-title locks', "`++loanSeq` inside an inventory monitor looks protected, but two titles hold two different monitors, so both can read the same number.", "Use an `AtomicInteger`: data shared across titles needs its own protection."],
+          ['Double return', "Two threads (a double click, two desks) return the same barcode: double fine, slot decremented twice.", "`ConcurrentHashMap.remove(barcode)` returns the loan to one caller only. (A very late duplicate, after the copy has been lent again, would need the loan id in the request.)"],
+          ['Slow observer blocks lending', "An observer sends email while the inventory lock is held; every borrow for that title waits.", "Events are created inside the lock but published after it is released, so two events may arrive out of order. An observer's exception is caught so it cannot fail a completed return."],
           ['Queue order violated', "Two reservations arrive simultaneously.", "`holds.addLast` is inside the inventory lock; the lock defines the order."]
         ] },
         { t: 'p', text: "**Granularity.** One lock per title keeps unrelated titles independent. A single library-wide lock is simpler but makes a popular title's slow path block everyone. A lock per copy is too fine: the hand-off has to look at the whole queue and all copies of the title, so the unit of consistency is the title. Cross-title invariants (the member limit) use an atomic counter rather than nested locks, which avoids lock-ordering problems entirely. If the library were backed by a database, the same ideas become a transaction with `SELECT ... FOR UPDATE` on the inventory row, or an optimistic version column on each copy (see [[transactions-acid]])." }
@@ -37579,7 +37646,7 @@ alice: alice has unpaid fines of 12.00
         { t: 'h', text: '3. How would you design search for a million books?' },
         { t: 'p', text: "Keep `Book` metadata in a database and index title/author/subject in a search engine with an inverted index and prefix support. The `Library.search` signature stays; the implementation delegates. See [[search-engines]]. Cache popular queries." },
         { t: 'h', text: '4. Why is money a BigDecimal and why compare with signum()?' },
-        { t: 'p', text: "Binary floating point cannot represent 0.10 exactly, so sums drift. `BigDecimal` is exact decimal; compare with `compareTo`/`signum`, never `equals` (which treats 2.0 and 2.00 as different)." },
+        { t: 'p', text: "Binary floating point cannot represent 0.10 exactly, so sums drift. `BigDecimal` is exact decimal (when built from a string); compare with `compareTo`/`signum`, never `equals` (which treats 2.0 and 2.00 as different)." },
         { t: 'h', text: '5. Make it distributed: many branches sharing one catalog.' },
         { t: 'p', text: "The catalog (metadata) is read-heavy and replicates well. Copies and loans belong to a branch, so shard by branch and keep each branch's inventory consistent locally with a database transaction. Cross-branch holds ('any branch') become a saga or an asynchronous transfer request ([[saga-pattern]]); users see 'in transit' as a copy status." },
         { t: 'h', text: '6. What if an interviewer says a Book can have different editions?' },
@@ -37617,7 +37684,7 @@ alice: alice has unpaid fines of 12.00
     { q: 'Two members try to borrow the last copy simultaneously. What happens in your design?', level: 'SDE-2', hint: 'Check-then-act under the inventory lock.',
       answer: ['Both threads call borrow; the copy lookup and markLoaned happen under the title Inventory monitor.', 'First wins; second finds no copy and gets an error suggesting a reservation.', 'The loser releases its member slot in a finally block.', 'Different titles do not block each other.'] },
     { q: 'How do you guarantee that a reserved copy goes to the first person waiting?', level: 'SDE-2', hint: 'Hand-off inside the return operation.',
-      answer: ['On return, under the inventory lock, poll the FIFO queue.', 'If someone is waiting, mark the copy ON_HOLD for that member rather than AVAILABLE.', 'findCopyFor gives a held copy only to its member.', 'Publish HOLD_READY after the lock is released; expiry sweeper moves unclaimed holds on.'] },
+      answer: ['On return, under the inventory lock, poll the FIFO queue.', 'If someone is waiting, mark the copy ON_HOLD for that member rather than AVAILABLE.', 'findCopyFor gives a held copy only to its member.', 'Publish HOLD_READY after the lock is released.', 'An unclaimed hold blocks the copy (the member may be at their limit or fined), so add a hold expiry that passes it to the next person; the reference code does not include it.'] },
     { q: 'How would you add a new fine policy and a new notification channel?', level: 'SDE-2', hint: 'Open/Closed with interfaces.',
       answer: ['Implement FineStrategy (or wrap with a decorator) and inject it.', 'Implement LibraryObserver and subscribe it.', 'No change to Library borrow/return code.', 'Mention testing with fakes.'] }
   ],
@@ -37655,6 +37722,14 @@ alice: alice has unpaid fines of 12.00
     { title: 'BigDecimal (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html', type: 'docs', author: 'Oracle', why: 'Why compareTo differs from equals and how scale and rounding work for money.', free: true },
     { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', type: 'docs', author: 'Oracle', why: 'Documents the atomic remove and putIfAbsent operations used for loans and inventories.', free: true }
   ],
+  sources: [
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'A monitor only excludes threads that lock the same object, so state shared across titles needs its own protection.' },
+    { title: 'Java SE 17 API: AtomicInteger', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicInteger.html', supports: 'compareAndSet and incrementAndGet are atomic read-modify-write operations.' },
+    { title: 'Java SE 17 API: ConcurrentHashMap', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'Single-key operations such as remove and putIfAbsent are atomic.' },
+    { title: 'Java SE 17 API: BigDecimal', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html', supports: 'equals is scale sensitive while compareTo is not; construct from strings for exact decimal values.' },
+    { title: 'Oracle Java Tutorials: Primitive Data Types', url: 'https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html', supports: 'float and double should not be used for currency.' }
+  ],
+  checked: '2026-12-13',
   viz: []
 });
 
@@ -37706,7 +37781,7 @@ SDH.addTopic({
           "Pay for the held seats; on success the booking is confirmed and the seats become permanently booked for that show.",
           "If the user does not pay in time, the hold expires and the seats return to the pool.",
           "Cancel a confirmed booking: seats are freed, payment refunded.",
-          "Exactly one of several concurrent buyers wins a given seat."
+          "At most one of several concurrent buyers gets a given seat."
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
@@ -37729,7 +37804,7 @@ SDH.addTopic({
           ['Theater, Screen', '`class Theater`, `class Screen`', 'Physical hierarchy. A Screen owns its list of physical `Seat`s. Theater is mostly a grouping with a city.'],
           ['Seat (row, number, type)', '`record Seat` + `enum SeatType`', 'Static layout. Identity A1, B3. No state: the same Seat is reused by every show.'],
           ['Show (movie at time on a screen)', '`class Show`', 'The unit of inventory. Owns the price table and one `ShowSeat` per physical seat.'],
-          ['Seat in a show: free / held / sold', '`class ShowSeat` + `enum SeatState`', 'The contended resource. Carries state, holder and lock expiry. All concurrency control sits here.'],
+          ['Seat in a show: free / held / sold', '`class ShowSeat` + `enum SeatState`', 'The contended resource. Carries state, holder (the booking id, not the user) and lock expiry. Seat-level concurrency control sits here.'],
           ['Select seats, hold', '`BookingService.hold`', 'Atomic all-or-nothing acquisition of ShowSeats.'],
           ['Booking', '`class Booking` + `enum BookingStatus`', 'Aggregates seats, amount, owner and a lifecycle: PENDING, CONFIRMED, CANCELLED, EXPIRED.'],
           ['Pay', '`interface PaymentGateway`', 'Cards, UPI, wallets: strategy. Also needs `refund`.'],
@@ -37771,7 +37846,7 @@ SDH.addTopic({
             { id: 'bk', label: 'Booking', kind: 'db', sub: 'BookingStatus' },
             { id: 'ss', label: 'ShowSeat', kind: 'cache', sub: 'tryLock, confirm, release' },
             { id: 'pg', label: 'PaymentGateway', kind: 'external', sub: 'interface' },
-            { id: 'card', label: 'CardGateway', kind: 'service' }
+            { id: 'card', label: 'FakeGateway', kind: 'service' }
           ],
           edges: [
             { from: 'svc', to: 'bk', label: 'creates' },
@@ -37813,7 +37888,7 @@ SDH.addTopic({
       id: 'code',
       title: 'Reference implementation (Java 17)',
       blocks: [
-        { t: 'p', text: "The invariant 'a ShowSeat is sold at most once' is enforced by three small synchronized methods on `ShowSeat` (`tryLock`, `confirm`, `release`). Multi-seat holds are made **all-or-nothing** by acquiring seats in a fixed sorted order and releasing everything acquired so far on the first failure. No code ever holds two seat monitors at once, so seat locking cannot deadlock." },
+        { t: 'p', text: "The invariant 'a ShowSeat is sold at most once' is enforced by three small synchronized methods on `ShowSeat` (`tryLock`, `confirm`, `release`). Multi-seat holds are made **all-or-nothing** by checking every seat id first, acquiring the seats in a fixed sorted order and releasing everything acquired so far on the first failure. The holder of a seat is the **booking id**, not the user: if it were the user, cancelling or expiring an old booking could free a seat the same user had since booked again, and that seat would be sold twice. No code ever holds two seat monitors at once, so seat locking cannot deadlock." },
         { t: 'code', lang: 'java', caption: '1. Model: layout, show inventory, the contended ShowSeat',
           code: `import java.math.BigDecimal;
 import java.time.Duration;
@@ -37822,8 +37897,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
@@ -37872,27 +37949,27 @@ class ShowSeat {
 
     ShowSeat(Seat seat) { this.seat = seat; }
 
-    synchronized boolean tryLock(String user, Instant now, Duration ttl) {
+    synchronized boolean tryLock(String bookingId, Instant now, Duration ttl) {
         if (state == SeatState.BOOKED) return false;
-        boolean heldByOther = state == SeatState.LOCKED && now.isBefore(lockedUntil) && !user.equals(holder);
-        if (heldByOther) return false; // an expired lock counts as free
+        if (state == SeatState.LOCKED && now.isBefore(lockedUntil)) return false; // expired = free
         state = SeatState.LOCKED;
-        holder = user;
+        holder = bookingId;
         lockedUntil = now.plus(ttl);
         return true;
     }
 
-    synchronized boolean confirm(String user, Instant now) {
-        if (state == SeatState.LOCKED && user.equals(holder) && now.isBefore(lockedUntil)) {
+    synchronized boolean confirm(String bookingId, Instant now) {
+        if (state == SeatState.BOOKED) return bookingId.equals(holder); // safe to retry
+        if (state == SeatState.LOCKED && bookingId.equals(holder) && now.isBefore(lockedUntil)) {
             state = SeatState.BOOKED;
             return true;
         }
         return false;
     }
 
-    /** Frees a lock held by user, or a booking owned by user (used for cancel and rollback). */
-    synchronized void release(String user) {
-        if ((state == SeatState.LOCKED || state == SeatState.BOOKED) && user.equals(holder)) {
+    /** Frees the seat only if this booking still owns it (cancel, expiry, rollback). */
+    synchronized void release(String bookingId) {
+        if (state != SeatState.AVAILABLE && bookingId.equals(holder)) {
             state = SeatState.AVAILABLE;
             holder = null;
             lockedUntil = null;
@@ -37919,7 +37996,10 @@ class Show {
         this.movie = movie;
         this.startTime = startTime;
         this.prices = Map.copyOf(prices);
-        for (Seat s : screen.seats()) seats.put(s.id(), new ShowSeat(s));
+        for (Seat s : screen.seats()) {
+            if (!this.prices.containsKey(s.type())) throw new IllegalArgumentException("No price for " + s.type());
+            seats.put(s.id(), new ShowSeat(s));
+        }
     }
 
     ShowSeat seat(String seatId) {
@@ -38022,6 +38102,7 @@ class SeatUnavailableException extends IllegalStateException {
     private final Supplier<Instant> clock;
     private final Map<String, Booking> bookings = new ConcurrentHashMap<>();
     private final AtomicLong seq = new AtomicLong(500);
+    private final Queue<String> refundsToRetry = new ConcurrentLinkedQueue<>();
 
     BookingService(PaymentGateway gateway, Supplier<Instant> clock) {
         this.gateway = gateway;
@@ -38031,24 +38112,30 @@ class SeatUnavailableException extends IllegalStateException {
     /** All-or-nothing: either every requested seat is locked for the user, or none is. */
     Booking hold(String userId, Show show, List<String> requestedSeatIds) {
         Instant now = clock.get();
-        List<ShowSeat> acquired = new ArrayList<>();
-        // Sorted, de-duplicated order. Not needed for deadlock-freedom here (each tryLock is
-        // non-blocking) but it makes behaviour deterministic and ready for lock-based stores.
+        if (requestedSeatIds.isEmpty()) throw new IllegalArgumentException("Pick at least one seat");
+        if (!now.isBefore(show.startTime())) throw new IllegalStateException("Show has started");
+        // Resolve and price every seat BEFORE locking any, so a bad id cannot strand a partial hold.
+        // Sorted and de-duplicated: not needed for deadlock-freedom (tryLock never waits), but it
+        // makes behaviour deterministic and ready for lock-based stores.
+        List<ShowSeat> wanted = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
         for (String seatId : new TreeSet<>(requestedSeatIds)) {
             ShowSeat ss = show.seat(seatId);
-            if (!ss.tryLock(userId, now, HOLD_TTL)) {
-                for (ShowSeat done : acquired) done.release(userId); // roll back partial holds
-                throw new SeatUnavailableException(seatId);
+            wanted.add(ss);
+            ids.add(seatId);
+            total = total.add(show.priceOf(ss.seat().type()));
+        }
+        String bookingId = "BK" + seq.incrementAndGet(); // the hold token: who owns each seat
+        List<ShowSeat> acquired = new ArrayList<>();
+        for (ShowSeat ss : wanted) {
+            if (!ss.tryLock(bookingId, now, HOLD_TTL)) {
+                for (ShowSeat done : acquired) done.release(bookingId); // roll back partial holds
+                throw new SeatUnavailableException(ss.seat().id());
             }
             acquired.add(ss);
         }
-        BigDecimal total = BigDecimal.ZERO;
-        List<String> ids = new ArrayList<>();
-        for (ShowSeat ss : acquired) {
-            total = total.add(show.priceOf(ss.seat().type()));
-            ids.add(ss.seat().id());
-        }
-        Booking booking = new Booking("BK" + seq.incrementAndGet(), userId, show, ids, total, now.plus(HOLD_TTL));
+        Booking booking = new Booking(bookingId, userId, show, ids, total, now.plus(HOLD_TTL));
         bookings.put(booking.id(), booking);
         return booking;
     }
@@ -38065,21 +38152,20 @@ class SeatUnavailableException extends IllegalStateException {
                 b.transition(BookingStatus.EXPIRED);
                 throw new IllegalStateException("Hold expired for " + b.id());
             }
+            // The booking id is the gateway's idempotency key. If charge() throws, the outcome is
+            // unknown: a real system records that and reconciles by booking id before giving up.
             if (!gateway.charge(b.id(), b.amount())) {
                 throw new IllegalStateException("Payment declined; seats remain held until expiry");
             }
-            List<ShowSeat> confirmed = new ArrayList<>();
             for (String seatId : b.seatIds()) {
                 ShowSeat ss = b.show().seat(seatId);
-                if (!ss.confirm(b.userId(), clock.get())) {
+                if (!ss.confirm(b.id(), clock.get())) {
                     // lost the hold while paying (slow gateway): undo and refund, never double sell
-                    for (ShowSeat c : confirmed) c.release(b.userId());
-                    gateway.refund(b.id(), b.amount());
-                    releaseSeats(b);
+                    releaseSeats(b); // includes the seats already confirmed
                     b.transition(BookingStatus.EXPIRED);
+                    refund(b);
                     throw new IllegalStateException("Seats lost during payment; refunded " + b.id());
                 }
-                confirmed.add(ss);
             }
             b.transition(BookingStatus.CONFIRMED);
             return b;
@@ -38090,9 +38176,12 @@ class SeatUnavailableException extends IllegalStateException {
         Booking b = find(bookingId);
         synchronized (b) {
             BookingStatus before = b.status();
+            if (before == BookingStatus.CONFIRMED && !clock.get().isBefore(b.show().startTime())) {
+                throw new IllegalStateException("Too late to cancel: show has started");
+            }
             b.transition(BookingStatus.CANCELLED); // throws if EXPIRED or CANCELLED
             releaseSeats(b);
-            if (before == BookingStatus.CONFIRMED) gateway.refund(b.id(), b.amount());
+            if (before == BookingStatus.CONFIRMED) refund(b);
         }
     }
 
@@ -38113,7 +38202,16 @@ class SeatUnavailableException extends IllegalStateException {
     }
 
     private void releaseSeats(Booking b) {
-        for (String seatId : b.seatIds()) b.show().seat(seatId).release(b.userId());
+        for (String seatId : b.seatIds()) b.show().seat(seatId).release(b.id());
+    }
+
+    /** A refund that fails must not be forgotten; in production this queue is a durable table. */
+    private void refund(Booking b) {
+        try {
+            gateway.refund(b.id(), b.amount());
+        } catch (RuntimeException e) {
+            refundsToRetry.add(b.id());
+        }
     }
 
     private Booking find(String id) {
@@ -38168,11 +38266,11 @@ alice holds: BK501 PENDING seats=[A1, A2] amount=400
 bob failed: Seat not available: A2
 available now: [B1]
 available after 6 min: [A1, A2, B1]
-bob holds: BK502 PENDING seats=[A1, B1] amount=550
+bob holds: BK503 PENDING seats=[A1, B1] amount=550
 alice pay: Hold expired for BK501
-  charged 550 for BK502
-bob pays: BK502 CONFIRMED seats=[A1, B1] amount=550
-  refunded 550 for BK502
+  charged 550 for BK503
+bob pays: BK503 CONFIRMED seats=[A1, B1] amount=550
+  refunded 550 for BK503
 after cancel: [A1, A2, B1]
 */`
         }
@@ -38197,7 +38295,7 @@ after cancel: [A1, A2, B1]
             { from: 'u', to: 'svc', text: 'pay(bookingId)' },
             { from: 'svc', to: 'pg', text: 'charge(bookingId, amount)' },
             { from: 'pg', to: 'svc', text: 'ok', dashed: true },
-            { from: 'svc', to: 'ss', text: 'confirm(user) for each seat', note: 'LOCKED by user and not expired -> BOOKED' },
+            { from: 'svc', to: 'ss', text: 'confirm(bookingId)', note: 'each seat: LOCKED by this booking and not expired -> BOOKED' },
             { from: 'svc', to: 'u', text: 'Booking CONFIRMED', dashed: true }
           ] },
         { t: 'sequence', caption: 'Contention: two users select the same seat; and an expiry that frees it.',
@@ -38207,14 +38305,14 @@ after cancel: [A1, A2, B1]
             { id: 'ss', label: 'ShowSeat A2' }
           ],
           steps: [
-            { from: 'a', to: 'ss', text: 'tryLock(alice, t0)' },
+            { from: 'a', to: 'ss', text: 'tryLock(BK1, t0)', note: 'BK1 is Alice' },
             { from: 'ss', to: 'a', text: 'true (LOCKED until t0+5m)', dashed: true },
-            { from: 'b', to: 'ss', text: 'tryLock(bob, t0+1m)' },
-            { from: 'ss', to: 'b', text: 'false: held by other, not expired', dashed: true },
-            { from: 'b', to: 'ss', text: 'tryLock(bob, t0+6m)' },
+            { from: 'b', to: 'ss', text: 'tryLock(BK2, t0+1m)', note: 'BK2 is Bob' },
+            { from: 'ss', to: 'b', text: 'false: live lock held', dashed: true },
+            { from: 'b', to: 'ss', text: 'tryLock(BK3, t0+6m)', note: 'Bob retries' },
             { from: 'ss', to: 'b', text: 'true: previous lock expired, treated as free', dashed: true },
-            { from: 'a', to: 'ss', text: 'confirm(alice, t0+7m)' },
-            { from: 'ss', to: 'a', text: 'false: holder is bob', dashed: true, note: 'alice must be refunded, never double sold' }
+            { from: 'a', to: 'ss', text: 'confirm(BK1, t0+7m)' },
+            { from: 'ss', to: 'a', text: 'false: holder is BK3', dashed: true, note: 'if Alice was charged, refund; never double sell' }
           ] }
       ]
     },
@@ -38237,9 +38335,10 @@ after cancel: [A1, A2, B1]
       id: 'concurrency',
       title: 'Concurrency: the races in this design',
       blocks: [
-        { t: 'p', text: "This problem is chosen precisely because concurrency is the core. A strong answer **names the race before being asked** and gives an invariant to protect: *a ShowSeat is BOOKED by at most one booking, and a LOCKED seat has exactly one live holder.*" },
+        { t: 'p', text: "This problem is chosen precisely because concurrency is the core. A strong answer **names the race before being asked** and gives an invariant to protect: *a ShowSeat is BOOKED by at most one booking, and a LOCKED seat has at most one live holder.*" },
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
           ['Double booking of one seat', "Alice and Bob read AVAILABLE for A2 and both write LOCKED/BOOKED (check-then-act).", "`tryLock` is a single synchronized read-modify-write on that `ShowSeat`. Exactly one of two simultaneous callers sees AVAILABLE."],
+          ['Old booking releases a newer hold', "The same user holds A1 twice; expiring or cancelling the first booking frees the seat that the second one paid for.", "Ownership is the booking id: `release` and `confirm` act only if that booking still holds the seat."],
           ['Partial multi-seat hold (A1 ok, A2 taken)', "Bob wants A1+A2, gets A1, fails on A2, leaves A1 locked for 5 minutes for nothing.", "All-or-nothing: on the first failure release every seat acquired so far. Two buyers wanting overlapping sets may both fail (livelock-ish) but the failure is fast, no one blocks, and a retry resolves it."],
           ['Deadlock on overlapping seat sets', "Alice locks A1 then waits for A2; Bob locks A2 then waits for A1.", "Never wait while holding. `tryLock` is non-blocking, so there is no hold-and-wait. If seats were locked in a blocking store, acquire in a global sorted order."],
           ['Payment completes after lock expiry', "Gateway is slow; lock expires; another user locks the seat; the first payment returns success.", "`confirm` re-checks holder and expiry atomically. If it fails after charging, refund and expire the booking. Payment and seat confirmation are not atomic, so compensation is mandatory (the saga idea in [[saga-pattern]])."],
@@ -38253,7 +38352,7 @@ after cancel: [A1, A2, B1]
           { name: 'Global lock', pros: ['Simplest'], cons: ['Cannot scale beyond one core of throughput', 'Payment I/O inside would freeze the platform'], useWhen: 'never in production' },
           { name: 'Optimistic version check', pros: ['No lock held; works in any database'], cons: ['Retries under heavy contention', 'Needs a version column and conditional update'], useWhen: 'database-backed inventory' }
         ] },
-        { t: 'callout', kind: 'sde2', title: 'The database translation', text: "`tryLock` becomes: `UPDATE show_seat SET state='LOCKED', holder=:u, locked_until=:t WHERE show_id=:s AND seat_id=:x AND (state='AVAILABLE' OR (state='LOCKED' AND locked_until < now()))`. If rows affected is 1 you own the seat. This is an atomic compare-and-set in SQL; no explicit lock needed. For multiple seats, run all updates in one transaction and roll back if any updates fewer rows than expected ([[transactions-acid]])." }
+        { t: 'callout', kind: 'sde2', title: 'The database translation', text: "`tryLock` becomes: `UPDATE show_seat SET state='LOCKED', holder=:u, locked_until=:t WHERE show_id=:s AND seat_id=:x AND (state='AVAILABLE' OR (state='LOCKED' AND locked_until < now()))`. If rows affected is 1 you own the seat (`holder` is the booking id). This is an atomic compare-and-set in SQL; no explicit lock needed. For multiple seats, run all updates in one transaction and roll back if any updates fewer rows than expected ([[transactions-acid]]). Row locks are held until commit, so update seats in a fixed order to avoid database deadlocks." }
       ]
     },
     {
@@ -38261,11 +38360,11 @@ after cancel: [A1, A2, B1]
       title: 'Follow-up questions interviewers ask',
       blocks: [
         { t: 'h', text: '1. How do you release expired locks: timer, sweeper or lazy check?' },
-        { t: 'p', text: "Lazy check is the source of truth: every read and every lock attempt compares `now` with `lockedUntil`, so an expired lock is simply treated as free. A periodic sweeper is optional housekeeping (it flips abandoned bookings to EXPIRED and keeps counters tidy). Per-hold timers are the worst option: many objects, lost on restart, and they still need the lazy check to be correct." },
+        { t: 'p', text: "Lazy check is the source of truth: every read and every lock attempt compares `now` with `lockedUntil`, so an expired lock is simply treated as free. A periodic sweeper is optional housekeeping (it flips abandoned bookings to EXPIRED and keeps counters tidy). In the code above `pay` holds the booking's monitor during the gateway call, so a sweeper reaching that booking waits; give the gateway call a timeout, or move to a PAYMENT_IN_PROGRESS status and call it outside the lock. Per-hold timers are the worst option: many objects, lost on restart, and they still need the lazy check to be correct." },
         { t: 'h', text: '2. Now make it distributed: 20 service instances, 1 million users, one hot show.' },
-        { t: 'p', text: "The seat state moves to a shared store. Options: a relational row per ShowSeat with the conditional UPDATE above (simple, correct, limited by one primary), or Redis `SET key value NX PX 300000` per seat with a Lua script for multi-seat all-or-nothing, with the database as the final authority on BOOKED. For a flash sale, put a virtual waiting room/queue in front to meter users into the booking flow and partition inventory by show id so each show maps to one shard. Full treatment in [[cs-ticket-booking]] and [[distributed-locks]]; fencing tokens matter if a slow client acts after its lock expired." },
+        { t: 'p', text: "The seat state moves to a shared store. Options: a relational row per ShowSeat with the conditional UPDATE above (simple, correct, limited by one primary), or Redis `SET key bookingId NX PX 300000` per seat (release with a script that deletes only if the value still matches) plus a script for multi-seat all-or-nothing, with the database as the final authority on BOOKED. For a flash sale, put a virtual waiting room/queue in front to meter users into the booking flow and partition inventory by show id so each show maps to one shard. Full treatment in [[cs-ticket-booking]] and [[distributed-locks]]; fencing tokens matter if a slow client acts after its lock expired." },
         { t: 'h', text: '3. Payment succeeded but the confirmation call crashed. What now?' },
-        { t: 'p', text: "Make `pay` idempotent: the booking id is the idempotency key sent to the gateway, and the confirm step is retryable because `confirm` on a seat already BOOKED by the same user can be treated as success. A recovery job scans bookings that are PENDING with a successful charge and completes or refunds them. See [[idempotency-exactly-once]]." },
+        { t: 'p', text: "Make `pay` idempotent: the booking id is the idempotency key sent to the gateway, and the confirm step is retryable because `confirm` on a seat already BOOKED by the same booking returns true. A recovery job scans bookings that are PENDING with a successful charge and completes or refunds them. See [[idempotency-exactly-once]]." },
         { t: 'h', text: '4. How would you show live seat availability to thousands of viewers?' },
         { t: 'p', text: "Read path is separate from the write path: publish seat state changes as events, maintain a cached seat map per show, and push diffs to clients (polling or WebSocket). The map can be slightly stale; `hold` is authoritative." },
         { t: 'h', text: '5. What if two users each want 4 adjacent seats in the same row?' },
@@ -38294,7 +38393,7 @@ after cancel: [A1, A2, B1]
   takeaways: [
     "Separate the static Seat from the per-show ShowSeat; the ShowSeat is the contended resource and carries state, holder and expiry.",
     "Selecting is not buying: a temporary lock with a TTL holds seats while the user pays, and expired locks are simply treated as free.",
-    "Make every ShowSeat transition (tryLock, confirm, release) one atomic operation; that alone prevents double booking.",
+    "Make every ShowSeat transition (tryLock, confirm, release) one atomic operation, and let only the booking that owns a seat confirm or release it.",
     "Multi-seat holds are all-or-nothing: on the first failure release the seats already acquired. Non-blocking tryLock cannot deadlock.",
     "Payment and seat confirmation are not atomic. Re-check the hold at confirm time and refund if it was lost; never double sell.",
     "Model BookingStatus as a state machine with allowed transitions so illegal jumps throw.",
@@ -38302,8 +38401,8 @@ after cancel: [A1, A2, B1]
     "In a database the same idea is a conditional UPDATE whose affected row count tells you whether you won."
   ],
   interviewQuestions: [
-    { q: 'Design the seat-selection and booking flow of a movie ticket system so no seat is sold twice.', level: 'SDE-2', hint: 'ShowSeat, atomic tryLock with expiry, confirm re-check.',
-      answer: ['Separate Seat (layout) from ShowSeat (per-show state AVAILABLE/LOCKED/BOOKED, holder, lockedUntil).', 'hold: atomic tryLock per seat, all-or-nothing with rollback; booking PENDING with expiry.', 'pay: charge, then confirm each seat requiring still-valid holder lock; else refund and expire.', 'Expiry is lazy (compare timestamps), sweeper optional.'] },
+    { q: 'Design the seat-selection and booking flow of a movie ticket system so no seat is sold twice.', level: 'SDE-2', hint: 'ShowSeat, atomic tryLock with expiry, confirm re-check, ownership by booking.',
+      answer: ['Separate Seat (layout) from ShowSeat (per-show state AVAILABLE/LOCKED/BOOKED, holder, lockedUntil).', 'hold: atomic tryLock per seat with the booking id as holder, all-or-nothing with rollback; booking PENDING with expiry.', 'pay: charge, then confirm each seat requiring still-valid holder lock; else refund and expire.', 'Expiry is lazy (compare timestamps), sweeper optional.'] },
     { q: 'How do you implement the 5-minute seat hold without a timer per seat?', level: 'SDE-2', hint: 'Store lockedUntil and compare on access.',
       answer: ['Store holder and lockedUntil with the lock.', 'tryLock treats an expired lock as free; confirm requires now before lockedUntil.', 'A periodic sweeper only updates booking statuses and metrics.', 'In SQL or Redis, the same: conditional update with locked_until < now() or a key TTL.'] },
     { q: 'A user pays successfully, but their seat lock expired during payment and another user took the seat. What do you do?', level: 'SDE-2', hint: 'Payment and seat confirmation are not atomic.',
@@ -38347,7 +38446,14 @@ after cancel: [A1, A2, B1]
     { title: 'Redis SET command (NX, PX options)', url: 'https://redis.io/docs/latest/commands/set/', type: 'docs', author: 'Redis', why: 'The primitive behind TTL seat locks in a distributed deployment.', free: true },
     { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', type: 'book', author: 'Martin Kleppmann', why: 'Chapters on transactions and distributed locks explain why check-then-act and lock expiry need fencing.', free: false }
   ],
-  viz: []
+  viz: [],
+  sources: [
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'synchronized methods give mutual exclusion and visibility between threads; final fields set in a constructor are safely visible.' },
+    { title: 'PostgreSQL documentation: Transaction Isolation', url: 'https://www.postgresql.org/docs/current/transaction-iso.html', supports: 'A concurrent UPDATE waits and re-checks its WHERE clause under Read Committed, so a conditional seat update has one winner.' },
+    { title: 'PostgreSQL documentation: Explicit Locking', url: 'https://www.postgresql.org/docs/current/explicit-locking.html', supports: 'Row locks last until the transaction ends and can deadlock; a consistent lock order avoids it.' },
+    { title: 'Redis documentation: SET', url: 'https://redis.io/docs/latest/commands/set/', supports: 'NX with PX creates an expiring lock key; release should delete only when the stored token still matches.' }
+  ],
+  checked: '2026-12-13'
 });
 
 } catch (e) { console.error('[bundle] lld-bookmyshow.js:', e); } })();
@@ -38496,6 +38602,7 @@ SDH.addTopic({
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -38516,7 +38623,11 @@ record Transfer(String from, String to, long amount) {
 }
 
 record Expense(String id, String groupId, String paidBy, long total,
-               Map<String, Long> shares, String description) {}
+               Map<String, Long> shares, String description) {
+    Expense {   // copy, so no caller can edit history through the map they hold
+        shares = Collections.unmodifiableMap(new LinkedHashMap<>(shares));
+    }
+}
 
 final class Money {
     private Money() {}
@@ -38557,6 +38668,9 @@ class ExactSplit implements SplitStrategy {
         if (!amounts.keySet().equals(new LinkedHashSet<>(participants))) {
             throw new IllegalArgumentException("Exact amounts must cover exactly the participants");
         }
+        if (amounts.values().stream().anyMatch(a -> a < 0)) {
+            throw new IllegalArgumentException("Exact amounts cannot be negative");
+        }
         long sum = amounts.values().stream().mapToLong(Long::longValue).sum();
         if (sum != total) {
             throw new IllegalArgumentException("Exact amounts sum to " + sum + " but total is " + total);
@@ -38575,6 +38689,9 @@ class PercentSplit implements SplitStrategy {
     public Map<String, Long> split(long total, List<String> participants) {
         if (!percents.keySet().equals(new LinkedHashSet<>(participants))) {
             throw new IllegalArgumentException("Percentages must cover exactly the participants");
+        }
+        if (percents.values().stream().anyMatch(p -> p.signum() < 0)) {
+            throw new IllegalArgumentException("Percentages cannot be negative");
         }
         BigDecimal sum = percents.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         if (sum.compareTo(HUNDRED) != 0) throw new IllegalArgumentException("Percentages sum to " + sum);
@@ -38608,6 +38725,7 @@ class PercentSplit implements SplitStrategy {
     private final Map<String, Long> net = new HashMap<>();   // + : is owed, - : owes
     private final Map<Pair, Long> owes = new HashMap<>();    // only one direction per pair is non-zero
     private final List<Expense> history = new ArrayList<>();
+    private final List<Transfer> payments = new ArrayList<>();
 
     synchronized void record(Expense e) {
         history.add(e);
@@ -38623,12 +38741,25 @@ class PercentSplit implements SplitStrategy {
 
     synchronized void settle(String from, String to, long amount) {
         if (amount <= 0) throw new IllegalArgumentException("Amount must be positive");
+        if (from.equals(to)) throw new IllegalArgumentException("Cannot pay yourself");
+        payments.add(new Transfer(from, to, amount));
         net.merge(from, amount, Long::sum);
         net.merge(to, -amount, Long::sum);
-        addDebt(to, from, amount); // paying reduces what 'from' owes 'to' (or creates the reverse debt)
+        if (owes.getOrDefault(new Pair(from, to), 0L) >= amount) {
+            addDebt(to, from, amount);          // cancels part of an existing debt
+        } else {
+            // Paid along the simplified plan (or overpaid). Keeping the old pairs would show people
+            // who are square as still owing each other, so re-derive the pairs from the nets.
+            owes.clear();
+            for (Transfer t : simplify()) owes.put(new Pair(t.from(), t.to()), t.amount());
+        }
     }
 
     private void addDebt(String debtor, String creditor, long amount) {
+        if (amount < 0) {                       // a reversing expense flips the direction
+            addDebt(creditor, debtor, -amount);
+            return;
+        }
         Long reverse = owes.get(new Pair(creditor, debtor));
         if (reverse != null) {
             if (reverse > amount) { owes.put(new Pair(creditor, debtor), reverse - amount); return; }
@@ -38682,8 +38813,11 @@ class Group {
     Group(String id, String name, Set<String> members) {
         this.id = id;
         this.name = name;
-        this.members = new LinkedHashSet<>(members);
+        this.members = ConcurrentHashMap.newKeySet();   // members can join while expenses are added
+        this.members.addAll(members);
     }
+
+    void add(String userId) { members.add(userId); }
 
     boolean has(String userId) { return members.contains(userId); }
     String id() { return id; }
@@ -38719,7 +38853,11 @@ class Group {
     }
 
     void settleUp(String groupId, String from, String to, long amount) {
-        groups.get(groupId).ledger().settle(from, to, amount);
+        Group g = groups.get(groupId);
+        if (g == null || !g.has(from) || !g.has(to)) {
+            throw new IllegalArgumentException("Unknown group or member");
+        }
+        g.ledger().settle(from, to, amount);
     }
 
     Group group(String id) { return groups.get(id); }
@@ -38783,7 +38921,7 @@ chain simplified: [A pays D 40.00]
           ['2', 'Cat 10', 'Bo 10', 'Cat (20) pays the larger of Ann 10 / Bo 10 (tie broken by id: Ann) 10. Cat has 10 left.'],
           ['3', 'none', 'none', 'Cat (10) pays Bo 10. Done.']
         ], caption: 'Three transfers for four people: always at most n-1, because each transfer fully settles at least one person.' },
-        { t: 'callout', kind: 'warn', title: 'Greedy is not always minimal', text: "The truly minimum number of transfers needs to partition people into the largest number of subsets whose net balances each sum to zero (each subset needs size-1 transfers). Finding that partition is NP-hard (it reduces from subset-sum). Greedy gives at most n-1 and is optimal when no proper subset nets to zero. Say this in the interview: it shows you know the limit. For real groups (n < 20) a bitmask DP over subsets finds the optimum in O(2^n * n)." },
+        { t: 'callout', kind: 'warn', title: 'Greedy is not always minimal', text: "The truly minimum number of transfers needs to partition people into the largest number of subsets whose net balances each sum to zero (each subset needs size-1 transfers). Finding that partition is NP-hard (it reduces from subset-sum). Greedy gives at most n-1 and is optimal when no proper subset nets to zero. Say this in the interview: it shows you know the limit. For small groups (up to about 20 people) a bitmask DP over subsets finds the optimum in O(2^n * n)." },
         { t: 'p', text: "Complexity of the greedy pass: building the heaps is O(n log n); each loop iteration removes at least one participant from a heap, so there are at most n-1 iterations, each O(log n). Total **O(n log n)**." }
       ]
     },
@@ -38831,7 +38969,7 @@ chain simplified: [A pays D 40.00]
           ['Split by shares (2:1:1) or by adjustment (+10 for one person)', "New `SplitStrategy` classes (`ShareSplit`, `AdjustmentSplit`). Same largest-remainder helper can be extracted into a shared utility.", '`ExpenseService`, `Ledger`'],
           ['Multiple payers for one expense', "Replace `paidBy` with `Map<String, Long> paidAmounts` in `Expense`; `Ledger.record` credits each payer by what they paid and debits each participant by their share.", 'Strategies'],
           ['Multi-currency', "Add `Currency` to `Expense`; each group has a base currency; a `ExchangeRateProvider` interface converts at record time (store the rate used).", 'Split algorithms'],
-          ['Expense edit or delete', "Delete = record a reversing expense (negated shares); edit = delete + add. History remains auditable.", 'Ledger arithmetic'],
+          ['Expense edit or delete', "Delete = call `Ledger.record` with a reversing expense (negated total and shares; `addDebt` flips the direction). Edit = delete + add, under one lock so no reader sees the gap. History remains auditable.", 'Ledger arithmetic'],
           ['Recurring expenses (rent)', "A scheduler that creates expenses from a template.", 'Everything else'],
           ['Notifications (you were added to an expense)', "Observer on `ExpenseService`, as in [[lld-notification]].", 'Ledger'],
           ['Alternate simplification (optimal)', "Another implementation of a `DebtSimplifier` interface (subset DP). Today `simplify` lives on the ledger; extract the interface when a second algorithm exists.", 'Net-balance computation']
@@ -38843,10 +38981,10 @@ chain simplified: [A pays D 40.00]
       title: 'Concurrency: the races in this design',
       blocks: [
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
-          ['Torn expense', "Thread 1 applies shares of an expense to Bob and Carol; thread 2 reads balances in between and sees Bob charged but Carol not. The nets no longer sum to zero.", "`Ledger.record` and every reader are `synchronized` on the ledger: an expense is applied as one unit and balances are a consistent snapshot."],
+          ['Torn expense', "Thread 1 applies shares of an expense to Bob and Carol; thread 2 reads balances in between and sees Bob charged but Carol not. The nets no longer sum to zero.", "`Ledger.record` and every reader are `synchronized` on the ledger: an expense is applied as one unit and each read is a consistent snapshot."],
           ['Lost update on a balance', "Two expenses read-modify-write the same user's balance; one write overwrites the other.", "Same lock; or atomic merges. `HashMap` is not thread-safe, so the lock is not optional."],
           ['Settle races with simplify', "A settlement lands while simplify iterates the maps: ConcurrentModificationException or an inconsistent plan.", "`simplify` copies work under the same lock. It computes from the net map while holding it; the plan is a snapshot and may be stale by the time someone pays, which is normal."],
-          ['Duplicate submission', "The client retries after a timeout and the same expense is recorded twice.", "Idempotency key on the request (client-generated id) stored with the expense; a repeat returns the existing one. See [[idempotency-exactly-once]]."],
+          ['Duplicate submission', "The client retries after a timeout and the same expense is recorded twice.", "Idempotency key on the request (client-generated id) stored with the expense; a repeat returns the existing one (not in the reference code). See [[idempotency-exactly-once]]."],
           ['Cross-group deadlock', "A transfer touching two groups' ledgers locks them in opposite orders.", "There is no cross-group operation: the group is the lock boundary. If one is added, lock by group id order."]
         ] },
         { t: 'compare', title: 'Lock granularity', items: [
@@ -38854,7 +38992,7 @@ chain simplified: [A pays D 40.00]
           { name: 'One global lock', pros: ['Simplest'], cons: ['All groups queue behind each other'], useWhen: 'toy projects' },
           { name: 'Per-user atomic balances (LongAdder / atomic map)', pros: ['No lock for single-balance updates'], cons: ['An expense touches many balances: atomic individually, not together, so readers can see a torn expense'], useWhen: 'only if eventual consistency of the sum is acceptable' }
         ] },
-        { t: 'p', text: "In a database the same atomicity is one transaction that inserts the expense row, its share rows and updates the per-pair balance rows, with a `CHECK` that nets sum to zero maintained by construction. Concurrent writers to one group serialise on the group row (`SELECT ... FOR UPDATE`) or use an optimistic version column ([[transactions-acid]])." }
+        { t: 'p', text: "In a database the same atomicity is one transaction that inserts the expense row, its share rows and updates the per-pair balance rows. Nets sum to zero by construction, because every transaction applies equal and opposite amounts; do not expect a `CHECK` constraint to enforce it, since it cannot look at other rows. Concurrent writers to one group serialise on the group row (`SELECT ... FOR UPDATE`) or use an optimistic version column ([[transactions-acid]])." }
       ]
     },
     {
@@ -38868,9 +39006,9 @@ chain simplified: [A pays D 40.00]
         { t: 'h', text: '3. Is the greedy simplification optimal?' },
         { t: 'p', text: "No, only bounded: at most n-1 transfers. The optimum equals n minus the maximum number of disjoint zero-sum subsets of net balances, which is NP-hard in general (subset sum). For small groups use bitmask DP over subsets. In practice products often skip optimality and prefer **stable, explainable** plans." },
         { t: 'h', text: '4. Should simplification change what users see as debts?' },
-        { t: 'p', text: "It is a view, not the record. Keep the true pairwise ledger and the expense history; show the simplified plan as a suggestion. Rewriting real debts to fictional ones ('you now owe Dave, who you never met') surprises users and complicates disputes. Splitwise-like products make it an opt-in group setting." },
+        { t: 'p', text: "Viewing the plan changes nothing: it is a suggestion. The record is the expense and payment history. But once someone actually pays along the plan, to a person they did not directly owe, the old pairwise view no longer adds up (people with zero net would still appear to owe each other), so the reference code re-derives the pairs from the nets. Changing who owes whom can surprise users ('I now owe Dave, who I never met'), so a product should make simplification an opt-in group setting and say so." },
         { t: 'h', text: '5. Now make it a distributed, multi-region product.' },
-        { t: 'p', text: "Shard by group id: a group's expenses, ledger and balances live on one shard, so ledger atomicity stays a local transaction. Store expenses as an append-only log and derive balances (event sourcing, [[event-sourcing]]) so balances can be rebuilt and audited. Mobile clients work offline and sync with idempotency keys; conflicting edits to the same expense use last-writer-wins with version numbers or are surfaced to users. Notifications go through a queue." },
+        { t: 'p', text: "Shard by group id: a group's expenses, ledger and balances live on one shard, so ledger atomicity stays a local transaction. Store expenses as an append-only log and derive balances (event sourcing, [[event-sourcing]]) so balances can be rebuilt and audited. Mobile clients work offline and sync with idempotency keys; conflicting edits to the same expense are detected with version numbers and surfaced to users (silently keeping the last write loses a money change). Notifications go through a queue." },
         { t: 'h', text: '6. How would you test the split strategies?' },
         { t: 'p', text: "Property tests: for random totals and participant counts, shares sum exactly to the total, no share is negative, equal shares differ by at most one minor unit, percent shares differ from the exact value by less than one unit. Plus examples: 1 minor unit among 3 people, 100% to one person, percentages like 33.33/33.33/33.34." }
       ]
@@ -38898,7 +39036,7 @@ chain simplified: [A pays D 40.00]
     "Simplify debts on net balances: two heaps, largest debtor pays largest creditor, at most n-1 transfers, O(n log n).",
     "Greedy simplification is not always minimal; the optimum is NP-hard (subset-sum-like), so state the limit and mention bitmask DP for small groups.",
     "A group is the unit of consistency and locking; cross-group operations do not exist.",
-    "Treat simplified plans as a suggestion layer, not a rewrite of real debt history."
+    "A simplified plan is a suggestion until someone pays along it; then pairwise debts must be re-derived from net balances, while expense and payment history stay untouched."
   ],
   interviewQuestions: [
     { q: 'Design Splitwise. How do you represent splits and keep the balances correct?', level: 'SDE-2', hint: 'Strategy, minor units, atomic ledger.',
@@ -38939,7 +39077,14 @@ chain simplified: [A pays D 40.00]
     { front: 'How does debt simplification work?', back: 'Compute net balance per person; repeatedly let the largest debtor pay the largest creditor min(amounts) using two heaps. At most n-1 transfers, O(n log n).' },
     { front: 'Is greedy simplification optimal?', back: 'No. Minimum transfers requires the maximum number of disjoint zero-sum subsets, NP-hard. Greedy gives at most n-1; bitmask DP finds optimal for small n.' },
     { front: 'Why does Ledger.record need to be atomic?', back: 'An expense touches many balances. Readers must never see half of it, and concurrent writers must not lose updates, or nets stop summing to zero.' },
-    { front: 'Should simplification rewrite stored debts?', back: 'No. Keep true pairwise debts and history; present the simplified plan as a suggestion or opt-in view.' }
+    { front: 'Should simplification rewrite stored debts?', back: 'Never the history. Viewing the plan changes nothing, but a payment along it forces the derived pairwise view to be rebuilt from net balances, so offer it as an opt-in group setting.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'BigDecimal (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html', supports: '0.1 cannot be represented exactly as a double or any finite binary fraction.' },
+    { title: 'HashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/HashMap.html', supports: 'HashMap is not synchronized and needs external synchronization under concurrent modification.' },
+    { title: 'Arrays (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Arrays.html', supports: 'Sorting an object array is stable, so equal remainders keep input order.' },
+    { title: 'PostgreSQL docs: Constraints', url: 'https://www.postgresql.org/docs/current/ddl-constraints.html', supports: 'A CHECK constraint cannot reference rows other than the one being checked.' },
   ],
   resources: [
     { title: 'Strategy pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring Guru', why: 'The pattern behind the equal, exact and percentage splits.', free: true },
@@ -39095,7 +39240,7 @@ SDH.addTopic({
       id: 'code',
       title: 'Reference implementation (Java 17)',
       blocks: [
-        { t: 'p', text: "Money is in integer minor units. Inserted coins are tracked separately from the bank so a cancel returns the **exact** coins inserted. On purchase the inserted coins are added to the bank tentatively, change is computed from the combined bank, and everything rolls back cleanly if change is impossible." },
+        { t: 'p', text: "Money is in integer minor units. Inserted coins are tracked separately from the bank so a cancel returns the **exact** coins inserted. On purchase, change is computed on a scratch copy of bank plus inserted coins; the real maps change only after change is known to be possible." },
         { t: 'code', lang: 'java', caption: '1. Model and change-making strategies',
           code: `import java.util.ArrayList;
 import java.util.EnumMap;
@@ -39262,15 +39407,21 @@ class VendingMachine {
 
     // ---- admin API ----
     synchronized void refill(String code, Product product, int quantity) {
+        if (quantity <= 0) throw new IllegalArgumentException("quantity must be positive");
         Slot slot = slots.get(code);
-        if (slot == null) slots.put(code, new Slot(product, quantity));
-        else slot.add(quantity);
+        if (slot == null || slot.quantity() == 0) slots.put(code, new Slot(product, quantity));
+        else if (slot.product().equals(product)) slot.add(quantity);
+        else throw new IllegalStateException("Empty slot " + code + " before changing its product or price");
     }
 
-    synchronized void loadCoins(Coin coin, int count) { bank.merge(coin, count, Integer::sum); }
+    synchronized void loadCoins(Coin coin, int count) {
+        if (count <= 0) throw new IllegalArgumentException("count must be positive");
+        bank.merge(coin, count, Integer::sum);
+    }
 
     /** Removes cash above a float of 'keepPerCoin' coins of each kind so change stays possible. */
     synchronized Map<Coin, Integer> collectCash(int keepPerCoin) {
+        if (keepPerCoin < 0) throw new IllegalArgumentException("float cannot be negative");
         Map<Coin, Integer> taken = new EnumMap<>(Coin.class);
         for (Coin c : Coin.values()) {
             int have = bank.getOrDefault(c, 0);
@@ -39282,13 +39433,16 @@ class VendingMachine {
         return taken;
     }
 
-    synchronized void setOutOfService(boolean outOfService) {
+    /** Returns the coins ejected to the customer (empty if no purchase was in progress). */
+    synchronized Map<Coin, Integer> setOutOfService(boolean outOfService) {
         if (outOfService) {
-            refundInserted(); // never keep customer money
+            Map<Coin, Integer> refund = refundInserted(); // never keep customer money
             state = new OutOfServiceState();
-        } else {
-            state = new IdleState();
+            return refund;
         }
+        // only leave OUT_OF_SERVICE; resetting a live purchase would strand its coins
+        if (state instanceof OutOfServiceState) state = new IdleState();
+        return Map.of();
     }
 
     // ---- operations used by states; called only while the machine lock is held ----
@@ -39313,12 +39467,12 @@ class VendingMachine {
         int price = slot.product().price();
         if (balance < price) throw new IllegalStateException("Insert " + (price - balance) + " more");
 
-        merge(bank, inserted, 1); // inserted coins may be used for change (tentative)
-        Optional<Map<Coin, Integer>> change = changeMaker.makeChange(balance - price, bank);
-        if (change.isEmpty()) {
-            merge(bank, inserted, -1); // roll back: nothing changed, customer may cancel for a refund
-            throw new IllegalStateException("Exact change only");
-        }
+        // Work on a copy: inserted coins may be used for change, but nothing is committed yet
+        Map<Coin, Integer> available = new EnumMap<>(bank);
+        merge(available, inserted, 1);
+        Optional<Map<Coin, Integer>> change = changeMaker.makeChange(balance - price, available);
+        if (change.isEmpty()) throw new IllegalStateException("Exact change only"); // customer may cancel
+        merge(bank, inserted, 1);
         merge(bank, change.get(), -1);
         slot.take();
         inserted.clear();
@@ -39363,8 +39517,8 @@ class VendingMachine {
         } catch (IllegalStateException e) {
             System.out.println("select failed: " + e.getMessage());
         }
-        vm.setOutOfService(true);
-        System.out.println("state=" + vm.stateName() + " balance=" + vm.balance());
+        Map<Coin, Integer> ejected = vm.setOutOfService(true);
+        System.out.println("state=" + vm.stateName() + " balance=" + vm.balance() + " ejected=" + ejected);
 
         // Greedy vs exact change: 60 to return from 1 x FIFTY and 3 x TWENTY.
         Map<Coin, Integer> coins = new EnumMap<>(Map.of(Coin.FIFTY, 1, Coin.TWENTY, 3));
@@ -39380,12 +39534,12 @@ select failed: Insert 15 more
 cancel -> {TWENTY=1} state=IDLE
 buy B1 -> Purchase[product=Product[name=Chips, price=20], change={}]
 select failed: Chips is sold out
-state=OUT_OF_SERVICE balance=0
+state=OUT_OF_SERVICE balance=0 ejected={TWENTY=1}
 greedy: Optional.empty
 exact:  Optional[{TWENTY=3}]
 */`
         },
-        { t: 'callout', kind: 'note', title: 'Why a failed select leaves everything intact', text: "`completePurchase` mutates nothing until change is proven possible: it merges inserted coins into the bank, tries to make change, and on failure subtracts them again before throwing. The state object is only changed after success, in `HasMoneyState.select`. A thrown exception therefore means 'nothing happened', which is the contract a customer expects." }
+        { t: 'callout', kind: 'note', title: 'Why a failed select leaves everything intact', text: "`completePurchase` mutates nothing until change is proven possible: it computes change on a copy of bank plus inserted coins, so a failure (even an exception inside the change maker) has nothing to undo. The state object is only changed after success, in `HasMoneyState.select`. A thrown exception therefore means 'nothing happened', which is the contract a customer expects." }
       ]
     },
     {
@@ -39407,7 +39561,7 @@ exact:  Optional[{TWENTY=3}]
             { from: 'st', to: 'vm', text: 'completePurchase: stock and funds ok' },
             { from: 'vm', to: 'cm', text: 'makeChange(15, bank + inserted)' },
             { from: 'cm', to: 'vm', text: '{TEN:1, FIVE:1}', dashed: true },
-            { from: 'vm', to: 'c', text: 'Purchase(Cola, change)', note: 'inventory -1, bank updated, state -> Idle', dashed: true }
+            { from: 'vm', to: 'c', text: 'Purchase(Cola, change)', note: 'stock -1, bank updated, -> Idle', dashed: true }
           ] },
         { t: 'sequence', caption: 'Cancel with refund, and the exact-change failure path.',
           actors: [
@@ -39419,7 +39573,7 @@ exact:  Optional[{TWENTY=3}]
             { from: 'c', to: 'vm', text: 'select("B1") with 100 inserted' },
             { from: 'vm', to: 'cm', text: 'makeChange(80, bank + inserted)' },
             { from: 'cm', to: 'vm', text: 'empty: not enough small coins', dashed: true },
-            { from: 'vm', to: 'vm', text: 'roll back tentative bank merge' },
+            { from: 'vm', to: 'vm', text: 'discard the scratch copy' },
             { from: 'vm', to: 'c', text: 'IllegalStateException: Exact change only', dashed: true },
             { from: 'c', to: 'vm', text: 'cancel()' },
             { from: 'vm', to: 'c', text: '{HUNDRED:1} refunded, state -> Idle', dashed: true }
@@ -39432,14 +39586,14 @@ exact:  Optional[{TWENTY=3}]
       blocks: [
         { t: 'table', head: ['Requirement', 'What changes', 'What stays untouched'], rows: [
           ['New state (maintenance, dispensing animation, card-processing)', "New class implementing `VendingState`; add transitions from the states that should reach it (`setState(new X())`).", 'Other states, inventory, change makers'],
-          ['Card or mobile payment', "Introduce `PaymentMethod` (cash, card) with `authorize/refund`. A `CardPaymentState` handles `select` by authorising the price. The change maker is simply not involved.", 'Slots, `ChangeMaker`'],
+          ['Card or mobile payment', "Introduce `PaymentMethod` (cash, card) with `authorize/refund`. A `CardPaymentState` handles `select`, and the change maker is not involved. Authorising is slow network I/O, so move to a pending state, call the gateway outside the lock and apply the result under it.", 'Slots, `ChangeMaker`'],
           ['New coin or notes', "Add enum constants (notes have a different escrow/refund rule: introduce a `Money` interface if behaviour differs).", 'States'],
           ['Different change algorithm (minimise coins, preserve small coins)', "New `ChangeMaker` implementation.", 'Machine and states'],
           ['Promotions (buy 2 get 1, discounts)', "A `PricingStrategy` consulted in `completePurchase` for the effective price.", 'State classes'],
           ['Multiple products per transaction', "Add a `Cart` to the context and an `AddToCartState`; purchase computes the total.", 'Change making'],
           ['Remote monitoring', "Observer notified on stock-low, cash-low, out-of-service (see [[lld-notification]]).", 'Customer flow']
         ] },
-        { t: 'p', text: "The Open/Closed story ([[solid]]) is strongest here: three of the seven rows are 'write one new class'. The honest cost of State is that **transitions are scattered**: to see the whole machine you read every state class, which is why the diagram above should always accompany the code." }
+        { t: 'p', text: "The Open/Closed story ([[solid]]) is strongest here: several rows are mainly 'write one new class'. The honest cost of State is that **transitions are scattered**: to see the whole machine you read every state class, which is why the diagram above should always accompany the code." }
       ]
     },
     {
@@ -39450,8 +39604,8 @@ exact:  Optional[{TWENTY=3}]
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
           ['Last item sold twice', "Two `select` calls both see `quantity == 1`, both dispense, quantity goes to -1.", "All customer operations are `synchronized` on the machine, so check-then-decrement is atomic."],
           ['Refill during purchase', "Admin changes a slot while a purchase reads its price or quantity.", "Admin methods use the same lock. Purchase sees either before or after, never in between."],
-          ['Cash collected while change is being computed', "`collectCash` empties the bank between `makeChange` and the bank update; change coins do not exist any more.", "Same lock around both; `collectCash` also leaves a float so small coins are never fully drained."],
-          ['Out-of-service during a transaction', "Remote thread flips the state while coins are inserted; customer money is lost or state is overwritten.", "`setOutOfService` refunds inserted coins inside the lock before changing state."],
+          ['Cash collected while change is being computed', "`collectCash` empties the bank between `makeChange` and the bank update; change coins do not exist any more.", "Same lock around both; `collectCash` also leaves a float so that collecting does not drain the small coins."],
+          ['Out-of-service during a transaction', "Remote thread flips the state while coins are inserted; customer money is lost or state is overwritten.", "`setOutOfService` refunds inserted coins inside the lock before changing state and returns them for ejection; switching service back on never resets a live purchase."],
           ['Double cancel/refund', "Two cancel clicks both refund the inserted coins.", "`refundInserted` clears `inserted` atomically under the lock; the second call returns an empty refund (idempotent)."],
           ['Torn state transition', "State pointer updated while another thread is mid-method on the old state.", "The state field is only read and written under the machine lock, and states are stateless."]
         ] },
@@ -39460,7 +39614,7 @@ exact:  Optional[{TWENTY=3}]
           { name: 'Separate locks (inventory, bank, balance)', pros: ['Finer parallelism'], cons: ['Purchase needs all three and an ordering rule; bugs likely and no gain for one customer'], useWhen: 'almost never' },
           { name: 'Single-threaded actor (event queue)', pros: ['No locks, serial by design, easy to log and replay'], cons: ['Async API; callers get futures'], useWhen: 'networked fleet agents' }
         ] },
-        { t: 'callout', kind: 'sde2', title: 'Hardware I/O inside the lock?', text: "Dispensing is a physical, slow action. Update logical state first (inventory, bank, balance) under the lock, then enqueue a hardware command to a dispenser worker. If the motor fails, a compensating state (`FaultState`) triggers an automatic refund. Never hold the machine lock while waiting on a motor." }
+        { t: 'callout', kind: 'sde2', title: 'Hardware I/O inside the lock?', text: "Dispensing is a physical, slow action. Update logical state first (inventory, bank, balance) under the lock, then enqueue a hardware command to a dispenser worker. If the motor fails, a compensating step refunds the price and a `FaultState` takes the machine or slot out of use. Never hold the machine lock while waiting on a motor." }
       ]
     },
     {
@@ -39468,15 +39622,15 @@ exact:  Optional[{TWENTY=3}]
       title: 'Follow-up questions interviewers ask',
       blocks: [
         { t: 'h', text: '1. Is greedy change-making always correct?' },
-        { t: 'p', text: "Greedy is optimal for canonical coin systems (like 5, 10, 20, 50, 100) when stock is unlimited. With **limited** coin counts it can fail while a solution exists: to return 60 with one 50 and three 20s, greedy takes the 50 and is stuck with 10 remaining, while 20+20+20 works. The exact search tries fewer large coins and backs off. For arbitrary denominations (like 1, 3, 4) even unlimited greedy fails (6 = 4+1+1 vs 3+3), and the right tool is dynamic programming over amounts (coin change DP, O(amount x denominations)). Our denominations are small, so bounded DFS is fine; for large amounts use bounded DP." },
+        { t: 'p', text: "Greedy gives the fewest coins for canonical coin systems (like 5, 10, 20, 50, 100) when stock is unlimited. With **limited** coin counts it can fail while a solution exists: to return 60 with one 50 and three 20s, greedy takes the 50 and is stuck with 10 remaining, while 20+20+20 works. The exact search tries fewer large coins and backs off. For arbitrary denominations (like 1, 3, 4) even unlimited greedy is not optimal (6 as 4+1+1 instead of 3+3), and the right tool is dynamic programming over amounts (coin change DP, O(amount x denominations)). Our denominations are small, so bounded DFS is fine; for large amounts use bounded DP." },
         { t: 'h', text: '2. Why not just use an enum State and a switch?' },
         { t: 'p', text: "It is a legitimate answer for two or three states, and simpler to read. But with the switch repeated in `insertCoin`, `select`, `cancel` and every new action, adding a state means editing every method. State classes invert that: adding a state touches one new class plus the incoming transitions. I choose State once there are three or more states or more states are likely." },
         { t: 'h', text: '3. How do you handle the machine running out of change in general?' },
-        { t: 'p', text: "Display 'exact change only' when the bank's small coins fall below a threshold (an Observer on the bank), refuse purchases that would require unavailable change (as in the code) and notify the operator to restock. A smarter greedy preserves small coins by preferring large coins last, or minimising the damage to scarce denominations." },
+        { t: 'p', text: "Display 'exact change only' when the bank's small coins fall below a threshold (an Observer on the bank), refuse purchases that would require unavailable change (as in the code) and notify the operator to restock. A smarter change maker preserves scarce small coins: among the valid combinations, pick the one that uses the fewest coins of the denominations running low." },
         { t: 'h', text: '4. Make it a fleet of 100,000 networked machines.' },
         { t: 'p', text: "Each machine stays authoritative for its own inventory and cash (it must work offline). It publishes events (sale, low stock, low change, fault) to a message queue ([[message-queues]]) and a central service builds dashboards, routes restocking trips and pushes price updates as versioned config the machine pulls. Sales are deduplicated by (machineId, sequence number), because machines retry after connectivity loss; this is the idempotent consumer idea from [[idempotency-exactly-once]]." },
         { t: 'h', text: '5. How do you test this?' },
-        { t: 'p', text: "Unit test each state by constructing a machine and asserting the transition: idle plus select throws, has-money plus cancel refunds exactly the inserted coins. Table-test change makers with scarce-coin scenarios and compare greedy to exact. A property test: after any sequence of random actions, `bank + inserted + sold value + collected` equals the money that entered, so no coin is created or lost." },
+        { t: 'p', text: "Unit test each state by constructing a machine and asserting the transition: idle plus select throws, has-money plus cancel refunds exactly the inserted coins. Table-test change makers with scarce-coin scenarios and compare greedy to exact. A property test: after any sequence of random actions, per denomination, coins loaded plus coins inserted equals `bank + inserted` plus everything refunded, given as change or collected. So no coin is created or lost." },
         { t: 'h', text: '6. What if the user presses select twice quickly?' },
         { t: 'p', text: "The first call completes under the lock and moves to Idle with balance zero. The second now runs `IdleState.select`, which throws 'Insert coins first'. Correctness comes from the state machine plus the lock, not from special double-click handling." }
       ]
@@ -39511,7 +39665,7 @@ exact:  Optional[{TWENTY=3}]
     { q: 'Design a vending machine. Why would you use the State pattern?', level: 'SDE-2', hint: 'Behaviour of each action depends on the current state.',
       answer: ['Insert, select and cancel behave differently in idle, has-money and out-of-service.', 'Each state is a class implementing the same interface; the machine delegates and transitions by replacing its state.', 'Avoids flag combinations and lets new states be added without editing others.', 'Keep states stateless; data lives in the context.'] },
     { q: 'How do you return change when the machine has limited coins?', level: 'SDE-2', hint: 'Greedy can fail; exact search or DP.',
-      answer: ['Strategy interface ChangeMaker over the actual coin counts.', 'Greedy (largest first) is simple but can fail: 60 from one 50 and three 20s.', 'Bounded DFS or DP finds a solution if one exists.', 'If impossible, roll back and refuse the purchase; the customer cancels for a refund.'] },
+      answer: ['Strategy interface ChangeMaker over the actual coin counts.', 'Greedy (largest first) is simple but can fail: 60 from one 50 and three 20s.', 'Bounded DFS or DP finds a solution if one exists.', 'If impossible, refuse the purchase with nothing committed; the customer cancels for a refund.'] },
     { q: 'What happens if a customer cancels, or the machine goes out of service, mid-transaction?', level: 'SDE-2', hint: 'Refund exactly the inserted coins.',
       answer: ['Inserted coins are tracked separately from the bank; cancel returns them exactly.', 'setOutOfService refunds first, then switches state.', 'Cancel is idempotent: the second call refunds nothing.', 'Everything occurs under the machine lock.'] },
     { q: 'What concurrency issues exist in a vending machine?', level: 'SDE-2', hint: 'Admin, customer and monitor threads.',
@@ -39526,7 +39680,7 @@ exact:  Optional[{TWENTY=3}]
       explain: 'Greedy commits to the largest coin and never backs off. With bounded stock and no 10 coin, 50 leaves an unpayable remainder, while three 20s make 60. A search that reduces the number of large coins finds it.' },
     { q: 'A customer inserted 100 for a 35 item and the machine cannot make 65 in change. What must happen to the state?',
       options: ['Keep the 100 as a donation', 'Dispense the product anyway and owe change later', 'Move to out-of-service', 'Throw an error, leave coins, balance and inventory unchanged, allow cancel for a refund'], answer: 3,
-      explain: 'A failed purchase must be atomic: no inventory taken, no coins moved. The tentative merge of inserted coins into the bank is rolled back and the customer can cancel to get the exact coin back. Dispensing without change or keeping money is wrong.' },
+      explain: 'A failed purchase must be atomic: no inventory taken, no coins moved. Change is tried on a copy, so the real maps are untouched and the customer can cancel to get the exact coin back. Dispensing without change or keeping money is wrong.' },
     { q: 'Why are inserted coins tracked in a separate map from the bank?',
       options: ['So cancel returns exactly the coins the customer inserted and the bank is not touched until a purchase succeeds', 'To make the machine run faster', 'Because Java maps cannot hold two kinds of coin', 'To allow negative balances'], answer: 0,
       explain: 'If inserted coins went straight into the bank, a refund would hand back whatever the change maker chooses, not the customer\'s coins, and a failed purchase would be hard to undo. A separate map gives exact refund and simple rollback.' },
@@ -39538,15 +39692,20 @@ exact:  Optional[{TWENTY=3}]
     { front: 'Why State pattern for a vending machine?', back: 'Each action (insert, select, cancel) behaves differently in idle, has-money and out-of-service. State classes replace flag combinations and are added without editing others.' },
     { front: 'Why should states be stateless?', back: 'All data lives in the machine (context), so swapping a state loses nothing and states can be shared or created freely.' },
     { front: 'When does greedy change-making fail?', back: 'With bounded coin stock or non-canonical denominations; e.g. 60 from one 50 plus three 20s. Use bounded DFS or DP.' },
-    { front: 'How do you make purchase atomic?', back: 'Mutate nothing until change is proven possible: tentatively merge inserted coins, compute change, roll back and throw if impossible, otherwise commit inventory and bank.' },
+    { front: 'How do you make purchase atomic?', back: 'Mutate nothing until change is proven possible: compute change on a copy of bank plus inserted coins, throw if impossible, otherwise commit inventory and bank under the same lock.' },
     { front: 'Why separate inserted coins from the bank?', back: 'Exact refunds on cancel and trivial rollback when a purchase fails.' },
     { front: 'What goes inside the machine lock?', back: 'Inventory, bank, inserted coins, balance and state transitions. Slow hardware I/O stays outside.' },
     { front: 'What does setOutOfService do with inserted money?', back: 'Refunds it first, then switches to OutOfServiceState so no customer money is lost.' }
   ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'JLS 17, section 8.4.3.6: synchronized methods', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-8.html#jls-8.4.3.6', supports: 'A synchronized instance method holds the monitor of this object while it runs, so the machine methods exclude each other.' },
+    { title: 'EnumMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/EnumMap.html', supports: 'EnumMap iterates in enum declaration order, which fixes the printed coin order.' }
+  ],
   resources: [
     { title: 'State pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring Guru', why: 'The canonical explanation of the pattern, including how it differs from Strategy.', free: true },
     { title: 'Change-making problem (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Change-making_problem', type: 'article', author: 'Wikipedia', why: 'Why greedy works only for canonical coin systems and how dynamic programming solves the general case.', free: true },
-    { title: 'Head First Design Patterns', url: 'https://www.oreilly.com/library/view/head-first-design/9781492077992/', type: 'book', author: 'Eric Freeman, Elisabeth Robson', why: 'Its gumball machine is the classic beginner walk-through of State.', free: false }
+    { title: 'Strategy pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring Guru', why: 'The pattern behind the interchangeable change makers; compare it with State.', free: true }
   ],
   viz: []
 });
@@ -39599,14 +39758,14 @@ SDH.addTopic({
           "Three consecutive wrong PINs block the card and the machine retains it.",
           "An authenticated user can view the balance, withdraw and deposit; then eject the card.",
           "A withdrawal is accepted only if it is a multiple of the smallest note, the ATM can compose it from available notes, the balance suffices and the daily limit is not exceeded.",
-          "Every attempt is recorded as a transaction with a result.",
+          "Every withdrawal and deposit attempt in an authenticated session is recorded as a transaction with a result.",
           "Deposit credits the account (no cash validation logic in scope)."
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
           "**Security:** the PIN is never stored or logged in clear; attempts are limited.",
           "**Consistency:** the account balance never goes negative or over the daily limit, even with concurrent ATMs.",
-          "**Atomicity of outcome:** the customer never loses money (debited without cash) nor gains it (cash without debit).",
+          "**Atomicity of outcome:** the customer never ends up debited without cash (a reversal or reconciliation restores it) and never gets cash without a debit.",
           "**Extensible:** new note denominations, new transaction types, new authentication factors.",
           "**Testable:** bank, clock and dispenser are injected."
         ] },
@@ -39660,6 +39819,18 @@ SDH.addTopic({
             { from: 'atm', to: 'bank', label: 'uses' },
             { from: 'atm', to: 'disp', label: 'has-a' }
           ] },
+        { t: 'diagram', dir: 'LR', caption: 'Session state machine. Any request not shown as an arrow is rejected by the current state.',
+          nodes: [
+            { id: 'sidle', label: 'Idle' },
+            { id: 'scard', label: 'HasCard' },
+            { id: 'sauth', label: 'Authenticated' }
+          ],
+          edges: [
+            { from: 'sidle', to: 'scard', label: 'insert card' },
+            { from: 'scard', to: 'sauth', label: 'PIN ok' },
+            { from: 'scard', to: 'sidle', label: 'eject or card blocked' },
+            { from: 'sauth', to: 'sidle', label: 'eject' }
+          ] },
         { t: 'diagram', dir: 'LR', caption: 'Chain of Responsibility for notes, and the bank side.',
           nodes: [
             { id: 'disp', label: 'CashDispenser', kind: 'service' },
@@ -39686,8 +39857,8 @@ SDH.addTopic({
       blocks: [
         { t: 'table', head: ['Pattern', 'Problem it solves HERE', 'Alternative rejected, and why'], rows: [
           ['State: `AtmState`', "Operations are legal only in certain phases: you cannot withdraw before authenticating, nor enter a PIN with no card. Each phase handles the same buttons differently.", "Booleans like `cardInserted`, `pinOk`: illegal combinations (pinOk without a card) are representable. Enum plus switch: every new phase edits every method."],
-          ['Chain of Responsibility: `NoteHandler`', "Composing 3700 from 2000/500/100 notes: each denomination handler takes as many of its note as it can and forwards the remainder. Adding a 200 note is inserting one handler.", "A loop over a sorted denomination array is also fine for fixed denominations (and simpler). We use a chain to show the pattern the interviewer expects, and because handlers can carry their own rules (limit notes per withdrawal, reserve notes) without a central method growing."],
-          ['Strategy / interface: `BankService`', "The ATM must be testable and must not know how the bank is reached (HTTP, ISO 8583, in-memory).", "Direct field access to accounts from the ATM: duplicates bank rules and cannot be secured."],
+          ['Chain of Responsibility: `NoteHandler`', "Composing 3700 from 2000/500/100 notes: each denomination handler takes as many of its note as it can and forwards the remainder. Adding a note is inserting one handler (but a 200 note also changes whether greedy planning is safe; see follow-up 2).", "A loop over a sorted denomination array is also fine for fixed denominations (and simpler). We use a chain to show the pattern the interviewer expects, and because handlers can carry their own rules (limit notes per withdrawal, reserve notes) without a central method growing."],
+          ['Dependency inversion: `BankService` interface', "The ATM must be testable and must not know how the bank is reached (HTTP, ISO 8583, in-memory).", "Direct field access to accounts from the ATM: duplicates bank rules and cannot be secured."],
           ['Compensation (undo the debit)', "Debit and dispense cannot be one transaction. We debit first and reverse if hardware fails.", "Dispense first then debit: a crash after dispensing gives free cash. Two-phase commit with hardware: unrealistic. See [[saga-pattern]] for the general idea."],
           ['Immutable `Transaction` records', 'Audit trail.', 'Mutable statuses: history can change.']
         ], caption: 'State and Chain of Responsibility are covered in [[patterns-behavioral]].' },
@@ -39698,13 +39869,14 @@ SDH.addTopic({
       id: 'code',
       title: 'Reference implementation (Java 17)',
       blocks: [
-        { t: 'p', text: "Amounts are whole currency units in `long` for readability (use minor units in real systems, as in [[lld-splitwise]]). The `Account` guards balance and daily limit with its own monitor. The bank is shared across ATMs; each ATM is single-session, so its own methods are `synchronized` for safety." },
+        { t: 'p', text: "Amounts are whole currency units in `long` for readability (use minor units in real systems, as in [[lld-splitwise]]). The `Account` guards balance, daily limit and the record of applied request ids with its own monitor. Each withdrawal carries a request id, so a debit is applied at most once and a reversal is applied at most once. The bank is shared across ATMs; each ATM is single-session, so its own methods are `synchronized` for safety." },
         { t: 'code', lang: 'java', caption: '1. Bank side: accounts, cards, authentication',
           code: `import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -39724,8 +39896,11 @@ class DailyLimitExceededException extends RuntimeException {
 }
 
 class Account {
+    private record Debit(long amount, LocalDate day, boolean reversed) {}
+
     private final String id;
     private final long dailyLimit;
+    private final Map<String, Debit> debits = new HashMap<>(); // by request id, guarded by this
     private long balance;
     private long withdrawnToday;
     private LocalDate day;
@@ -39737,27 +39912,50 @@ class Account {
     }
 
     /** Check and update in one critical section: the heart of 'two ATMs, one account'. */
-    synchronized void debit(long amount, LocalDate today) {
+    synchronized void debit(String requestId, long amount, LocalDate today) {
+        requirePositive(amount);
+        Debit seen = debits.get(requestId);
+        if (seen != null) {
+            if (seen.reversed()) throw new IllegalStateException("Request " + requestId + " was reversed");
+            if (seen.amount() != amount) throw new IllegalArgumentException("Request id reused");
+            return; // replay of an applied request: succeed without debiting twice
+        }
         if (!today.equals(day)) {
             day = today;
             withdrawnToday = 0;
         }
-        if (withdrawnToday + amount > dailyLimit) {
+        if (amount > dailyLimit - withdrawnToday) {
             throw new DailyLimitExceededException("Daily limit " + dailyLimit + " exceeded");
         }
         if (balance < amount) throw new InsufficientFundsException("Insufficient funds");
         balance -= amount;
         withdrawnToday += amount;
+        debits.put(requestId, new Debit(amount, today, false));
     }
 
-    synchronized void reverseDebit(long amount) {
+    /** Safe to call twice, and safe even if the debit never arrived. */
+    synchronized void reverseDebit(String requestId) {
+        Debit d = debits.get(requestId);
+        if (d == null) {
+            debits.put(requestId, new Debit(0, null, true)); // a late debit with this id is refused
+        } else if (!d.reversed()) {
+            balance += d.amount();
+            if (d.day().equals(day)) withdrawnToday -= d.amount(); // never credit a later day's limit
+            debits.put(requestId, new Debit(d.amount(), d.day(), true));
+        }
+    }
+
+    synchronized void deposit(long amount) {
+        requirePositive(amount);
         balance += amount;
-        withdrawnToday -= amount;
     }
 
-    synchronized void deposit(long amount) { balance += amount; }
     synchronized long balance() { return balance; }
     String id() { return id; }
+
+    private static void requirePositive(long amount) {
+        if (amount <= 0) throw new IllegalArgumentException("Amount must be positive");
+    }
 }
 
 interface BankService {
@@ -39765,8 +39963,8 @@ interface BankService {
     int attemptsLeft(String cardNumber);
     String accountOf(String cardNumber);
     long balance(String accountId);
-    void withdraw(String accountId, long amount);
-    void reverseWithdrawal(String accountId, long amount);
+    void withdraw(String accountId, String requestId, long amount);
+    void reverseWithdrawal(String accountId, String requestId);
     void deposit(String accountId, long amount);
 }
 
@@ -39823,8 +40021,12 @@ class InMemoryBank implements BankService {
 
     @Override public String accountOf(String cardNumber) { return card(cardNumber).accountId; }
     @Override public long balance(String accountId) { return account(accountId).balance(); }
-    @Override public void withdraw(String accountId, long amount) { account(accountId).debit(amount, clock.get()); }
-    @Override public void reverseWithdrawal(String accountId, long amount) { account(accountId).reverseDebit(amount); }
+    @Override public void withdraw(String accountId, String requestId, long amount) {
+        account(accountId).debit(requestId, amount, clock.get());
+    }
+    @Override public void reverseWithdrawal(String accountId, String requestId) {
+        account(accountId).reverseDebit(requestId);
+    }
     @Override public void deposit(String accountId, long amount) { account(accountId).deposit(amount); }
 
     private CardRecord card(String cardNumber) {
@@ -39973,13 +40175,14 @@ class AuthenticatedState extends BaseState {
     public void deposit(Atm atm, long amount) {
         if (amount <= 0) throw new IllegalArgumentException("Amount must be positive");
         atm.bank().deposit(atm.accountId(), amount);
-        atm.log("DEPOSIT", amount, "OK");
+        atm.log(atm.nextId(), "DEPOSIT", amount, "OK");
     }
 }
 
 class Atm {
     private static final int MIN_NOTE = 100;
 
+    private final String atmId;
     private final BankService bank;
     private final CashDispenser dispenser;
     private final List<Transaction> journal = new ArrayList<>();
@@ -39988,7 +40191,8 @@ class Atm {
     private String accountId;
     private int txSeq;
 
-    Atm(BankService bank, CashDispenser dispenser) {
+    Atm(String atmId, BankService bank, CashDispenser dispenser) {
+        this.atmId = atmId;
         this.bank = bank;
         this.dispenser = dispenser;
     }
@@ -40010,8 +40214,9 @@ class Atm {
     void setState(AtmState next) { state = next; }
 
     void startSession(String card) {
+        String account = bank.accountOf(card); // throws for an unknown card, before any state changes
         cardNumber = card;
-        accountId = bank.accountOf(card);
+        accountId = account;
     }
 
     void endSession() {
@@ -40020,34 +40225,50 @@ class Atm {
         state = new IdleState();
     }
 
-    void log(String type, long amount, String result) {
-        journal.add(new Transaction("TX" + (++txSeq), type, amount, accountId, result));
+    /** Unique per ATM and attempt. A real ATM must persist the counter so restarts do not reuse ids. */
+    String nextId() { return atmId + "-" + (++txSeq); }
+
+    void log(String id, String type, long amount, String result) {
+        journal.add(new Transaction(id, type, amount, accountId, result));
     }
 
     /** Plan notes (no side effects), debit atomically at the bank, then dispense; compensate on failure. */
     Map<Integer, Integer> performWithdraw(long amount) {
+        String id = nextId(); // one id per attempt: journal key and idempotency key
         if (amount <= 0 || amount % MIN_NOTE != 0) {
+            log(id, "WITHDRAW", amount, "FAILED_INVALID_AMOUNT");
             throw new IllegalArgumentException("Amount must be a positive multiple of " + MIN_NOTE);
         }
         Map<Integer, Integer> plan = dispenser.plan(amount).orElseGet(() -> {
-            log("WITHDRAW", amount, "FAILED_NO_NOTES");
+            log(id, "WITHDRAW", amount, "FAILED_NO_NOTES");
             throw new IllegalStateException("ATM cannot dispense " + amount + " with the notes it has");
         });
         try {
-            bank.withdraw(accountId, amount); // atomic balance + daily-limit check
+            bank.withdraw(accountId, id, amount); // atomic balance + daily-limit check
+        } catch (InsufficientFundsException | DailyLimitExceededException e) {
+            log(id, "WITHDRAW", amount, "FAILED_" + e.getClass().getSimpleName()); // definitely not debited
+            throw e;
         } catch (RuntimeException e) {
-            log("WITHDRAW", amount, "FAILED_" + e.getClass().getSimpleName());
+            reverse(id, amount, "REVERSED_UNKNOWN_OUTCOME"); // e.g. timeout: the debit may have happened
             throw e;
         }
         try {
             dispenser.dispense(plan);
         } catch (RuntimeException e) {
-            bank.reverseWithdrawal(accountId, amount); // compensation: the customer is made whole
-            log("WITHDRAW", amount, "REVERSED_HARDWARE_FAULT");
+            reverse(id, amount, "REVERSED_HARDWARE_FAULT"); // compensation: the customer is made whole
             throw e;
         }
-        log("WITHDRAW", amount, "OK");
+        log(id, "WITHDRAW", amount, "OK");
         return plan;
+    }
+
+    private void reverse(String id, long amount, String result) {
+        try {
+            bank.reverseWithdrawal(accountId, id);
+            log(id, "WITHDRAW", amount, result);
+        } catch (RuntimeException e) {
+            log(id, "WITHDRAW", amount, "REVERSAL_PENDING"); // reconciliation must finish this
+        }
     }
 }`
         },
@@ -40064,7 +40285,7 @@ class Atm {
         NoteHandler h2000 = new NoteHandler(2000, 5);
         h2000.setNext(new NoteHandler(500, 10)).setNext(new NoteHandler(100, 20));
         CashDispenser dispenser = new CashDispenser(h2000);
-        Atm atm = new Atm(bank, dispenser);
+        Atm atm = new Atm("ATM1", bank, dispenser);
 
         atm.insertCard("4111");
         try {
@@ -40117,10 +40338,11 @@ withdraw 7000 -> Daily limit 10000 exceeded
 withdraw 150 -> Amount must be a positive multiple of 100
 withdraw 500 -> Dispenser jammed, balance=16300
 balance=17300
-  Transaction[id=TX1, type=WITHDRAW, amount=3700, accountId=ACC1, result=OK]
-  Transaction[id=TX2, type=WITHDRAW, amount=7000, accountId=ACC1, result=FAILED_DailyLimitExceededException]
-  Transaction[id=TX3, type=WITHDRAW, amount=500, accountId=ACC1, result=REVERSED_HARDWARE_FAULT]
-  Transaction[id=TX4, type=DEPOSIT, amount=1000, accountId=ACC1, result=OK]
+  Transaction[id=ATM1-1, type=WITHDRAW, amount=3700, accountId=ACC1, result=OK]
+  Transaction[id=ATM1-2, type=WITHDRAW, amount=7000, accountId=ACC1, result=FAILED_DailyLimitExceededException]
+  Transaction[id=ATM1-3, type=WITHDRAW, amount=150, accountId=ACC1, result=FAILED_INVALID_AMOUNT]
+  Transaction[id=ATM1-4, type=WITHDRAW, amount=500, accountId=ACC1, result=REVERSED_HARDWARE_FAULT]
+  Transaction[id=ATM1-5, type=DEPOSIT, amount=1000, accountId=ACC1, result=OK]
 Wrong PIN, 2 attempts left
 Wrong PIN, 1 attempts left
 Card blocked and retained
@@ -40145,11 +40367,11 @@ state=IDLE
             { from: 'atm', to: 'atm', text: 'validate: positive multiple of 100' },
             { from: 'atm', to: 'cd', text: 'plan(3700)', note: 'chain: 2000 x1, 500 x3, 100 x2; no side effects' },
             { from: 'cd', to: 'atm', text: 'plan', dashed: true },
-            { from: 'atm', to: 'bk', text: 'withdraw(account, 3700)', note: 'atomic balance + daily limit check' },
+            { from: 'atm', to: 'bk', text: 'withdraw(account, id, 3700)', note: 'atomic balance + daily limit check' },
             { from: 'bk', to: 'atm', text: 'ok (or Insufficient / LimitExceeded)', dashed: true },
             { from: 'atm', to: 'cd', text: 'dispense(plan)', note: 'commit cassette counts' },
             { from: 'cd', to: 'atm', text: 'jam -> exception', dashed: true },
-            { from: 'atm', to: 'bk', text: 'reverseWithdrawal(account, 3700)', note: 'compensation if the jam happened' },
+            { from: 'atm', to: 'bk', text: 'reverseWithdrawal(account, id)', note: 'only if the jam happened' },
             { from: 'atm', to: 'u', text: 'notes or error', dashed: true }
           ] },
         { t: 'sequence', caption: 'Authentication with lockout.',
@@ -40176,7 +40398,7 @@ state=IDLE
       title: 'Extensibility: how do we add...?',
       blocks: [
         { t: 'table', head: ['Requirement', 'What changes', 'What stays untouched'], rows: [
-          ['New note (200)', "Insert `new NoteHandler(200, n)` in the chain between 500 and 100; change `MIN_NOTE` if smaller notes appear.", 'States, bank, `Atm` flow'],
+          ['New note (200)', "Insert `new NoteHandler(200, n)` in the chain between 500 and 100, and replace greedy planning with a search (200 does not divide 500; see follow-up 2). Change `MIN_NOTE` if smaller notes appear.", 'States, bank, `Atm` flow'],
           ['Transfers, mini statement, PIN change', "Add methods to `AtmState` (default throwing in `BaseState`), implement them in `AuthenticatedState`, add matching `BankService` methods.", 'Idle and card states'],
           ['Biometric / OTP step', "Insert a new `OtpPendingState` between HasCard and Authenticated; `enterPin` success transitions to it.", 'Dispenser and bank'],
           ['Different withdrawal strategy (prefer small notes, keep large for later)', "Extract a `NotePlanner` strategy used by `CashDispenser.plan`; the chain becomes one implementation.", 'Atm and bank'],
@@ -40195,10 +40417,12 @@ state=IDLE
           ['Overdraft from two ATMs', "Two ATMs withdraw 8000 from an account with 10000 at the same moment. Each reads balance 10000, each subtracts.", "`Account.debit` is `synchronized`: read balance, check, subtract is one critical section. In a database: `UPDATE account SET balance = balance - :a WHERE id = :id AND balance >= :a` and check one row changed."],
           ['Daily limit bypass', "Two ATMs each check `withdrawnToday + amount <= limit` before either records its withdrawal.", "The limit check and `withdrawnToday += amount` live in the same synchronized method as the balance check."],
           ['PIN guessing in parallel', "An attacker runs guesses from several ATMs simultaneously, each reading `failedAttempts == 1`.", "Authentication increments and checks attempts inside a per-card critical section at the bank."],
-          ['Debit and dispense are not atomic', "Network timeout: did the bank debit or not? Hardware jam after the debit.", "Order: plan, debit, dispense. Reverse on hardware failure. For unknown bank outcomes use an idempotency key per withdrawal and a reconciliation job; never retry blindly, see [[idempotency-exactly-once]]."],
+          ['Debit and dispense are not atomic', "Network timeout: did the bank debit or not? Hardware jam after the debit.", "Order: plan, debit, dispense. Reverse on hardware failure. On an unknown bank outcome dispense nothing and reverse by request id; if the reversal also fails, journal it for reconciliation. Never retry with a new id, see [[idempotency-exactly-once]]."],
+          ['The same request reaches the bank twice, or a reversal is retried', "A retry after a timeout debits twice, or two reversals credit twice.", "The account records each request id inside the same critical section as the balance change. A replayed debit does nothing, and a reversal applies once. A reversal that arrives before its debit leaves a marker so the late debit is refused."],
           ['Two sessions on one ATM', "A second user inserts a card while a session is open (software bug or hardware glitch).", "All Atm methods are `synchronized` and `insertCard` is only legal in Idle."],
           ['Cassette counts vs plan', "Plan computed from counts that change before commit.", "Plan and commit happen under the single ATM lock."]
         ] },
+        { t: 'p', text: "**Visibility.** `synchronized` gives more than mutual exclusion: an unlock happens-before every later lock of the same monitor, so the next ATM thread sees the updated balance. Every read and write of the balance goes through that monitor." },
         { t: 'p', text: "**Granularity.** One lock per account at the bank means different customers never contend, and each ATM serialises only its own single session. A lock per bank (global) would turn a nationwide network into one queue. Cross-account operations (transfers) lock two accounts: always acquire them in account-id order to avoid deadlock, or do it as one database transaction ([[transactions-acid]])." },
         { t: 'callout', kind: 'sde2', title: 'Withdrawal as a mini-saga', text: "Debit is the 'pivot' of a tiny saga: before it, everything can be abandoned freely (plan, validations); after it, the only way back is the compensating `reverseWithdrawal`. If the process crashes between debit and dispense, the bank's record must show a pending withdrawal that a reconciliation job resolves by checking the ATM's hardware journal. That is the same idea as [[saga-pattern]] at miniature scale." }
       ]
@@ -40208,11 +40432,11 @@ state=IDLE
       title: 'Follow-up questions interviewers ask',
       blocks: [
         { t: 'h', text: '1. What if the ATM loses connectivity to the bank in the middle of a withdrawal?' },
-        { t: 'p', text: "Each withdrawal carries a unique request id as an idempotency key. If the debit call times out the ATM does not dispense; it asks the bank 'did request X succeed?' (or retries the same request id, which the bank applies at most once). If the bank says yes but the ATM crashed before dispensing, a reconciliation process reverses the debit. The ATM's journal is persisted locally before each external step so it can resume after power loss." },
+        { t: 'p', text: "Each withdrawal carries a unique request id as an idempotency key. If the debit call times out the ATM does not dispense; the code above reverses by request id, which is safe whether or not the debit was applied. An alternative is to ask the bank for the outcome, or retry with the same id. If the reversal cannot be delivered, or the ATM crashes between debit and dispense, reconciliation finishes the job. A real ATM would persist its journal before each external step (the in-memory list above does not)." },
         { t: 'h', text: '2. Greedy notes can fail. Is that a problem here?' },
-        { t: 'p', text: "For canonical note systems (2000/500/100) with plentiful stock, greedy is optimal, and failures come mainly from scarce stock. With non-canonical sets it breaks outright: a machine holding only 500 and 200 notes asked for 600 takes a 500, is left with 100 it cannot make, and refuses, though 200 x3 works. The fix is the same as in the vending machine: replace the chain's planning with a bounded DFS or DP in a `NotePlanner` strategy, as in [[lld-vending-machine]]. Also real ATMs deliberately avoid using up the last notes of a denomination." },
+        { t: 'p', text: "Not with 2000/500/100: each note divides the next larger one, so largest-first finds a combination whenever one exists, even with limited stock (any smaller notes that would replace a larger one can be swapped back for it). Add a note that breaks that property and greedy can refuse a payable amount: with 500 and 200 notes, asked for 600, it takes a 500, is left with 100 it cannot make, and refuses, though 200 x3 works. The fix is the same as in the vending machine: replace the chain's planning with a bounded DFS or DP in a `NotePlanner` strategy, as in [[lld-vending-machine]]. A machine may also prefer to conserve a scarce denomination, which is a policy to put in the same planner." },
         { t: 'h', text: '3. How do you store PINs?' },
-        { t: 'p', text: "The ATM never stores a PIN. The PIN is encrypted at the keypad hardware (an encrypting PIN pad) into a PIN block and verified by the issuing bank's HSM. In our model the bank stores only a salted hash; because a 4-digit PIN has just 10,000 values, hashing alone does not protect against offline attacks. The real defence is attempt limiting and keeping the data inside an HSM." },
+        { t: 'p', text: "The ATM never stores a PIN. In card payment systems the PIN is typically encrypted inside the keypad hardware and verified by the issuer using a hardware security module (treat the exact flow as background, not something this design verifies). In our model the bank stores only a salted hash; because a 4-digit PIN has just 10,000 values, hashing alone does not protect against offline attacks. The real defence is attempt limiting and keeping the data inside an HSM." },
         { t: 'h', text: '4. How would the whole thing scale to a network of 100,000 ATMs?' },
         { t: 'p', text: "The ATM is a thin client. The bank side is the system design problem: accounts sharded by account id, each withdrawal a conditional write (compare-and-set on balance) or a transaction on one shard, idempotency keys, an append-only ledger, and an event stream for fraud detection and notifications. ATMs report cassette levels and faults to a monitoring service via a queue so cash replenishment can be scheduled. See [[cs-payment-system]]." },
         { t: 'h', text: '5. How do you add a daily limit that resets at midnight in the customer\'s timezone?' },
@@ -40226,7 +40450,7 @@ state=IDLE
       title: 'What the SDE-2 bar looks like',
       blocks: [
         { t: 'table', head: ['Dimension', 'Adequate', 'Strong SDE-2'], rows: [
-          ['Session model', 'Flags like isAuthenticated.', 'State pattern, illegal operations impossible by construction, default-throw base class.'],
+          ['Session model', 'Flags like isAuthenticated.', 'State pattern, illegal operations rejected by the current state, default-throw base class.'],
           ['Rule ownership', 'ATM holds PIN and balance.', 'Bank owns PIN attempts, balance, limits; ATM owns cassette and hardware.'],
           ['Dispensing', 'Nested ifs on 2000/500/100.', 'Chain of Responsibility with plan/commit separation; notes the greedy caveat and a strategy fix.'],
           ['Failure handling', 'Assumes success.', 'Orders steps so cash never leaves without a debit; compensates on jam; idempotency keys for timeouts.'],
@@ -40239,7 +40463,7 @@ state=IDLE
     }
   ],
   takeaways: [
-    "Model the session as a State machine: idle, card inserted, authenticated; illegal operations throw by construction.",
+    "Model the session as a State machine: idle, card inserted, authenticated; the current state rejects illegal operations, so no flag checks are scattered around.",
     "Put each rule where it cannot be bypassed: PIN attempts, balance and daily limit at the bank; notes and hardware at the ATM.",
     "Dispense with Chain of Responsibility: each denomination handler takes what it can and forwards the rest; plan first, commit later.",
     "Order withdrawal as plan notes, debit atomically, dispense, and reverse the debit if the hardware fails.",
@@ -40255,13 +40479,13 @@ state=IDLE
     { q: 'The account was debited but the cash dispenser jammed. What do you do?', level: 'SDE-2', hint: 'Compensation and ordering.',
       answer: ['Debit before dispense so cash never leaves without a debit.', 'On dispense failure call reverseWithdrawal and journal the outcome.', 'If the process crashes between the two, reconciliation compares the bank pending record with the ATM journal.', 'Use an idempotency key so retries are safe.'] },
     { q: 'Explain how Chain of Responsibility applies to dispensing notes. What are its limitations?', level: 'SDE-2', hint: 'Each handler takes what it can and forwards the remainder.',
-      answer: ['Handlers ordered 2000, 500, 100; each takes min(remaining/denom, count) and passes on the rest.', 'Adding a denomination is inserting a handler.', 'Greedy can fail with limited stock; replace with a planner strategy using bounded search.', 'Plan first and commit counts after the bank debit succeeds.'] },
+      answer: ['Handlers ordered 2000, 500, 100; each takes min(remaining/denom, count) and passes on the rest.', 'Adding a denomination is inserting a handler.', 'With 2000/500/100 greedy is safe even with limited stock because each note divides the next; a set such as 500/200 breaks it, so use a planner with bounded search.', 'Plan first and commit counts after the bank debit succeeds.'] },
     { q: 'How do you protect PINs and limit brute force?', level: 'SDE-2', hint: 'Attempt counter at the bank, encrypted PIN pad.',
       answer: ['ATM never stores the PIN; the bank verifies it, ideally in an HSM.', 'Count failed attempts atomically per card at the bank and block after N.', 'Do not log PINs; hashing alone is weak for 4 digits.', 'Retain or block the card and alert on suspicious patterns.'] }
   ],
   quiz: [
     { q: 'A state design lets AuthenticatedState.withdraw exist but IdleState.withdraw throws. What is the main benefit over an isAuthenticated flag?',
-      options: ['Illegal operations cannot be performed by construction; there is no flag combination to forget', 'It makes withdrawals faster', 'It removes the need for a bank service', 'It allows multiple threads to withdraw at once'], answer: 0,
+      options: ['Each state decides what is legal, so there is no flag combination to forget to check', 'It makes withdrawals faster', 'It removes the need for a bank service', 'It allows multiple threads to withdraw at once'], answer: 0,
       explain: 'With State the legality of an operation is decided by which class is current, so there are no scattered flag checks to forget. It has no effect on speed, does not replace the bank, and concurrency still needs locks.' },
     { q: 'In which order should a withdrawal perform its steps so that cash never leaves without a debit?',
       options: ['Dispense, then debit', 'Debit and dispense in parallel', 'Plan notes, debit the account, dispense, and reverse the debit if dispensing fails', 'Debit, then plan the notes, then dispense'], answer: 2,
@@ -40280,7 +40504,7 @@ state=IDLE
       explain: 'An unknown outcome means the debit may or may not have happened. Using the same idempotency key makes retries safe because the bank applies it at most once. A new id could double debit, and dispensing without confirmation risks giving away cash.' }
   ],
   flashcards: [
-    { front: 'Which states does the ATM session have and why State pattern?', back: 'Idle, HasCard, Authenticated. Each button behaves differently per phase; the State pattern makes illegal operations impossible by construction.' },
+    { front: 'Which states does the ATM session have and why State pattern?', back: 'Idle, HasCard, Authenticated. Each button behaves differently per phase; the State pattern lets each state class reject what is illegal in that phase.' },
     { front: 'Where do the PIN attempt counter and daily limit live?', back: 'At the bank: it is the single authority; the ATM is an untrusted terminal. The ATM owns only cassette and hardware rules.' },
     { front: 'Correct order of a withdrawal?', back: 'Validate, plan notes (no side effects), debit the account atomically, dispense and commit counts, reverse the debit if the dispenser fails.' },
     { front: 'How does Chain of Responsibility dispense notes?', back: 'Handlers ordered by denomination; each takes min(remaining/denom, count) and passes the remainder on. Add a note by inserting a handler.' },
@@ -40293,7 +40517,14 @@ state=IDLE
     { title: 'State pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring Guru', why: 'The session state machine, including how transitions are triggered from within states.', free: true },
     { title: 'PIN Security guidance (PCI Security Standards Council)', url: 'https://www.pcisecuritystandards.org/document_library/', type: 'docs', author: 'PCI SSC', why: 'The document library holds the PIN security requirements that explain why PINs are handled in hardware, not application code.', free: true }
   ],
-  viz: []
+  viz: [],
+  sources: [
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'synchronized gives mutual exclusion, and an unlock happens-before later locks of the same monitor, so balance updates are visible across threads.' },
+    { title: 'PostgreSQL documentation: Transaction Isolation', url: 'https://www.postgresql.org/docs/current/transaction-iso.html', supports: 'Under Read Committed a concurrent UPDATE waits and re-evaluates its WHERE clause, which is why a conditional balance update prevents overdraft.' },
+    { title: 'AWS Builders Library: Making retries safe with idempotent APIs', url: 'https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/', supports: 'A caller-supplied request id, recorded atomically with the change, makes retries safe; reusing it with different parameters should be rejected.' },
+    { title: 'Reserve Bank of India: 2000 denomination banknotes', url: 'https://www.rbi.org.in/commonman/English/Scripts/PressReleases.aspx?Id=3449', supports: 'The Rs 2000 note was withdrawn from circulation in May 2023 (it remained legal tender).' }
+  ],
+  checked: '2026-12-13'
 });
 
 } catch (e) { console.error('[bundle] lld-atm.js:', e); } })();
@@ -40429,11 +40660,11 @@ SDH.addTopic({
       title: 'Design patterns used, and what we rejected',
       blocks: [
         { t: 'table', head: ['Pattern / technique', 'Problem it solves HERE', 'Alternative rejected, and why'], rows: [
-          ['Polymorphism (template of `moves`)', "Six piece types, six different rules. `board.get(p).moves(board, p)` needs no type checks. Sliding pieces share a `slide` helper, steppers a `step` helper.", "One big `switch (piece.type)` in a `MoveValidator`: every new piece or variant edits it, and rules for unrelated pieces share a file. Enum with abstract method: acceptable, but subclasses allow per-piece fields (pawn direction)."],
+          ['Polymorphism (`moves` per piece type)', "Six piece types, six different rules. `board.get(p).moves(board, p)` needs no type checks. Sliding pieces share a `slide` helper, steppers a `step` helper.", "One big `switch (piece.type)` in a `MoveValidator`: every new piece or variant edits it, and rules for unrelated pieces share a file. Enum with abstract method: acceptable, but subclasses allow per-piece fields (pawn direction)."],
           ['Command: `MoveCommand`', "Undo, and 'try the move, check king safety, take it back' used for both validation and checkmate detection. The command remembers the captured piece and promotion.", "Copying the whole board before each move: simple, but allocation heavy when probing every candidate move for checkmate. Storing diffs in the Game: the same idea without the pattern's clarity."],
           ['Separation of pseudo-legal and legal moves', "Pieces generate pseudo-legal moves (ignoring king safety). The Game filters by checking whether the king is attacked after execution.", "Each piece checking king safety itself: every piece needs a reference to the whole game and the logic is duplicated six times."],
           ['Immutable `Position` record', "Safe map key, no aliasing bugs when passed around moves.", "int[2] arrays: no equality, no validation."],
-          ['Factory method (`Board.standard()`)', "One place that knows the starting layout.", "Setup scattered across the constructor and Game."],
+          ['Static factory method (`Board.standard()`)', "One place that knows the starting layout.", "Setup scattered across the constructor and Game."],
           ['Enum for `GameStatus`', 'Result of evaluating a position; no behaviour.', "State pattern for the game: overkill, since each status has no behaviour except 'game over' checks."]
         ], caption: 'Command and polymorphism are covered in [[patterns-behavioral]] and [[oop-principles]].' }
       ]
@@ -40442,7 +40673,7 @@ SDH.addTopic({
       id: 'code',
       title: 'Reference implementation (Java 17)',
       blocks: [
-        { t: 'p', text: "Rows run 0..7 for ranks 1..8 and columns 0..7 for files a..h. White starts on rows 0 and 1. `Piece.moves` returns **pseudo-legal** destinations; `Piece.attacks` differs only for the pawn (a pawn attacks diagonally even onto an empty square, which matters for check detection). `Game` applies a `MoveCommand`, tests king safety and undoes it if the move is illegal." },
+        { t: 'p', text: "Rows run 0..7 for ranks 1..8 and columns 0..7 for files a..h. White starts on rows 0 and 1. `Piece.moves` returns **pseudo-legal** destinations; `Piece.attacks` differs only for the pawn (a pawn attacks diagonally even onto an empty square, which matters for check detection). `Game` applies a `MoveCommand`, tests king safety and undoes it if the move is illegal. Every move and undo bumps a `version` number, so a client can say which position its move was chosen on." },
         { t: 'code', lang: 'java', caption: '1. Value types, board and pieces',
           code: `import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -40494,7 +40725,8 @@ abstract class Piece {
     /** Pseudo-legal destinations. Ignores whether the mover's own king ends up in check. */
     abstract List<Position> moves(Board board, Position from);
 
-    /** Squares this piece attacks. Same as moves except for pawns. */
+    /** Attacked squares, as needed for check tests. Pawns override this. Squares held by own pieces are
+     *  left out, which is safe because a king is only tested after it has moved there. */
     List<Position> attacks(Board board, Position from) { return moves(board, from); }
 
     /** Sliding pieces: walk each direction until blocked; capture the first enemy piece. */
@@ -40705,6 +40937,17 @@ class Game {
     private final Deque<MoveCommand> history = new ArrayDeque<>();
     private Color turn = Color.WHITE;
     private GameStatus status = GameStatus.ACTIVE;
+    private int version; // only ever goes up: each move and each undo
+
+    synchronized int version() { return version; }
+
+    /** For network clients: rejects a duplicate or delayed request chosen on an older position. */
+    synchronized void move(int expectedVersion, Color player, String from, String to) {
+        if (expectedVersion != version) {
+            throw new IllegalMoveException("Stale request: position is at version " + version);
+        }
+        move(player, from, to);
+    }
 
     synchronized void move(Color player, String from, String to) {
         move(player, Position.parse(from), Position.parse(to));
@@ -40729,6 +40972,7 @@ class Game {
             throw new IllegalMoveException("Move leaves your king in check");
         }
         history.push(command);
+        version++;
         turn = turn.opposite();
         status = evaluate();
     }
@@ -40736,6 +40980,7 @@ class Game {
     synchronized boolean undo() {
         if (history.isEmpty()) return false;
         history.pop().undo();
+        version++;
         turn = turn.opposite();
         status = evaluate();
         return true;
@@ -40853,7 +41098,7 @@ after undo: ACTIVE, turn BLACK, last g2-g4
             { from: 'g', to: 'pc', text: 'moves(board, f2)' },
             { from: 'pc', to: 'g', text: 'pseudo-legal squares', dashed: true },
             { from: 'g', to: 'cmd', text: 'execute()' },
-            { from: 'cmd', to: 'b', text: 'set(to, piece); set(from, null)' },
+            { from: 'cmd', to: 'b', text: 'set(from, null); set(to, piece)' },
             { from: 'g', to: 'b', text: 'isAttacked(myKing, opponent)?', note: 'if yes: cmd.undo() and throw' },
             { from: 'g', to: 'g', text: 'push command, flip turn, evaluate() for next player' },
             { from: 'g', to: 'p', text: 'ok / new status', dashed: true }
@@ -40880,8 +41125,8 @@ after undo: ACTIVE, turn BLACK, last g2-g4
       blocks: [
         { t: 'p', text: "Interviewers love 'now add castling'. The design handles it, but you must be explicit about **what extra state** each special move requires and **which class owns it**." },
         { t: 'table', head: ['Rule', 'Extra information needed', 'Where it plugs in'], rows: [
-          ['Castling', "Whether the king and the chosen rook have ever moved (`hasMoved` flags); squares between them empty; king not in check, not passing through or landing on an attacked square.", "Move generation for `King` adds the castle destination (needs `board.isAttacked`, so pass a `RuleContext`). Execution moves two pieces, so introduce `CastleCommand extends MoveCommand` (or a `Move` type with kind CASTLE) whose `undo` restores both and the moved flags. The `hasMoved` flag must be restored on undo, so commands record previous flag values."],
-          ['En passant', "The previous move (was it a two-square pawn advance, to which square?).", "`Game` passes `lastMove` to the pawn's move generation; execution removes the captured pawn from a different square than `to`, so an `EnPassantCommand` remembers that square for undo."],
+          ['Castling', "Whether the king and the chosen rook have ever moved (`hasMoved` flags); squares between them empty; king not in check, not passing through or landing on an attacked square.", "Move generation for `King` adds the castle destination (needs `board.isAttacked`, so pass a `RuleContext`; keep castling out of `attacks()` or the two recurse into each other). Execution moves two pieces, so introduce `CastleCommand extends MoveCommand` (or a `Move` type with kind CASTLE) whose `undo` restores both and the moved flags. The `hasMoved` flag must be restored on undo, so commands record previous flag values."],
+          ['En passant', "The previous move (was it a two-square pawn advance, to which square?). The right lasts only for the immediate reply.", "`Game` passes `lastMove` to the pawn's move generation; execution removes the captured pawn from a different square than `to`, so an `EnPassantCommand` remembers that square for undo."],
           ['Promotion choice', "The chosen piece type.", "`move(...)` gets an optional `PieceType`; `MoveCommand` takes a promotion factory instead of hard-coding Queen."],
           ['Draw by repetition / fifty-move rule', "A position key per move (Zobrist hash or FEN-like string) and a half-move clock.", "`Game.evaluate` consults a `DrawRules` list (Strategy/Chain) using history."],
           ['Insufficient material', 'Piece counts.', 'Another `DrawRules` entry.'],
@@ -40901,13 +41146,13 @@ after undo: ACTIVE, turn BLACK, last g2-g4
         { t: 'p', text: "Chess is turn-based, so interviewers sometimes skip this, but a networked game has two players and any number of spectators calling the same `Game` instance, and sometimes the same player twice (double click, retry after timeout)." },
         { t: 'table', head: ['Race', 'How it happens', 'Fix'], rows: [
           ['Both players move at once', "White and black submit simultaneously; both pass the turn check before either flips it.", "`Game.move` is `synchronized`: the turn check, execute, king-safety test and turn flip are one critical section. The second caller sees the new turn and gets 'Not BLACK's turn'."],
-          ['Duplicate submission (retry)', "A network retry sends 'e2e4' twice; the second would apply to the new position, maybe legally (a different piece).", "Include the expected move number (or last-move id) in the request and reject if it is not current: optimistic concurrency. See [[idempotency-exactly-once]]."],
+          ['Duplicate submission (retry)', "An immediate duplicate fails the turn check, but one that arrives several turns later, or after an undo, may be legal in the new position and be applied.", "The client sends the `version` it saw and the server rejects any other: optimistic concurrency (`move(expectedVersion, ...)`). See [[idempotency-exactly-once]]."],
           ['Spectator reads a half-applied move', "A reader renders the board between `set(from, null)` and `set(to, piece)` inside a command.", "Reads (`boardText`, `status`) take the same lock, or the game publishes immutable snapshots after each move."],
           ['Undo racing with a move', "Opponent moves while a player undoes: history and board diverge.", "`undo` is synchronized with `move`. In real play undo needs the opponent's consent (a protocol rule, not a lock)."],
           ['Probe moves visible to others', "Checkmate detection executes and undoes candidate moves on the live board; an unsynchronised reader could see them.", "Probes run inside the same critical section. If reads must not block, evaluate on a copy of the board."]
         ] },
         { t: 'compare', title: 'Granularity', items: [
-          { name: 'One lock per Game (this design)', pros: ['Simple and correct', 'Games are independent, so a server scales with the number of games'], cons: ['Readers block while a long evaluation runs (microseconds here)'], useWhen: 'default' },
+          { name: 'One lock per Game (this design)', pros: ['Simple and correct', 'Games are independent, so a server scales with the number of games'], cons: ['Readers wait while a move is validated and evaluated (brief here)'], useWhen: 'default' },
           { name: 'Immutable snapshots + copy-on-write', pros: ['Readers never block', 'Trivial to replay and broadcast positions'], cons: ['Allocates a board per move; undo is just keeping old snapshots'], useWhen: 'many spectators or engine analysis' },
           { name: 'Single-threaded actor per game', pros: ['No locks; ordered event log per game', 'Natural for networking and persistence'], cons: ['Async request/response'], useWhen: 'online server with sessions' }
         ] },
@@ -40919,7 +41164,7 @@ after undo: ACTIVE, turn BLACK, last g2-g4
       title: 'Follow-up questions interviewers ask',
       blocks: [
         { t: 'h', text: '1. How do you detect check, checkmate and stalemate?' },
-        { t: 'p', text: "**Check:** the side to move has a king on a square attacked by any enemy piece (`isAttacked`). **Checkmate:** in check and no legal move exists. **Stalemate:** not in check and no legal move exists. A legal move is a pseudo-legal move after which your own king is not attacked, so we probe each candidate with execute, test, undo. Cost: roughly 30-40 candidate moves times one attack scan (each up to 16 enemy pieces), which is microseconds; interactive play does not need more. Engines use incremental attack tables or bitboards." },
+        { t: 'p', text: "**Check:** the side to move has a king on a square attacked by any enemy piece (`isAttacked`). **Checkmate:** in check and no legal move exists. **Stalemate:** not in check and no legal move exists. A legal move is a pseudo-legal move after which your own king is not attacked, so we probe each candidate with execute, test, undo. Cost: at most a few dozen candidate moves in a typical position, each followed by one attack scan over up to 16 enemy pieces, and the search stops at the first safe move. That is easily fast enough for interactive play. Engines use incremental attack tables or bitboards." },
         { t: 'h', text: '2. How would you make move generation faster?' },
         { t: 'p', text: "Represent each piece type per color as a 64-bit mask (bitboards) and generate moves with shifts and precomputed attack tables (magic bitboards for sliders). Maintain king positions incrementally rather than scanning, and test legality with pin masks instead of execute/undo. This matters only for engines searching millions of positions per second, not for a rules service." },
         { t: 'h', text: '3. How would you add an AI opponent?' },
@@ -40956,7 +41201,7 @@ after undo: ACTIVE, turn BLACK, last g2-g4
     "Pawns need separate attacks (diagonals even onto empty squares) and moves (forward pushes, diagonal only to capture).",
     "Checkmate = in check and no legal move; stalemate = not in check and no legal move.",
     "Castling and en passant need extra state (hasMoved flags, last move) and richer Move objects; state this and where it plugs in rather than half-implementing it.",
-    "One lock (or actor) per game keeps turns, moves and reads consistent; use a move number for idempotent retries."
+    "One lock (or actor) per game keeps turns, moves and reads consistent; use a position version number to reject duplicate or stale requests."
   ],
   interviewQuestions: [
     { q: 'Design chess: classes, how pieces move, and how you validate a move.', level: 'SDE-2', hint: 'Polymorphic pieces, Game filters by king safety.',
@@ -40968,7 +41213,7 @@ after undo: ACTIVE, turn BLACK, last g2-g4
     { q: 'What additional state and design change does castling require?', level: 'SDE-2', hint: 'hasMoved flags; two pieces move; attacked squares.',
       answer: ['hasMoved flags on king and rooks, restored on undo.', 'Squares between empty and neither the king start, pass-through nor destination attacked.', 'Move generation must expose board attack queries; Moves become objects with a kind.', 'A CastleCommand moves two pieces and undoes both.'] },
     { q: 'Both players click at the same time in an online game. What goes wrong and how do you prevent it?', level: 'SDE-2', hint: 'Critical section on turn check plus apply.',
-      answer: ['Both pass the turn check before either flips it.', 'Synchronise move (or use a single-writer actor per game).', 'Optimistic move number to reject duplicates and stale retries.', 'Route a game to one node by game id.'] }
+      answer: ['Both pass the turn check before either flips it.', 'Synchronise move (or use a single-writer actor per game).', 'A position version number (it also rises on undo) to reject duplicates and stale retries.', 'Route a game to one node by game id.'] }
   ],
   quiz: [
     { q: 'Why does Pawn override attacks() separately from moves()?',
@@ -40987,8 +41232,8 @@ after undo: ACTIVE, turn BLACK, last g2-g4
       options: ['A queen', 'The original pawn', 'Nothing', 'The captured piece'], answer: 1,
       explain: 'Execute replaced the pawn with a queen on the destination; undo must put the original pawn back on the origin and restore the destination to whatever was captured. Storing the moved piece (not the promoted one) in the command gives this naturally.' },
     { q: 'An online client retries "e2e4" after a timeout, and the first request had actually succeeded. How do you avoid applying a second, different move?',
-      options: ['Include the expected move number and reject requests that are not for the current move', 'Ignore the turn check', 'Lock the whole server', 'Disable retries'], answer: 0,
-      explain: 'The move number acts as an idempotency/version check (optimistic concurrency): a stale or duplicate request refers to an old number and is rejected, while the lock alone cannot tell a retry from a new request.' }
+      options: ['Send the position version the move was chosen on and reject requests for any other version', 'Ignore the turn check', 'Lock the whole server', 'Disable retries'], answer: 0,
+      explain: 'The version is an optimistic concurrency check: a duplicate refers to an old position and is rejected. The turn check catches an immediate duplicate but not a delayed one, and a lock cannot tell a retry from a new request. The number must rise on undo too, or an old request becomes current again.' }
   ],
   flashcards: [
     { front: 'Why separate pseudo-legal moves from legal moves?', back: 'Pieces know geometry only. The Game applies a uniform rule: after the move, the mover king must not be attacked. This handles pins and moving into check without piece-specific code.' },
@@ -40997,14 +41242,20 @@ after undo: ACTIVE, turn BLACK, last g2-g4
     { front: 'How do pawns differ from other pieces in move generation?', back: 'Direction depends on color, double step only from start row, forward moves need empty squares, diagonals only capture; attacks() returns diagonals regardless of occupancy.' },
     { front: 'What extra state does castling need?', back: 'hasMoved flags for king and rook (restored on undo), empty squares between, and king not in, through or into check.' },
     { front: 'What extra state does en passant need?', back: 'The previous move (two-square pawn advance and its target); execution removes a pawn from a square that is not the destination, so undo must remember it.' },
-    { front: 'How do you keep a networked game consistent?', back: 'Single-writer per game (lock or actor), server-side validation, move numbers for idempotent retries, route a game to one node.' }
+    { front: 'How do you keep a networked game consistent?', back: 'Single-writer per game (lock or actor), server-side validation, a position version to reject duplicates, route a game to one node.' }
   ],
   resources: [
     { title: 'Command pattern (Refactoring Guru)', url: 'https://refactoring.guru/design-patterns/command', type: 'article', author: 'Refactoring Guru', why: 'Covers execute/undo and history stacks, exactly the structure used for moves.', free: true },
     { title: 'Chess Programming Wiki', url: 'https://www.chessprogramming.org/Main_Page', type: 'article', author: 'Chess Programming community', why: 'Deep reference for move generation, bitboards, and legality testing when you go beyond an interview design.', free: true },
     { title: 'Chess rules (FIDE Laws of Chess)', url: 'https://handbook.fide.com/chapter/E012023', type: 'docs', author: 'FIDE', why: 'The authoritative rule text for castling, en passant, promotion and draws.', free: true }
   ],
-  viz: []
+  viz: [],
+  sources: [
+    { title: 'FIDE Laws of Chess (handbook chapter E012023)', url: 'https://handbook.fide.com/chapter/E012023', supports: 'Pawn moves, en passant timing, promotion choice, castling conditions, check, checkmate, stalemate and dead-position draws.' },
+    { title: 'Java SE 17 API: ArrayDeque', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/ArrayDeque.html', supports: 'ArrayDeque works as a stack but is not thread-safe and rejects null, so history is accessed only under the game lock.' },
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'synchronized methods on one Game give mutual exclusion and visibility between player and spectator threads.' }
+  ],
+  checked: '2026-12-13'
 });
 
 } catch (e) { console.error('[bundle] lld-chess.js:', e); } })();
@@ -41060,13 +41311,13 @@ SDH.addTopic({
           "Create a game from a board definition, a list of players, a dice and rules.",
           "`playTurn()` rolls, moves the current player, applies a snake or ladder, and reports what happened.",
           "The game ends when a player reaches the last cell; further turns are rejected.",
-          "Tic-Tac-Toe: `place(row, col)` by the player whose turn it is; validate bounds and occupancy; report in progress, win or draw."
+          "Tic-Tac-Toe: `place(player, row, col)`; reject the player whose turn it is not, validate bounds and occupancy, report in progress, win or draw."
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
           "Rules are replaceable without editing the game loop.",
           "Deterministic tests via injected dice.",
-          "Tic-Tac-Toe win check O(1) per move; memory O(N).",
+          "Tic-Tac-Toe win check O(1) per move with O(N) extra memory for counters (the board itself is N by N).",
           "A game instance is safe if two threads call it concurrently (moves are serialised)."
         ] },
         { t: 'h', text: 'Out of scope' },
@@ -41093,7 +41344,7 @@ SDH.addTopic({
           ['mark (X, O)', '`Mark` enum', 'Closed set; carries a sign (+1, -1) used by the counters.'],
           ['grid, cell', '`Mark[][]`', 'Occupancy and display.'],
           ['row/column/diagonal tallies', '`int[] rows`, `int[] cols`, `diag`, `anti`', 'The O(1) trick: updated on every move; a win is a tally of magnitude N.'],
-          ['place a mark', '`place(row, col)`', 'Validates, updates, returns the new `State`.'],
+          ['place a mark', '`place(player, row, col)`', 'Validates, updates, returns the new `State`.'],
           ['outcome', '`State` enum: IN_PROGRESS, X_WINS, O_WINS, DRAW', 'Result of a move; terminal states reject further moves.']
         ], caption: 'Tic-Tac-Toe: noun/verb extraction.' },
         { t: 'callout', kind: 'tip', title: 'Do not model what has no behaviour or state', text: "Beginners create `Cell`, `Snake`, `Ladder`, `Square` classes and then struggle to say what each does. Ask of every class: what state does it own and what behaviour does it have? A cell with only a number is an `int`. A snake and a ladder differ only in direction, so they are one record." }
@@ -41124,7 +41375,7 @@ SDH.addTopic({
           { from: 'game', to: 'res', label: 'returns' }
         ] },
         { t: 'diagram', dir: 'LR', caption: 'Tic-Tac-Toe: one class, O(N) counters, no scanning.', nodes: [
-          { id: 'ttt', label: 'TicTacToe(n)', kind: 'service', sub: 'place(row, col)' },
+          { id: 'ttt', label: 'TicTacToe(n)', kind: 'service', sub: 'place(mark, r, c)' },
           { id: 'grid', label: 'Mark[n][n]', kind: 'storage', sub: 'occupancy' },
           { id: 'rows', label: 'rows[n]', kind: 'cache', sub: 'signed tally' },
           { id: 'cols', label: 'cols[n]', kind: 'cache', sub: 'signed tally' },
@@ -41148,7 +41399,7 @@ SDH.addTopic({
           ['Dependency injection', 'Dice and rules passed to the game', 'Tests use `FixedDice` and assert exact positions.', '`new Random()` inside the game: untestable.'],
           ['Value objects', '`Jump`, `TurnResult`', 'Immutable, validated at construction, free to share.', 'Mutable snake/ladder objects with setters.'],
           ['Validated constructor / fail-fast', '`Board` constructor', 'A bad board (two jumps from one cell, chains, loops) is rejected before the game starts, not discovered as an infinite loop later.', 'Trusting the configuration.'],
-          ['State via enum', '`Status`, `State`', 'Terminal states stop further moves in one check.', 'Boolean `gameOver` plus nullable `winner`.'],
+          ['Status enum (not the GoF State pattern)', '`Status`, `State`', 'Terminal states stop further moves in one check.', 'Boolean `gameOver` plus nullable `winner`.'],
           ['Counter-based invariant (algorithmic)', 'Tic-Tac-Toe tallies', 'Win detection in O(1) by maintaining aggregates incrementally.', 'Scanning rows, columns and diagonals after every move: O(N) per move, O(N squared) if written naively.']
         ], caption: 'Patterns, with the rejected alternative.' },
         { t: 'p', text: "Notice what is *not* here: no Singleton, no Factory, no Observer. Pattern count is not a score. If the interviewer asks for live scoreboards later, an Observer on `playTurn` is a clean addition ([[patterns-behavioral]]), but adding it up front is speculative." }
@@ -41226,7 +41477,7 @@ class ExactFinish implements MoveRule {
 class BounceBack implements MoveRule {
     @Override public int land(int position, int roll, int lastCell) {
         int target = position + roll;
-        return target > lastCell ? lastCell - (target - lastCell) : target;
+        return target > lastCell ? Math.max(0, lastCell - (target - lastCell)) : target;
     }
 }
 
@@ -41317,8 +41568,9 @@ class TicTacToe {
     }
 
     /** O(1): update four counters and test whether any reached magnitude n. */
-    synchronized State place(int row, int col) {
+    synchronized State place(Mark player, int row, int col) {
         if (state != State.IN_PROGRESS) throw new IllegalStateException("game finished: " + state);
+        if (player != turn) throw new IllegalStateException("not " + player + "'s turn");
         if (row < 0 || row >= n || col < 0 || col >= n) throw new IllegalArgumentException("out of bounds");
         if (grid[row][col] != null) throw new IllegalArgumentException("cell taken");
         Mark m = turn;
@@ -41360,12 +41612,14 @@ class TicTacToe {
 
         TicTacToe t = new TicTacToe(3);
         int[][] moves = {{0, 0}, {0, 1}, {1, 1}, {0, 2}, {2, 2}};
-        for (int[] mv : moves) System.out.println("place " + mv[0] + "," + mv[1] + " -> " + t.place(mv[0], mv[1]));
-        try { t.place(2, 0); } catch (IllegalStateException e) { System.out.println("after game: " + e.getMessage()); }
+        for (int[] mv : moves)
+            System.out.println("place " + mv[0] + "," + mv[1] + " -> " + t.place(t.nextToMove(), mv[0], mv[1]));
+        try { t.place(Mark.O, 2, 0); } catch (IllegalStateException e) { System.out.println("after game: " + e.getMessage()); }
 
         TicTacToe big = new TicTacToe(4);
-        for (int i = 0; i < 3; i++) { big.place(i, 0); big.place(i, 1); }   // X column 0 and O column 1, both at 3
-        System.out.println("4x4 after 6 moves: " + big.place(3, 0));         // X completes column 0
+        for (int i = 0; i < 3; i++) { big.place(Mark.X, i, 0); big.place(Mark.O, i, 1); }   // both columns at 3
+        try { big.place(Mark.O, 3, 1); } catch (IllegalStateException e) { System.out.println(e.getMessage()); }
+        System.out.println("4x4 seventh move: " + big.place(Mark.X, 3, 0));   // X completes column 0
     }
 }
 /* Expected output (36 turns; first four and last lines shown, the middle is Ben stuck at 29 waiting for an exact 1):
@@ -41385,10 +41639,11 @@ place 1,1 -> IN_PROGRESS
 place 0,2 -> IN_PROGRESS
 place 2,2 -> X_WINS
 after game: game finished: X_WINS
-4x4 after 6 moves: X_WINS
+not O's turn
+4x4 seventh move: X_WINS
 */` },
         { t: 'h', text: 'Why the Tic-Tac-Toe counters work' },
-        { t: 'p', text: "Give X the value +1 and O the value -1. Keep one running sum per row, per column, and for each of the two diagonals. A line is full of X exactly when its sum is +N, and full of O exactly when it is -N. Mixed lines can never reach magnitude N, because any O pulls the sum toward zero. So after each move you update at most four numbers and compare them with N: **O(1) time, O(N) memory**, instead of rescanning up to 4N cells." },
+        { t: 'p', text: "Give X the value +1 and O the value -1. Keep one running sum per row, per column, and for each of the two diagonals. A line is full of X exactly when its sum is +N, and full of O exactly when it is -N. Mixed lines can never reach magnitude N, because any O pulls the sum toward zero. So after each move you update at most four numbers and compare them with N: **O(1) time** and O(N) extra memory on top of the N by N grid, instead of rescanning up to 4N cells." },
         { t: 'callout', kind: 'note', title: 'Where the trick stops', text: "The counters rely on 'a win needs the *entire* line'. For Connect-Four or Gomoku (five in a row on a large board) a win is a run of length K inside a longer line, so you scan outward from the last move in four directions: O(K) per move, still independent of board area. State this when asked to generalise." }
       ]
     },
@@ -41412,8 +41667,8 @@ after game: game finished: X_WINS
         { t: 'sequence', caption: 'One Tic-Tac-Toe move on a 3 x 3 board.', actors: [
           { id: 'p', label: 'Player' }, { id: 't', label: 'TicTacToe' }, { id: 'c', label: 'Counters' }
         ], steps: [
-          { from: 'p', to: 't', text: 'place(1, 1)' },
-          { from: 't', to: 't', text: 'validate: in progress, in bounds, cell empty' },
+          { from: 'p', to: 't', text: 'place(X, 1, 1)' },
+          { from: 't', to: 't', text: 'check: live, turn, bounds, empty' },
           { from: 't', to: 'c', text: 'rows[1]+=s, cols[1]+=s, diag+=s, anti+=s', note: 'centre cell is on both diagonals' },
           { from: 'c', to: 't', text: 'any |tally| == 3?', dashed: true },
           { from: 't', to: 'p', text: 'IN_PROGRESS / X_WINS / O_WINS / DRAW', dashed: true }
@@ -41427,13 +41682,13 @@ after game: game finished: X_WINS
         { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
           ['Two dice, or a loaded die', 'Pass `new RandomDice(2, rng)` or a new `Dice` implementation.', 'Game loop.'],
           ['Must roll exactly to finish / bounce back', 'Choose `ExactFinish` or `BounceBack`; add another `MoveRule` for "need a 1 to start".', 'Everything else.'],
-          ['Six gives an extra turn, three sixes lose the turn', 'A stateful `TurnPolicy` that counts consecutive sixes per player.', 'Board and dice.'],
+          ['Six gives an extra turn, three sixes lose the turn', 'A stateful `TurnPolicy` that counts consecutive sixes (extra turns are back to back, so one counter will do) and refuses a third extra turn. Cancelling the third move itself also changes the game loop.', 'Board and dice.'],
           ['Snakes that bite only some players, power-ups, trap cells', 'Make `Board.resolve` an interface `CellEffect` and attach effects by cell.', 'Players and dice.'],
           ['Live scoreboard, replay log', 'Observer: `GameListener.onTurn(TurnResult)`; replay is the list of `TurnResult`s.', 'Rules.'],
           ['Bots', 'Dice is already random; for decision games add a `Player` strategy interface.', 'Game state.'],
           ['Tic-Tac-Toe on N by N with K in a row', 'Replace counters with directional scan from the last move.', '`place` signature and callers.'],
           ['Computer opponent', 'A `Player`/`Strategy` interface choosing a cell; minimax for 3 by 3, heuristics or Monte Carlo search for larger boards.', 'Game state class.'],
-          ['Undo', 'Keep a stack of moves; undo subtracts the sign from the four counters and clears the cell.', 'Validation.']
+          ['Undo', 'Keep a stack of moves; undo subtracts the sign from the counters that cell touched, clears it, and restores `turn`, `state` and `moves`.', 'Validation.']
         ], caption: 'Open/Closed: new rules are new classes.' }
       ]
     },
@@ -41443,11 +41698,11 @@ after game: game finished: X_WINS
       blocks: [
         { t: 'p', text: "Board games are inherently turn-based, so concurrency is mostly about **making a turn atomic** when several callers (network handlers, UI threads, bots) can reach the same game object." },
         { t: 'list', ordered: false, items: [
-          "**Two clients both submit a move for the same turn.** In Tic-Tac-Toe, both read `turn == X`, both pass validation, one overwrites the other or the counters double-count. `place` is `synchronized`, so the second call sees the cell taken or the turn flipped and is rejected.",
+          "**Two requests for the same turn (a double click).** Unsynchronized, both read `turn == X` and pass validation, then one overwrites the other or the counters double-count. `place` is `synchronized` and takes the player's mark, so the second X request finds that it is now O's turn and is rejected, even for a different cell.",
           "**Check-then-act on game over.** Thread A wins and sets the state while thread B has just passed `state != IN_PROGRESS`. Both validation and update are inside the same critical section.",
           "**Queue corruption in Snakes and Ladders.** `ArrayDeque` is not thread-safe. Two concurrent `playTurn` calls could poll the same player or lose one. The whole turn is `synchronized`.",
           "**Visibility.** `status()` and `winner()` are also synchronized (or the fields would be volatile) so a reader thread sees the final state.",
-          "**Wrong player moves.** The game, not the caller, decides whose turn it is. Better still, `place` takes a player id and rejects mismatches, so a retry of an old request cannot move for the wrong player."
+          "**Wrong player moves.** The game, not the caller, decides whose turn it is; `place` only checks the caller's claim. `playTurn()` as written takes no identity, so a server must pass the requesting player and reject anyone who is not at the head of the queue. A move number also stops an old retry from being applied a round later."
         ] },
         { t: 'compare', title: 'Lock granularity: per game vs global', items: [
           { name: 'One lock per game instance (ours)', pros: ['Different games run fully in parallel', 'Tiny critical sections', 'Trivial to reason about'], cons: ['None worth mentioning; a turn is inherently serial'], useWhen: 'Always for a single game.' },
@@ -41461,12 +41716,12 @@ after game: game finished: X_WINS
       title: 'Follow-up questions',
       blocks: [
         { t: 'list', ordered: false, items: [
-          "**Now make it distributed (online multiplayer).** The game object becomes server-side state keyed by a game id; clients are thin and send intents (`roll`, `place(row, col)`) over WebSocket ([[realtime-comms]]); the server validates and broadcasts the new state to both players. Because a game has exactly one writer at a time, route all moves for a game id to the same server (consistent hashing on game id, see [[consistent-hashing]]), keep the live state in memory, and persist each move to a store (an append-only move list per game) so a crashed server can rebuild by replay. Make moves idempotent with a move number so a retried `place` is not applied twice. Matchmaking, spectators and leaderboards are separate services.",
+          "**Now make it distributed (online multiplayer).** The game object becomes server-side state keyed by a game id; clients are thin and send intents (`roll`, `place(row, col)`, with identity taken from the session) over WebSocket ([[realtime-comms]]); the server validates and broadcasts the new state to both players. Because a game has exactly one writer at a time, route all moves for a game id to the same server (consistent hashing on game id, see [[consistent-hashing]]), keep the live state in memory, and persist each move to a store (an append-only move list per game) so a crashed server can rebuild by replay. Make moves idempotent with a move number so a retried `place` is not applied twice. Matchmaking, spectators and leaderboards are separate services.",
           "**What if a ladder ends at the head of a snake?** We reject chains in `Board`. If the interviewer wants them, resolve repeatedly until a fixed point, but then you must also detect cycles (two cells pointing at each other) with a visited set or by validating the graph on construction.",
-          "**How do you guarantee the game terminates?** With `ExactFinish` and a random die it terminates with probability 1 but has no fixed bound; snakes can drag players back. For tests use `FixedDice`; for production add a turn limit if a draw rule is needed.",
+          "**How do you guarantee the game terminates?** With `ExactFinish`, a random die and a board where the last cell stays reachable, it terminates with probability 1 but has no fixed bound; snakes can drag players back. For tests use `FixedDice`; for production add a turn limit if a draw rule is needed.",
           "**How would you simulate a million games to estimate the average length?** Games are independent, so run them in parallel with a thread per core and a per-thread `Random`; the design already supports this because each game holds its own state.",
           "**Tic-Tac-Toe: why not just scan?** Scanning costs O(N) per move for the row, column and two diagonals, which is fine for N=3 and a good first answer. The counters give O(1) and are the natural answer when N is large or the engine is used inside a search that makes millions of moves.",
-          "**How would you build an unbeatable 3 by 3 opponent?** Minimax over at most 9 plies (under 9 factorial positions, far fewer with pruning). The `place`/undo pair is exactly the operation minimax needs; make undo cheap by reversing the counters.",
+          "**How would you build an unbeatable 3 by 3 opponent?** Minimax over at most 9 plies (at most 9! = 362,880 move sequences, fewer with alpha-beta pruning). The `place`/undo pair is exactly the operation minimax needs; make undo cheap by reversing the counters.",
           "**How do you test it?** Inject `FixedDice` and assert positions after each turn; test boundary cases: overshoot, landing on a snake head at the last-but-one cell, a jump to the last cell, a full board draw, and out-of-turn or repeated moves."
         ] }
       ]
@@ -41491,21 +41746,21 @@ after game: game finished: X_WINS
     'Model only what has state or behaviour: board cells are ints, and a snake and a ladder are one Jump record whose direction is the only difference.',
     'Inject the things that vary or are random: Dice, MoveRule (exact finish or bounce back) and TurnPolicy (extra turn on six); tests then use FixedDice.',
     'Validate the board at construction so chains, duplicate starts and impossible jumps never become infinite loops at runtime.',
-    'N by N Tic-Tac-Toe keeps a signed counter per row, column and the two diagonals; a win is any counter reaching magnitude N, which is O(1) per move and O(N) memory.',
+    'N by N Tic-Tac-Toe keeps a signed counter per row, column and the two diagonals; a win is any counter reaching magnitude N, which is O(1) per move with O(N) extra memory beside the grid.',
     'For K-in-a-row on a large board the counters no longer apply; scan outward from the last move in four directions instead.',
     'A turn must be atomic: validate and update inside one synchronized section, with one lock per game instance.',
     'Online multiplayer is the same game object as server-side state with a single writer per game id, idempotent move numbers and a persisted move log.'
   ],
   interviewQuestions: [
     { q: 'Design Snakes and Ladders so that rules such as overshoot handling and extra turns can change.', level: 'SDE-1/SDE-2', hint: 'Which decisions will a product manager change next month?', answer: ['Board with validated jumps (snake and ladder as one Jump), Player, Dice interface, game with a turn queue.', 'MoveRule (exact finish or bounce back) and TurnPolicy (extra turn on six) as strategies injected into the game.', 'Inject FixedDice for deterministic tests; keep playTurn synchronized and return an immutable TurnResult.'] },
-    { q: 'Make Tic-Tac-Toe win detection O(1) for an N by N board.', level: 'SDE-2', hint: 'What aggregate tells you a line is full of one player?', answer: ['Keep int tallies per row, per column and two for the diagonals, adding +1 for X and -1 for O on each move.', 'A line is won when its tally has absolute value N; a draw is moves == N squared.', 'Time O(1), memory O(N); explain that K-in-a-row variants need a directional scan from the last move.'] },
+    { q: 'Make Tic-Tac-Toe win detection O(1) for an N by N board.', level: 'SDE-2', hint: 'What aggregate tells you a line is full of one player?', answer: ['Keep int tallies per row, per column and two for the diagonals, adding +1 for X and -1 for O on each move.', 'A line is won when its tally has absolute value N; a draw is moves == N squared.', 'Time O(1), O(N) extra memory beside the grid; explain that K-in-a-row variants need a directional scan from the last move.'] },
     { q: 'Two players click at the same moment on the same Tic-Tac-Toe cell. What happens and how do you make it correct?', level: 'SDE-2', hint: 'Where must validation and update live?', answer: ['Without synchronisation both pass the occupancy check and counters are double-counted.', 'Validate-and-update inside one synchronized method (lock per game); the loser gets a rejected move.', 'Online, add a move number so retried requests are idempotent and the server authoritatively decides whose turn it is.'] },
     { q: 'How would you extend Tic-Tac-Toe to play against the computer?', level: 'SDE-2', hint: 'Which operation does a search need?', answer: ['Introduce a Player/strategy interface that chooses a cell given the game state.', 'For 3 by 3, minimax with alpha-beta pruning; it needs cheap place and undo, which the counters support by subtracting the sign.', 'For large boards use heuristics or Monte Carlo tree search and a depth limit.'] }
   ],
   quiz: [
     { q: 'On a 4 by 4 board X holds (0,0), (1,1), (2,2) and now plays (3,3). Which counter detects the win?', options: ['The row counter, tally 4', 'The anti-diagonal counter, tally -4', 'The main diagonal counter, tally +4', 'No counter; a full scan is required'], answer: 2, explain: 'Cells with row == col lie on the main diagonal, and each X adds +1, so four X marks give +4 = N. The anti-diagonal holds cells with row + col == N - 1 and is a separate counter.' },
     { q: 'Why do the signed counters never produce a false win when a row has two X and one O on a 3 by 3 board?', options: ['The tally is +1 (2 minus 1), and only +3 or -3 means a full line', 'The O is ignored', 'Counters reset on every move', 'The row is checked by scanning as well'], answer: 0, explain: 'Each O subtracts one, so a mixed line can never reach magnitude N; only an all-X line sums to +N and an all-O line to -N.' },
-    { q: 'You implement a six giving an extra turn by calling playTurn again from inside playTurn. What goes wrong?', options: ['Nothing; recursion is fine', 'A run of sixes recurses deeply and the winner/turn state can be corrupted mid-turn; requeue the player at the front instead', 'The dice becomes deterministic', 'The board rejects the jump'], answer: 1, explain: 'Re-entering mid-turn mixes two turns in one critical section and risks unbounded recursion. Putting the player at the front of the queue and returning a result per turn keeps each turn a single atomic unit.' },
+    { q: 'You implement a six giving an extra turn by calling playTurn again from inside playTurn. What goes wrong?', options: ['Nothing; recursion is fine', 'The current player is already off the queue, so the inner call moves the next player; requeue at the front instead', 'The dice becomes deterministic', 'The board rejects the jump'], answer: 1, explain: 'The loop polls the current player before rolling and requeues afterwards, so a nested playTurn takes whoever is next: the wrong player gets the bonus. It also recurses on a run of sixes. Putting the player at the front of the queue keeps one turn per call.' },
     { q: 'A board has a ladder 4 to 14 and a snake 14 to 2. A player lands on 4. What does a game that resolves jumps only once do, and what does one that resolves until stable do?', options: ['Both end on 14', 'Once: ends on 14. Until stable: ends on 2 (and could loop on a cycle)', 'Once: ends on 2. Until stable: ends on 14', 'Both end on 4'], answer: 1, explain: 'Single resolution stops at 14. Repeating until no jump applies reaches 2, and two jumps pointing at each other would loop forever. That is why the Board constructor rejects chains.' },
     { q: 'Which design makes unit-testing a full Snakes and Ladders game deterministic?', options: ['Seeding the global Random in a static block', 'Calling Thread.sleep between turns', 'Running the game 1000 times and averaging', 'Injecting a Dice interface and using FixedDice in tests'], answer: 3, explain: 'Injection gives the test complete control of every roll, so positions can be asserted exactly. Global seeds couple tests to call order, and repeated runs only give statistical confidence.' }
   ],
@@ -41514,10 +41769,15 @@ after game: game finished: X_WINS
     { front: 'Rules to inject in Snakes and Ladders', back: 'Dice (count, randomness), MoveRule (exact finish or bounce back) and TurnPolicy (extra turn on six).' },
     { front: 'Why validate the board at construction?', back: 'Chained or cyclic jumps and duplicate starts cause wrong results or infinite loops later; fail fast instead.' },
     { front: 'O(1) Tic-Tac-Toe win check', back: 'Keep signed tallies per row, column and both diagonals (+1 X, -1 O); a win is a tally with absolute value N.' },
-    { front: 'Cost of the counter approach', back: 'O(1) time per move and O(N) memory, versus O(N) per move to rescan lines.' },
+    { front: 'Cost of the counter approach', back: 'O(1) time per move and O(N) extra memory (the grid is still N by N), versus O(N) per move to rescan lines.' },
     { front: 'When do the counters fail?', back: 'K-in-a-row on a larger board: a win is a partial line, so scan outward from the last move in four directions.' },
     { front: 'Why is a turn synchronized?', back: 'Validate-and-update must be one atomic step, otherwise two moves can interleave and corrupt the queue or counters; one lock per game.' },
     { front: 'How is online multiplayer modelled?', back: 'Server-side authoritative game state, one writer per game id, idempotent move numbers, persisted move log, state pushed over WebSocket.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'ArrayDeque (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/ArrayDeque.html', supports: 'ArrayDeque is not thread-safe without external synchronization.' },
+    { title: 'JLS 17, chapter 17: Threads and Locks', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'Unlocking a monitor happens-before later locking of it, and a volatile write happens-before later reads.' },
   ],
   resources: [
     { title: 'Strategy pattern', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'The pattern behind MoveRule and TurnPolicy: swap rules without touching the loop.', free: true },
@@ -41551,7 +41811,7 @@ SDH.addTopic({
         { t: 'p', text: "You are asked: **design an LRU cache**. A cache keeps a limited number of entries in memory so repeated reads avoid a slow source such as a database or a remote service. When it is full and a new entry arrives, something must go. **LRU (least recently used)** says: throw away the entry that has gone unused the longest, on the bet that recent use predicts future use." },
         { t: 'p', text: "The textbook version is a LeetCode problem: `get(key)` and `put(key, value)`, both O(1). In an LLD round the same prompt is a trap in the other direction. If you recite the HashMap plus doubly linked list and stop, you have shown you memorised a puzzle. The interviewer wants to see you turn it into a small library: generic types, a pluggable eviction policy, TTL, a loader hook, and a defensible answer to 'what happens when 50 threads call it'." },
         { t: 'callout', kind: 'interview', title: 'The LinkedHashMap shortcut', text: "In Java, `LinkedHashMap` with `accessOrder=true` and an overridden `removeEldestEntry` is a three-line LRU. Mention it in the first minute, then say why you will not use it: the interviewer asked you to design the structure, it cannot swap in LFU, it has no TTL, and it is not thread-safe. Naming the shortcut and then building the real thing scores higher than either alone." },
-        { t: 'p', text: "This design is reused everywhere. The CPU page cache, the browser cache, Redis with `maxmemory-policy allkeys-lru` and the in-process caches in front of services all rely on it. See [[caching-fundamentals]] for where a cache sits in a system and [[cache-eviction]] for the policy menu." }
+        { t: 'p', text: "This design is reused everywhere. LRU, or an approximation of it, shows up in operating system page caches, in Redis with `maxmemory-policy allkeys-lru` (which samples keys instead of keeping an exact order) and in the in-process caches in front of services. See [[caching-fundamentals]] for where a cache sits in a system and [[cache-eviction]] for the policy menu." }
       ]
     },
     {
@@ -41573,7 +41833,7 @@ SDH.addTopic({
         { t: 'list', ordered: true, items: [
           "`put(key, value)` inserts or overwrites; overwriting counts as a use.",
           "`get(key)` returns the value if present and not expired, and marks the key as most recently used.",
-          "When size exceeds capacity after an insert, evict exactly one entry chosen by the eviction policy.",
+          "Before a new key goes into a full cache, evict exactly one entry chosen by the eviction policy, so size never exceeds capacity and the newcomer is never its own victim.",
           "`remove(key)` and `size()`.",
           "Optional TTL: an expired entry behaves as absent.",
           "Optional loader: a miss calls a function to fetch the value and stores it."
@@ -41587,7 +41847,7 @@ SDH.addTopic({
         ] },
         { t: 'h', text: 'Out of scope (say it explicitly)' },
         { t: 'list', ordered: false, items: [
-          "Distribution across machines (see the follow-up), persistence, byte-size accounting, and statistics beyond a hit counter."
+          "Distribution across machines (see the follow-up), persistence, byte-size accounting and hit/miss statistics."
         ] }
       ]
     },
@@ -41656,8 +41916,8 @@ SDH.addTopic({
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
           ['Strategy ([[patterns-behavioral]])', '`EvictionPolicy` with `LruPolicy` and `LfuPolicy`', 'Eviction rule is the requirement most likely to change. The cache stays closed to modification.', 'An `enum PolicyType` and a `switch` inside the cache. Every new policy edits the cache and its tests.'],
           ['Dependency injection', 'Policy, clock and loader passed to the constructor', 'Tests inject a fake clock and a stub loader; production wires real ones.', '`new LruPolicy()` inside the cache: hard-wired, untestable.'],
-          ['Decorator / hook (light)', 'Loader function wrapped around `get`', 'Read-through behaviour without subclassing the cache.', 'A `LoadingCache` subclass per source; combinatorial explosion with TTL variants.'],
-          ['Immutable value object', '`Entry` record', 'Readers never see a half-updated value and expiry is trivially thread-safe.', 'Mutable entry with setters: needs locking on every field.'],
+          ['Read-through hook (a plain function)', 'Loader called by `get` on a miss', 'Read-through behaviour without subclassing the cache.', 'A `LoadingCache` subclass per source; combinatorial explosion with TTL variants.'],
+          ['Immutable value object', '`Entry` record', 'Value and expiry are replaced together, never edited in place (the record is shallowly immutable: `V` itself may not be).', 'Mutable entry with setters: needs locking on every field.'],
           ['Builder / factory (optional)', 'Static factory or builder for constructing caches', 'Five constructor arguments is a lot; a builder names them.', 'Telescoping constructors.']
         ], caption: 'Patterns, with the rejected alternative.' },
         { t: 'callout', kind: 'note', title: 'No Singleton', text: "A cache is not a singleton. Applications have many caches (users, sessions, config). A global instance makes tests share state and hides the dependency. If you must share one, inject the same instance." }
@@ -41668,10 +41928,12 @@ SDH.addTopic({
       title: 'Reference implementation (Java 17)',
       blocks: [
         { t: 'p', text: "The code below compiles as a single file (`Main.java`) and was run with the expected output shown at the end. Read it in four pieces: the policy abstraction and its two implementations, the value types, the thread-safe core, and a driver." },
-        { t: 'code', lang: 'java', caption: '1. Eviction strategy: interface, LRU (hand-built list) and LFU (frequency buckets).', code: `import java.util.HashMap;
+        { t: 'code', lang: 'java', caption: '1. Eviction strategy: interface, LRU (hand-built list) and LFU (frequency buckets).', code: `import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
@@ -41759,9 +42021,10 @@ class LfuPolicy<K> implements EvictionPolicy<K> {
     }
 
     @Override public K selectVictim() {
-        LinkedHashSet<K> b = buckets.get(minFreq);
-        if (b == null || b.isEmpty()) throw new NoSuchElementException("empty");
-        return b.iterator().next();
+        if (buckets.isEmpty()) throw new NoSuchElementException("empty");
+        // remove() of an arbitrary key can empty the minFreq bucket, leaving the pointer stale
+        if (!buckets.containsKey(minFreq)) minFreq = Collections.min(buckets.keySet());
+        return buckets.get(minFreq).iterator().next();
     }
 
     private void removeFromBucket(K key, int f) {
@@ -41769,7 +42032,7 @@ class LfuPolicy<K> implements EvictionPolicy<K> {
         b.remove(key);
         if (b.isEmpty()) {
             buckets.remove(f);
-            if (minFreq == f) minFreq = f + 1;   // fixed by the next onInsert if the cache becomes empty
+            if (minFreq == f) minFreq = f + 1;   // right after onAccess; selectVictim repairs other cases
         }
     }
 }` },
@@ -41792,7 +42055,7 @@ class BoundedCache<K, V> implements Cache<K, V> {
     private final EvictionPolicy<K> policy;
     private final Map<K, Entry<V>> store = new HashMap<>();
     private final ReentrantLock lock = new ReentrantLock();
-    private final Function<K, V> loader;          // write-through/read-through hook, may be null
+    private final Function<K, V> loader;          // read-through hook, may be null
 
     BoundedCache(int capacity, long ttlMillis, LongSupplier clock,
                  EvictionPolicy<K> policy, Function<K, V> loader) {
@@ -41806,48 +42069,62 @@ class BoundedCache<K, V> implements Cache<K, V> {
         if (hit.isPresent() || loader == null) return hit;
         V loaded = loader.apply(key);             // slow call OUTSIDE the lock
         if (loaded == null) return Optional.empty();
-        put(key, loaded);
-        return Optional.of(loaded);
+        return Optional.of(publishLoaded(key, loaded));
+    }
+
+    /** Someone may have written the key while we were loading; their value wins. */
+    private V publishLoaded(K key, V loaded) {
+        lock.lock();
+        try {
+            Entry<V> current = liveEntry(key);
+            if (current != null) return current.value();
+            put(key, loaded);                     // the lock is reentrant
+            return loaded;
+        } finally { lock.unlock(); }
     }
 
     private Optional<V> lookup(K key) {
         lock.lock();
         try {
-            Entry<V> e = store.get(key);
+            Entry<V> e = liveEntry(key);
             if (e == null) return Optional.empty();
-            if (e.expired(clock.getAsLong())) {   // lazy expiry on read
-                evictKey(key);
-                return Optional.empty();
-            }
             policy.onAccess(key);
             return Optional.of(e.value());
         } finally { lock.unlock(); }
     }
 
     @Override public void put(K key, V value) {
-        long now = clock.getAsLong();
-        long expiresAt = ttlMillis > 0 ? now + ttlMillis : Long.MAX_VALUE;
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(value, "value");
         lock.lock();
         try {
+            long expiresAt = ttlMillis > 0 ? clock.getAsLong() + ttlMillis : Long.MAX_VALUE;
             boolean existed = store.containsKey(key);
+            // Evict BEFORE inserting, so the new key (frequency 1 under LFU) cannot be the victim
+            if (!existed && store.size() >= capacity) evictKey(policy.selectVictim());
             store.put(key, new Entry<>(value, expiresAt));
-            if (existed) {
-                policy.onAccess(key);
-                return;
-            }
-            policy.onInsert(key);
-            if (store.size() > capacity) evictKey(policy.selectVictim());
+            if (existed) policy.onAccess(key);
+            else policy.onInsert(key);
         } finally { lock.unlock(); }
     }
 
     @Override public boolean remove(K key) {
         lock.lock();
-        try { return evictKey(key); } finally { lock.unlock(); }
+        try { return liveEntry(key) != null && evictKey(key); } finally { lock.unlock(); }
     }
 
-    @Override public int size() {
+    @Override public int size() {                  // may count expired entries not yet read
         lock.lock();
         try { return store.size(); } finally { lock.unlock(); }
+    }
+
+    private Entry<V> liveEntry(K key) {            // caller holds the lock; lazy expiry
+        Entry<V> e = store.get(key);
+        if (e != null && e.expired(clock.getAsLong())) {
+            evictKey(key);
+            return null;
+        }
+        return e;
     }
 
     private boolean evictKey(K key) {              // caller holds the lock
@@ -41892,9 +42169,9 @@ after ttl (reloaded): Optional[loaded-k] size=1
         { t: 'list', ordered: false, items: [
           "**Policy methods are not thread-safe on their own.** They run only while the cache lock is held. This keeps policies simple; the price is that the policy cannot be shared between caches.",
           "**`selectVictim` does not remove.** The cache removes from both its map and the policy through one method (`evictKey`), so the two structures cannot drift apart.",
-          "**The loader runs outside the lock.** Holding a lock across a database call would stall every other thread for the duration. The cost is that two threads that miss on the same key can both load it (a small stampede). A per-key future map fixes that; see concurrency.",
+          "**The loader runs outside the lock.** Holding a lock across a database call would stall every other thread for the duration. The costs: two threads that miss on the same key can both load it (a small stampede), and a key may be written while its load is in flight. `publishLoaded` keeps the newer write instead of overwriting it with the loaded value.",
           "**Overwriting is an access.** `put` on an existing key refreshes recency and resets TTL.",
-          "**`Optional` return** forces the caller to handle a miss and lets the cache hold null-free values."
+          "**`Optional` return** forces the caller to handle a miss; `put` rejects null keys and values so a stored entry can never be mistaken for a miss."
         ] }
       ]
     },
@@ -41907,13 +42184,13 @@ after ttl (reloaded): Optional[loaded-k] size=1
         ], steps: [
           { from: 'c', to: 'bc', text: 'put(c, 3)', note: 'capacity 2, store has a and b' },
           { from: 'bc', to: 'bc', text: 'lock.lock()' },
-          { from: 'bc', to: 's', text: 'store.put(c, Entry)' },
-          { from: 'bc', to: 'p', text: 'onInsert(c)', note: 'c becomes head.next' },
-          { from: 'bc', to: 'bc', text: 'size 3 > capacity 2' },
+          { from: 'bc', to: 'bc', text: 'new key, size 2 = capacity' },
           { from: 'bc', to: 'p', text: 'selectVictim()' },
           { from: 'p', to: 'bc', text: 'returns b (tail.prev)', dashed: true },
           { from: 'bc', to: 's', text: 'store.remove(b)' },
           { from: 'bc', to: 'p', text: 'onRemove(b)', note: 'unlink in O(1)' },
+          { from: 'bc', to: 's', text: 'store.put(c, Entry)' },
+          { from: 'bc', to: 'p', text: 'onInsert(c)', note: 'c becomes head.next' },
           { from: 'bc', to: 'c', text: 'unlock, return', dashed: true }
         ] },
         { t: 'sequence', caption: 'get with TTL and a loader: expired entry is treated as a miss and reloaded.', actors: [
@@ -41925,24 +42202,24 @@ after ttl (reloaded): Optional[loaded-k] size=1
           { from: 'bc', to: 'bc', text: 'unlock; miss' },
           { from: 'bc', to: 'l', text: 'apply(k)', note: 'slow call, no lock held' },
           { from: 'l', to: 'bc', text: 'fresh value', dashed: true },
-          { from: 'bc', to: 'bc', text: 'put(k, value): lock, insert, evict if needed' },
+          { from: 'bc', to: 'bc', text: 'lock; insert unless newer value exists' },
           { from: 'bc', to: 'c', text: 'Optional.of(value)', dashed: true }
         ] }
       ]
     },
     {
       id: 'extensibility',
-      title: 'Extensibility: adding X without editing the cache',
+      title: 'Extensibility: what each change touches',
       blocks: [
         { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
           ['FIFO or random eviction', 'A new `EvictionPolicy` class (FIFO ignores `onAccess`).', '`BoundedCache`, `Cache`, all callers.'],
           ['LFU', 'Already shown: `LfuPolicy`. Pass it to the constructor.', 'Everything else.'],
           ['Per-entry TTL', 'Add an overload `put(key, value, ttl)` that computes `expiresAtMillis` itself. `Entry` already carries expiry per entry.', 'Eviction policies.'],
-          ['Eviction listener (write-back, metrics)', 'A `Consumer<K>` or `RemovalListener` passed in; call it from `evictKey` after the lock is released.', 'Policies.'],
+          ['Eviction listener (write-back, metrics)', 'A `Consumer<K>` or `RemovalListener` passed in; `evictKey` records the key and the public method notifies after releasing the lock.', 'Policies.'],
           ['Size-weighted capacity', 'A `Weigher<V>` and a running total in the cache; evict in a loop while the total is over budget.', 'Policy interface.'],
           ['Statistics (hit rate)', 'A decorating `Cache` that counts and delegates.', 'The core class (Open/Closed via Decorator).']
         ], caption: 'Open/Closed in practice.' },
-        { t: 'p', text: "The Open/Closed principle ([[solid]]) is satisfied because the cache is closed to the *eviction rule* but open to new `EvictionPolicy` implementations. The honest limit: adding **weighted** capacity changes the cache's contract with the policy (one insert may evict several entries), so be ready to say that not every change is free, and explain which seam you would modify." }
+        { t: 'p', text: "The Open/Closed principle ([[solid]]) is satisfied because the cache is closed to the *eviction rule* but open to new `EvictionPolicy` implementations. The honest limit: **weighted** capacity changes the cache itself (one insert may evict several entries in a loop), so be ready to say that not every change is free, and explain which seam you would modify." }
       ]
     },
     {
@@ -41959,18 +42236,19 @@ after ttl (reloaded): Optional[loaded-k] size=1
           "**Duplicate loads.** Two threads miss on the same key and both call the slow loader."
         ] },
         { t: 'compare', title: 'Locking strategies', items: [
-          { name: 'One coarse lock (our code)', pros: ['Trivially correct: the map and the list change atomically', 'Policy classes stay single-threaded and simple'], cons: ['Every operation serialises; throughput caps at one core of cache work', 'Contention under heavy read load'], useWhen: 'Default for an interview and for modest load. Critical sections are a few pointer moves, so the lock is held for nanoseconds.' },
-          { name: 'Striped / segmented locks', pros: ['Shard keys by hash into N independent caches, each with its own lock and policy', 'Near-linear scaling with the number of stripes'], cons: ['LRU is now per stripe, not global: the evicted key is the oldest in its stripe, not the oldest overall', 'Capacity is split, so skewed keys waste space'], useWhen: 'High contention and approximate LRU is acceptable. Same idea as the older `ConcurrentHashMap` segments.' },
-          { name: 'ConcurrentHashMap + approximation', pros: ['Reads do not take a lock', 'Record accesses in a lock-free buffer and apply them to the policy in batches'], cons: ['Eviction order is approximate and delayed', 'Much harder to write and test'], useWhen: 'Production libraries. Caffeine does this: it buffers reads, replays them on a maintenance thread, and uses a TinyLFU admission policy.' }
+          { name: 'One coarse lock (our code)', pros: ['Trivially correct: the map and the list change atomically', 'Policy classes stay single-threaded and simple'], cons: ['Every operation serialises; throughput caps at one core of cache work', 'Contention under heavy read load'], useWhen: 'Default for an interview and for modest load. Critical sections are a few map and pointer operations, so the lock is held very briefly.' },
+          { name: 'Striped / segmented locks', pros: ['Shard keys by hash into N independent caches, each with its own lock and policy', 'Threads on different stripes no longer block each other'], cons: ['LRU is now per stripe, not global: the evicted key is the oldest in its stripe, not the oldest overall', 'Capacity is split, so skewed keys waste space'], useWhen: 'High contention and approximate LRU is acceptable. Same idea as the older `ConcurrentHashMap` segments.' },
+          { name: 'ConcurrentHashMap + approximation', pros: ['Reads do not take a lock', 'Record accesses in a lock-free buffer and apply them to the policy in batches'], cons: ['Eviction order is approximate and delayed', 'Much harder to write and test'], useWhen: 'Production libraries. Caffeine does this: it records reads in buffers, drains them in maintenance work handed to an executor, and uses a Window TinyLFU policy.' }
         ] },
         { t: 'callout', kind: 'sde2', title: 'The sentence interviewers want', text: "\"Reads mutate recency, so a read-write lock gives nothing. I start with one lock because the critical section is tiny. If profiling shows contention I stripe by key hash and accept per-stripe LRU. The step beyond that is what Caffeine does: record accesses in a buffer and apply them asynchronously, so the hot read path takes no lock.\"" },
         { t: 'h', text: 'Fixing the duplicate-load stampede' },
-        { t: 'p', text: "Keep a `ConcurrentHashMap<K, CompletableFuture<V>>` of in-flight loads. The first thread that misses installs a future and loads; others find the future and wait on it. When the future completes, remove it from the map. This is *single flight* or request coalescing, and it is the same fix as for the cache stampede in [[caching-fundamentals]]. Never hold the cache lock while waiting on that future." },
+        { t: 'p', text: "Keep a `ConcurrentHashMap<K, CompletableFuture<V>>` of in-flight loads. The first thread that misses installs a future and loads; others find the future and wait on it. Publish the value into the cache first and only then remove the future, or a late arrival finds neither and loads again. This is *single flight* or request coalescing, and it is the same fix as for the cache stampede in [[caching-fundamentals]]. Never hold the cache lock while waiting on that future." },
+        { t: 'p', text: "One race remains in the reference code: if `remove(k)` runs while a load of `k` is in flight, the load can put the old value back. When invalidation matters, keep a per-key version (or drop the in-flight future on remove) and discard a load whose version changed." },
         { t: 'h', text: 'TTL: lazy versus active expiry' },
         { t: 'table', head: ['Approach', 'How', 'Pro', 'Con'], rows: [
           ['Lazy (our code)', 'Check expiry on `get`; drop if stale', 'No extra thread, zero cost for unread keys', 'Expired but never-read entries occupy capacity until evicted by LRU pressure'],
           ['Active sweeper', 'Background thread scans or uses a `DelayQueue` of expiry times and removes dead entries', 'Memory is reclaimed promptly', 'Another thread to manage, shutdown to handle, and it contends for the same lock'],
-          ['Hybrid', 'Lazy on read plus a periodic sampled sweep (what Redis does)', 'Bounded cost, good reclamation', 'Slightly more code']
+          ['Hybrid', 'Lazy on read plus periodic random sampling of keys with a TTL (what Redis does)', 'Bounded cost, good reclamation', 'Slightly more code']
         ] }
       ]
     },
@@ -41983,7 +42261,7 @@ after ttl (reloaded): Optional[loaded-k] size=1
           "**When is LFU better than LRU, and what is its weakness?** LFU wins when popularity is stable (a few hot keys, such as a product catalogue). A scan of one-off keys flushes LRU but not LFU. LFU's weakness is that old popular entries never leave (frequency pollution); fixes are ageing counters or a window plus admission filter like TinyLFU.",
           "**How do you test TTL without sleeping?** Inject the clock, as we did with `LongSupplier`. Tests advance a variable.",
           "**Write-through vs write-behind vs read-through?** Read-through: the cache loads on a miss (our loader). Write-through: writes go to the cache and the source synchronously, so they stay consistent at the cost of write latency. Write-behind: writes are queued and flushed later; fast, but data in the queue is lost on a crash. See [[caching-fundamentals]].",
-          "**Make it distributed.** One process cannot hold a large working set, and each app server would otherwise keep its own copy. Partition keys over cache nodes with [[consistent-hashing]] so adding a node moves only about 1/N of the keys; clients (or a proxy) hash the key to find the node. Each node runs this same single-node design, with LRU or approximate LRU and TTL. Replicate hot keys or accept misses on node failure, and protect the database behind it with single-flight loading. Redis and Memcached are exactly this.",
+          "**Make it distributed.** One process cannot hold a large working set, and each app server would otherwise keep its own copy. Partition keys over cache nodes with [[consistent-hashing]] so adding a node moves only about 1/N of the keys; clients (or a proxy) hash the key to find the node. Each node runs a single-node cache like this one, with LRU or approximate LRU and TTL. Replicate hot keys or accept misses on node failure, and protect the database behind it with single-flight loading. Real systems differ in the details: Redis Cluster, for example, maps keys to 16384 hash slots and assigns slots to nodes instead of using a consistent-hash ring.",
           "**How would you add a cache-size limit in bytes?** Introduce a weigher; track total weight; after each insert, evict repeatedly until the total fits. Policy interface does not change.",
           "**Why not use `synchronized` on methods?** It works and is a valid answer. `ReentrantLock` adds `tryLock`, timed waits and fairness, and makes the critical section visible and explicit. For this code either is fine; say that."
         ] }
@@ -42012,7 +42290,8 @@ after ttl (reloaded): Optional[loaded-k] size=1
           "Forgetting to update the map when evicting from the list, leaving a dangling entry. Route every removal through a single method.",
           "Using a singly linked list or `ArrayList` and silently making `get` O(n).",
           "Putting `get` under a read lock. It mutates recency.",
-          "Evicting before inserting, so a `put` of an existing key wrongly evicts another entry. Check for overwrite first.",
+          "Evicting without first checking for an overwrite, so a `put` of an existing key throws away another entry.",
+          "Inserting before choosing the victim. Under LFU the new key has the lowest frequency and can be evicted the moment it arrives.",
           "Calling the loader while holding the lock.",
           "Returning `null` for a miss, which is ambiguous when null is a legal value."
         ] }
@@ -42029,13 +42308,13 @@ after ttl (reloaded): Optional[loaded-k] size=1
     'LinkedHashMap with accessOrder is a fine one-line mention, never the whole answer.'
   ],
   interviewQuestions: [
-    { q: 'Design an LRU cache with O(1) get and put and make it thread-safe.', level: 'SDE-2', hint: 'Map + doubly linked list, then talk about the lock.', answer: ['HashMap from key to node plus a doubly linked list with head and tail sentinels; get moves node to front, put inserts at front and evicts tail.prev when over capacity.', 'Generic types and an EvictionPolicy strategy so LFU is a drop-in.', 'Thread safety: reads mutate recency, so use one ReentrantLock around map and list together; discuss striping as the scaling step.'] },
+    { q: 'Design an LRU cache with O(1) get and put and make it thread-safe.', level: 'SDE-2', hint: 'Map + doubly linked list, then talk about the lock.', answer: ['HashMap from key to node plus a doubly linked list with head and tail sentinels; get moves node to front, put inserts at front and evicts tail.prev first when a new key arrives at capacity.', 'Generic types and an EvictionPolicy strategy so LFU is a drop-in.', 'Thread safety: reads mutate recency, so use one ReentrantLock around map and list together; discuss striping as the scaling step.'] },
     { q: 'Why does a read-write lock not help an LRU cache?', level: 'SDE-2', hint: 'What does get do to the list?', answer: ['get moves the node to the front, which writes pointers, so every get is a writer.', 'A read lock would allow two threads to reorder the list concurrently and corrupt it.', 'Options: exclusive lock, striping, or buffering accesses and applying them asynchronously like Caffeine.'] },
     { q: 'Extend it to support LFU and TTL without rewriting the cache.', level: 'SDE-2', hint: 'What varies?', answer: ['Eviction rule varies: Strategy interface with onInsert, onAccess, onRemove, selectVictim.', 'LFU uses frequency buckets of LinkedHashSets and a minFreq pointer for O(1).', 'TTL lives in the entry (absolute expiry from an injected clock) and is checked lazily on read, optionally with a sweeper.'] },
     { q: 'Two threads miss on the same key at the same time. What goes wrong and how do you fix it?', level: 'SDE-2', hint: 'Think slow loader.', answer: ['Both call the loader, doubling load on the source; at scale this is a stampede.', 'Keep a map of in-flight CompletableFutures per key so the second caller waits for the first.', 'Do not hold the cache lock while waiting.'] }
   ],
   quiz: [
-    { q: 'You implement the order list as a singly linked list with a HashMap from key to node. What breaks?', options: ['Nothing, the map finds the node so the list is fine', 'Moving a node to the front needs its predecessor, which forces an O(n) scan', 'Eviction becomes O(n) because the tail is unreachable', 'The map can no longer hold more than capacity entries'], answer: 1, explain: 'To unlink a node you must repoint its predecessor. A singly linked list stores only next, so you scan from the head to find it, making every get O(n). The tail is reachable if you keep a pointer, so option 2 is not the real issue.' },
+    { q: 'You implement the order list as a singly linked list with a HashMap from key to node. What breaks?', options: ['Nothing, the map finds the node so the list is fine', 'Moving a node to the front needs its predecessor, which forces an O(n) scan', 'Eviction becomes O(n) because the tail is unreachable', 'The map can no longer hold more than capacity entries'], answer: 1, explain: 'To unlink a node you must repoint its predecessor. A singly linked list stores only next, so you scan from the head to find it, making every get O(n). The tail is reachable if you keep a pointer, so reachability of the tail is not the real issue.' },
     { q: 'Ten threads read hot keys from your LRU. A teammate replaces the lock with a ReentrantReadWriteLock, using the read lock in get. What is the result?', options: ['Reads run in parallel but both can reorder the list at once, corrupting it', 'Higher throughput with no correctness change', 'Deadlock between readers', 'Puts become faster because they no longer wait'], answer: 0, explain: 'get is a write to the recency list. Under a read lock multiple threads would rewrite prev/next pointers concurrently, losing nodes or forming cycles. The throughput gain is real but the structure is broken.' },
     { q: 'Capacity is 2. The cache holds a and b. put(a, 9) is called. What should happen?', options: ['Evict b to make room for the new a', 'Evict a, then insert the new a', 'Overwrite a, mark it most recent, evict nothing', 'Throw because the key already exists'], answer: 2, explain: 'Overwriting an existing key does not grow the cache, so no eviction is needed. Evicting first (the classic bug) would throw away a perfectly good entry.' },
     { q: 'Your cache calls a 200 ms database loader inside the lock. What is the symptom under load?', options: ['All threads, even those hitting cached keys, stall behind each load', 'Cache hits become slower only for the same key', 'The loader runs twice per miss', 'Nothing, because the lock is reentrant'], answer: 0, explain: 'A lock is not per key. While one thread holds it for 200 ms, every get and put queues behind it. Reentrancy only helps the holding thread. Load outside the lock and coalesce per key.' },
@@ -42051,6 +42330,13 @@ after ttl (reloaded): Optional[loaded-k] size=1
     { front: 'Lazy vs active TTL expiry', back: 'Lazy checks on read and costs nothing for unread keys but keeps dead entries; active uses a sweeper or DelayQueue to reclaim memory at the cost of a thread and lock contention.' },
     { front: 'Cost of striping an LRU', back: 'LRU becomes per stripe (approximate) and capacity is partitioned, in exchange for lock parallelism.' },
     { front: 'Single-flight loading', back: 'Concurrent misses for one key share one in-flight CompletableFuture, so the loader runs once.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'LinkedHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html', supports: 'Access order and removeEldestEntry build an LRU; the class is not synchronized; in access-ordered maps get is a structural modification.' },
+    { title: 'Redis docs: EXPIRE', url: 'https://redis.io/docs/latest/commands/expire/', supports: 'Redis expires keys passively on access and actively by testing random keys that have a TTL.' },
+    { title: 'Redis docs: Key eviction', url: 'https://redis.io/docs/latest/develop/reference/eviction/', supports: 'allkeys-lru policy; Redis approximates LRU by sampling; LFU mode decays its counters over time.' },
+    { title: 'Caffeine wiki: Design', url: 'https://github.com/ben-manes/caffeine/wiki/Design', supports: 'Reads are recorded in striped ring buffers, maintenance is delegated to an executor, and eviction uses Window TinyLFU.' }
   ],
   resources: [
     { title: 'Caffeine: Design of the cache (wiki)', url: 'https://github.com/ben-manes/caffeine/wiki/Design', type: 'repo', author: 'Ben Manes', why: 'How a production Java cache avoids a global lock: buffered reads, TinyLFU admission, and a maintenance thread.', free: true },
@@ -42163,7 +42449,7 @@ SDH.addTopic({
           { from: 'sc', to: 'rl', label: 'implements', dashed: true },
           { from: 'fac', to: 'clk', label: 'injects', dashed: true }
         ] },
-        { t: 'p', text: "Dependencies point inward: the registry knows `RateLimiter` and two functions, never a concrete algorithm. Only `LimiterFactory` mentions the four classes, so adding a fifth touches the factory and nothing else." }
+        { t: 'p', text: "Dependencies point inward: the registry knows `RateLimiter`, the resolver and the factory, never a concrete algorithm. Only `LimiterFactory` constructs the four classes, so adding a fifth means a new class, a new `Algorithm` constant and one factory case." }
       ]
     },
     {
@@ -42172,7 +42458,7 @@ SDH.addTopic({
       blocks: [
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
           ['Strategy ([[patterns-behavioral]])', '`RateLimiter` and its four implementations', 'Algorithms differ in state and accuracy but share one question. Swap per key at configuration time.', 'One class with `if (algo == TOKEN_BUCKET)` branches and every algorithm field mixed together.'],
-          ['Factory ([[patterns-creational]])', '`LimiterFactory.create(config)`', 'Centralises construction and the clock injection.', 'The registry calling `new TokenBucket(...)`: it would depend on every concrete class.'],
+          ['Simple factory ([[patterns-creational]]; not the GoF Factory Method)', '`LimiterFactory.create(config)`', 'Centralises construction and the clock injection.', 'The registry calling `new TokenBucket(...)`: it would depend on every concrete class.'],
           ['Registry / flyweight-like cache', '`RateLimiterRegistry` with `computeIfAbsent`', 'One shared limiter per key, created lazily and atomically.', 'Creating a limiter per request: loses all state.'],
           ['Dependency injection', 'Clock, resolver, factory', 'Deterministic tests; per-tenant policy without editing the library.', 'Static `System.currentTimeMillis()` and hard-coded limits.'],
           ['Value objects', '`RateLimitConfig`, `Decision` records', 'Immutable and shareable between threads.', 'Mutable config objects that change under a running limiter.']
@@ -42219,26 +42505,27 @@ interface RateLimiter {
 }` },
         { t: 'code', lang: 'java', caption: '2. The four algorithms.', code: `/** Capacity = limit; refills continuously at limit/window. Allows bursts up to capacity. */
 class TokenBucket implements RateLimiter {
-    private final double capacity;
-    private final double refillPerMilli;
+    private final long limit;
+    private final long window;
     private final LongSupplier clock;
-    private double tokens;
+    private long level;          // tokens * window: integer units, so no floating-point drift
     private long lastRefill;
 
     TokenBucket(RateLimitConfig c, LongSupplier clock) {
-        this.capacity = c.limit();
-        this.refillPerMilli = (double) c.limit() / c.windowMillis();
+        this.limit = c.limit();
+        this.window = c.windowMillis();
         this.clock = clock;
-        this.tokens = capacity;
+        this.level = limit * window;
         this.lastRefill = clock.getAsLong();
     }
 
     @Override public synchronized Decision tryAcquire() {
         long now = clock.getAsLong();
-        tokens = Math.min(capacity, tokens + (now - lastRefill) * refillPerMilli);
-        lastRefill = now;
-        if (tokens >= 1.0) { tokens -= 1.0; return Decision.allow(); }
-        return Decision.deny((long) Math.ceil((1.0 - tokens) / refillPerMilli));
+        long elapsed = Math.min(window, Math.max(0, now - lastRefill));  // one window refills everything
+        level = Math.min(limit * window, level + elapsed * limit);
+        lastRefill = Math.max(lastRefill, now);
+        if (level >= window) { level -= window; return Decision.allow(); }   // window units = 1 token
+        return Decision.deny((window - level + limit - 1) / limit);           // rounded up
     }
 }
 
@@ -42257,7 +42544,7 @@ class FixedWindow implements RateLimiter {
     @Override public synchronized Decision tryAcquire() {
         long now = clock.getAsLong();
         long start = now - Math.floorMod(now, window);
-        if (start != windowStart) { windowStart = start; count = 0; }
+        if (start > windowStart) { windowStart = start; count = 0; }
         if (count < limit) { count++; return Decision.allow(); }
         return Decision.deny(windowStart + window - now);
     }
@@ -42298,15 +42585,28 @@ class SlidingWindowCounter implements RateLimiter {
     @Override public synchronized Decision tryAcquire() {
         long now = clock.getAsLong();
         long start = now - Math.floorMod(now, window);
-        if (start != currentStart) {
+        if (start > currentStart) {
             previous = (currentStart != Long.MIN_VALUE && start - currentStart == window) ? current : 0;
             current = 0;
             currentStart = start;
         }
-        double elapsedFraction = (double) (now - currentStart) / window;
-        double estimate = previous * (1.0 - elapsedFraction) + current;
-        if (estimate + 1.0 <= limit) { current++; return Decision.allow(); }
-        return Decision.deny(currentStart + window - now);
+        long elapsed = Math.max(0, now - currentStart);
+        // previous * (1 - elapsed/window) + current + 1 <= limit, multiplied by window to stay exact
+        if (previous * (window - elapsed) + (current + 1L) * window <= limit * (long) window) {
+            current++;
+            return Decision.allow();
+        }
+        return Decision.deny(retryAfter(elapsed));
+    }
+
+    /** Earliest moment the estimate leaves room, assuming no other request gets in first. */
+    private long retryAfter(long elapsed) {
+        if (current < limit) {   // only the previous window's weight has to decay further
+            long spare = limit - 1 - current;
+            return window - spare * window / previous - elapsed;
+        }
+        // this window is full: in the next one, today's count becomes the decaying one
+        return (window - elapsed) + window - (limit - 1L) * window / current;
     }
 }` },
         { t: 'code', lang: 'java', caption: '3. Factory and per-key registry.', code: `/** The only class that knows the concrete algorithms. */
@@ -42431,8 +42731,8 @@ free=2 premium=5 keys=2
       blocks: [
         { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
           ['Leaky bucket or GCRA algorithm', 'A new `RateLimiter` class, a new enum constant and one factory case.', 'Registry, resolver, existing algorithms, callers.'],
-          ['Different limits per tenant, endpoint or plan', 'A different resolver lambda (or one backed by a config service).', 'Every limiter class.'],
-          ['Multiple limits at once (10/s and 1000/day)', 'A `CompositeLimiter` implementing `RateLimiter` that checks all children and denies if any denies.', 'Interface and callers (Composite pattern).'],
+          ['Different limits per tenant, endpoint or plan', 'A different resolver lambda (or one backed by a config cache). The registry keeps the old limiter after a plan change until that key is removed or its version is part of the key.', 'Every limiter class.'],
+          ['Multiple limits at once (10/s and 1000/day)', 'A `CompositeLimiter` implementing `RateLimiter`. Calling each child in turn would spend budget in the first even when the second denies, so it needs a check step and a consume step under one lock (or a refund).', 'Interface and callers (Composite pattern).'],
           ['Weighted requests (a bulk call costs 5)', 'Change `tryAcquire()` to `tryAcquire(int permits)`; token bucket handles it naturally, window algorithms add `permits` to counts.', 'Registry shape.'],
           ['Queue instead of reject', 'A `BlockingRateLimiter` decorator that sleeps for `retryAfterMillis` and retries up to a deadline.', 'Algorithms.'],
           ['Metrics on allowed/denied', 'A decorating limiter that counts then delegates.', 'Algorithms and registry.']
@@ -42449,14 +42749,15 @@ free=2 premium=5 keys=2
           "**Check-then-act on the counter.** Two threads read `count == limit - 1`, both pass the check, both increment: the limit is exceeded by one. Reading and updating the state must be one atomic step.",
           "**Lazy creation race.** `if (!map.containsKey(k)) map.put(k, new Limiter())` lets two threads create two limiters for one key; each gets a fresh budget, so the effective limit doubles. `computeIfAbsent` makes creation atomic.",
           "**Refill race in the token bucket.** Two threads each compute elapsed time from the same `lastRefill` and both add the same refill, minting tokens from nowhere.",
-          "**Clock going backwards.** Wall-clock adjustments make `now - lastRefill` negative. Use a monotonic source (`System.nanoTime()` wrapped in the clock) for rate logic."
+          "**Clock going backwards.** Wall-clock adjustments make `now - lastRefill` negative. Use a monotonic source (for example `() -> System.nanoTime() / 1_000_000`) for rate logic. The code also clamps negative elapsed time to zero."
         ] },
         { t: 'compare', title: 'Granularity of the fix', items: [
           { name: 'synchronized per limiter (our code)', pros: ['Simple and obviously correct', 'Contention only between requests for the same key', 'Works for all four algorithms, including the multi-field ones'], cons: ['One extremely hot key serialises its callers (but they must be ordered anyway)', 'Blocking lock on the request thread'], useWhen: 'Default. Critical sections are a few arithmetic operations.' },
           { name: 'Global lock around the registry', pros: ['Even simpler'], cons: ['All keys contend; one slow key hurts everyone', 'Throughput collapses on multi-core machines'], useWhen: 'Never in production; acceptable only to explain why per-key is better.' },
-          { name: 'Lock-free with atomics (AtomicLong, CAS loop)', pros: ['No blocking; scales on hot keys', 'Fixed window counter is one `AtomicInteger.incrementAndGet()`'], cons: ['Multi-field algorithms (token bucket with tokens + timestamp) need packing both into one long or an immutable state object in an `AtomicReference`', 'Harder to read and test'], useWhen: 'Hot keys with simple state, for example a per-endpoint global counter.' }
+          { name: 'Lock-free with atomics (AtomicLong, CAS loop)', pros: ['No blocking; scales on hot keys', 'Counting inside one window is a single `AtomicInteger.incrementAndGet()`'], cons: ['Multi-field algorithms (token bucket with tokens + timestamp) need packing both into one long or an immutable state object in an `AtomicReference`', 'Harder to read and test'], useWhen: 'Hot keys with simple state, for example a per-endpoint global counter.' }
         ] },
-        { t: 'callout', kind: 'tip', title: 'Memory is a concurrency problem too', text: "With millions of keys the registry grows without bound. Evict idle limiters: a limiter whose state is indistinguishable from a fresh one (token bucket full, window empty) can be dropped safely. Keep a `lastUsed` stamp, or hold the registry in a bounded cache like [[lld-lru-cache]] with TTL slightly above the window length. Dropping a limiter that is not yet full would forgive past requests, so only evict when it is equal to fresh." }
+        { t: 'callout', kind: 'tip', title: 'Memory is a concurrency problem too', text: "With millions of keys the registry grows without bound. Evict idle limiters: a limiter whose state is indistinguishable from a fresh one (token bucket full, window empty) can be dropped safely. Keep a `lastUsed` stamp, or hold the registry in a bounded cache like [[lld-lru-cache]] with TTL slightly above the window length. Dropping a limiter that is not yet full would forgive past requests, so only evict when it is equal to fresh. Eviction also races with use: a thread may still hold the old object while another creates a new one, so do the idle check and the removal inside `computeIfPresent`, and run the permit check inside `compute` as well if that window matters." },
+        { t: 'p', text: "`computeIfAbsent` runs the resolver and factory while other updates to that part of the map may wait, so keep the resolver a fast in-memory lookup; a resolver that calls a remote config service belongs behind a local cache." }
       ]
     },
     {
@@ -42464,11 +42765,11 @@ free=2 premium=5 keys=2
       title: 'Follow-up questions',
       blocks: [
         { t: 'list', ordered: false, items: [
-          "**Now make it distributed.** Several app servers share one limit per user. Keep the state in a shared store, typically Redis (see [[distributed-cache]]). Each `tryAcquire` becomes one atomic operation: a Lua script that reads state, refills or trims, decides and writes in a single server-side step, because a read-then-write from clients races. Key it as `rl:{user}:{endpoint}` with a TTL slightly above the window so idle keys disappear. Token bucket stores two fields (tokens, last refill) in a hash; fixed window is `INCR` plus `EXPIRE`; sliding log uses a sorted set with `ZREMRANGEBYSCORE`, `ZCARD`, `ZADD`. The `RateLimiter` interface stays the same: you add a `RedisTokenBucket` that implements it. At very high volume, add a local pre-check or allocate each server a share of the budget and reconcile periodically, accepting small over-admission. Decide fail-open (allow if Redis is down) versus fail-closed per use case.",
+          "**Now make it distributed.** Several app servers share one limit per user. Keep the state in a shared store, typically Redis (see [[distributed-cache]]). Each `tryAcquire` becomes one atomic operation: a Lua script that reads state, refills or trims, decides and writes in a single server-side step, because a read-then-write from clients races. Key it as `rl:{user}:{endpoint}` with a TTL long enough that an expired key equals a fresh one (one window for a token bucket, two for the sliding counter), so idle keys disappear. Take the time from one source, such as the Redis server, not from each app server. Token bucket stores two fields (tokens, last refill) in a hash; fixed window is `INCR` plus `EXPIRE` inside one script, because a client that dies between the two commands leaves a counter that never expires; sliding log uses a sorted set with `ZREMRANGEBYSCORE`, `ZCARD`, `ZADD`. The `RateLimiter` interface stays the same: you add a `RedisTokenBucket` that implements it. At very high volume, add a local pre-check or allocate each server a share of the budget and reconcile periodically, accepting small over-admission. Decide fail-open (allow if Redis is down) versus fail-closed per use case.",
           "**Fixed window allows 2x bursts. How exactly?** A client sends the full limit at the end of one window and again at the start of the next, so twice the limit arrives within a short span. Sliding window log or counter fixes it.",
           "**Why is the sliding window counter only an estimate?** It assumes the previous window's requests were evenly spread. If they all arrived at the end of that window the estimate under-counts; the error is bounded and commonly small in practice.",
           "**How do you pick token bucket versus leaky bucket?** Token bucket permits bursts and measures *admission*; leaky bucket smooths output to a constant rate and usually implies a queue. Choose by whether bursts are acceptable to the backend.",
-          "**What do you return to the client?** HTTP 429 with a `Retry-After` header, and optionally `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Good clients back off with jitter ([[retries-backoff-jitter]]).",
+          "**What do you return to the client?** HTTP 429 (defined in RFC 6585) with a `Retry-After` header, and optionally `X-RateLimit-Limit` and `X-RateLimit-Remaining`, which are a widespread convention rather than part of that RFC. Good clients back off with jitter ([[retries-backoff-jitter]]).",
           "**How do you test time-dependent code?** Inject the clock, as in the driver, and assert on exact boundaries such as t=999 and t=1000.",
           "**Where do you place the limiter?** At the API gateway for coarse per-client limits ([[api-gateway]]), and inside services for expensive operations or downstream protection."
         ] }
@@ -42520,11 +42821,20 @@ free=2 premium=5 keys=2
     { front: 'Why computeIfAbsent for lazy creation?', back: 'containsKey then put is a check-then-act race that can create two limiters and double the budget; computeIfAbsent is atomic.' },
     { front: 'Why inject the clock?', back: 'Tests can set exact times at window boundaries; production can supply a monotonic source immune to NTP adjustments.' },
     { front: 'Distributed token bucket on Redis', back: 'Store tokens and last-refill in a hash and run refill, check and decrement in one Lua script so the decision is atomic.' },
-    { front: 'What HTTP response for a denied request?', back: '429 Too Many Requests with a Retry-After header, optionally X-RateLimit-Remaining.' }
+    { front: 'What HTTP response for a denied request?', back: '429 Too Many Requests, usually with a Retry-After header (in whole seconds, so round up), optionally X-RateLimit-Remaining.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'Redis docs: INCR (rate limiter patterns)', url: 'https://redis.io/docs/latest/commands/incr/', supports: 'INCR-based fixed-window limiters; a separate INCR then EXPIRE can leak a key and a Lua script fixes it.' },
+    { title: 'Redis docs: Scripting with Lua', url: 'https://redis.io/docs/latest/develop/programmability/eval-intro/', supports: 'A script executes atomically and blocks other server activity while it runs.' },
+    { title: 'RFC 6585: Additional HTTP Status Codes', url: 'https://www.rfc-editor.org/rfc/rfc6585', supports: '429 Too Many Requests signals rate limiting and may carry Retry-After.' },
+    { title: 'System.nanoTime (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/System.html', supports: 'nanoTime measures elapsed time, is unrelated to wall-clock time and may be negative.' },
+    { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'computeIfAbsent is atomic and other updates may block while the function runs, so it should be short.' },
+    { title: 'Stripe: Scaling your API with rate limiters', url: 'https://stripe.com/blog/rate-limiters', supports: 'Stripe rate limits with a token bucket.' }
   ],
   resources: [
     { title: 'Scaling your API with rate limiters', url: 'https://stripe.com/blog/rate-limiters', type: 'article', author: 'Stripe Engineering', why: 'Real production reasoning: request rate limiter, concurrent-request limiter and load shedders, built on token buckets.', free: true },
-    { title: 'Rate-limiting strategies and techniques', url: 'https://cloud.google.com/architecture/rate-limiting-strategies-techniques', type: 'docs', author: 'Google Cloud', why: 'Vendor-neutral overview of algorithms, per-client vs global limits and responses to throttled clients.', free: true },
+    { title: 'Redis INCR: rate limiter patterns', url: 'https://redis.io/docs/latest/commands/incr/', type: 'docs', author: 'Redis', why: 'Two fixed-window designs on Redis and the race that forces a script.', free: true },
     { title: 'What is rate limiting', url: 'https://redis.io/glossary/rate-limiting/', type: 'article', author: 'Redis', why: 'Primer on how limiters map onto Redis counters and scripts for the distributed version.', free: true },
     { title: 'Timeouts, retries and backoff with jitter', url: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/', type: 'article', author: 'Amazon Builders Library', why: 'What well-behaved clients do after a 429, so your limiter is not hammered by synchronized retries.', free: true }
   ]
@@ -43057,9 +43367,9 @@ file: app.log.2
     { front: 'Distributed logging architecture', back: 'Write structured lines locally, let an agent ship them through a queue to an index; the app never calls the network on the request path.' }
   ],
   resources: [
+    { title: 'Chain of Responsibility', url: 'https://refactoring.guru/design-patterns/chain-of-responsibility', type: 'article', author: 'Refactoring.Guru', why: 'Beginner-friendly explanation of the pattern and its variants, including the non-terminating handler used here.', free: true },
     { title: 'Logback architecture', url: 'https://logback.qos.ch/manual/architecture.html', type: 'docs', author: 'QOS.ch', why: 'Loggers, appenders, layouts and levels: the real-world model your design mirrors, including appender additivity.', free: true },
     { title: 'Log4j 2 asynchronous loggers', url: 'https://logging.apache.org/log4j/2.x/manual/async.html', type: 'docs', author: 'Apache Logging Services', why: 'How a production framework achieves low-latency async logging with a ring buffer instead of a locked queue.', free: true },
-    { title: 'Chain of Responsibility', url: 'https://refactoring.guru/design-patterns/chain-of-responsibility', type: 'article', author: 'Refactoring.Guru', why: 'Beginner-friendly explanation of the pattern and its variants, including the non-terminating handler used here.', free: true }
   ]
 });
 
@@ -43137,8 +43447,8 @@ SDH.addTopic({
           ['notification request', '`Notification` record', 'Immutable input with an id that doubles as the idempotency key.'],
           ['type (transactional, marketing)', '`NotificationType` enum', 'Drives preference rules: marketing respects opt-out, transactional does not.'],
           ['priority', '`Priority` enum', 'Orders the queue.'],
-          ['template, render', '`Template` record and `TemplateRegistry`', 'Pure function from parameters to text; no I/O, trivially testable.'],
-          ['user, preferences', '`User` record and `UserDirectory` interface', 'Contact points plus opted-in channels; behind an interface because the real source is a service.'],
+          ['template, render', '`Template` record, looked up in a `Map<String, Template>` registry', 'Pure function from parameters to text; no I/O, trivially testable.'],
+          ['user, preferences', '`User` record and `UserDirectory` interface', 'Contact points, preferred channels and a marketing opt-out flag; behind an interface because the real source is a service.'],
           ['delivery attempt', '`DeliveryTask` (comparable)', 'One notification x one channel x attempt number: the unit that is queued and retried.'],
           ['retry / backoff', '`RetryPolicy`', 'Max attempts and delay as a function of attempt. Separate so it can change.'],
           ['observer', '`DeliveryListener` interface', 'Metrics, audit and callbacks subscribe without the service knowing them.'],
@@ -43183,9 +43493,9 @@ SDH.addTopic({
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
           ['Strategy ([[patterns-behavioral]])', '`ChannelSender` with Email, Sms, Push', 'Channels differ in transport and error handling but share one operation. The service picks by enum from a registry map.', 'A `switch (channel)` inside the service: every new channel edits core code and its tests.'],
           ['Observer', '`DeliveryListener` registered on the service', 'Metrics, audit logs and webhooks react to outcomes without the service referencing them.', 'Calling a `MetricsClient` and `AuditLog` directly from the worker: tight coupling, harder tests.'],
-          ['Template method / pure function', '`Template.render(params)`', 'Rendering has no side effects and changes independently of delivery.', 'Building message strings inside each sender: duplicated and untestable.'],
+          ['Pure function (not a GoF pattern)', '`Template.render(params)`', 'Rendering has no side effects and changes independently of delivery.', 'Building message strings inside each sender: duplicated and untestable.'],
           ['Command (task object)', '`DeliveryTask`', 'A queued, retryable, prioritised unit that carries its own attempt count.', 'Queuing lambdas: cannot be ordered, inspected or retried with state.'],
-          ['Factory / registry ([[patterns-creational]])', '`Map<Channel, ChannelSender>`', 'Look up the sender once by key, not by class name.', 'Reflection or `instanceof` chains.'],
+          ['Registry (a lookup map, not a Factory)', '`Map<Channel, ChannelSender>`', 'Look up the sender once by key, not by class name.', 'Reflection or `instanceof` chains.'],
           ['Dependency injection', 'Clock, retry policy, directory, senders', 'Tests run in milliseconds with fake time and scripted failures.', 'Static providers and `Thread.sleep` in production code.']
         ], caption: 'Patterns, with the rejected alternative.' },
         { t: 'h', text: 'Retry design in one table' },
@@ -43211,6 +43521,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
@@ -43218,6 +43529,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 enum Channel { EMAIL, SMS, PUSH }
 enum NotificationType { TRANSACTIONAL, MARKETING }
@@ -43226,7 +43539,8 @@ enum Priority { LOW, NORMAL, HIGH }
 record Notification(String id, String userId, String templateId, Map<String, String> params,
                     NotificationType type, Priority priority) { }
 
-record User(String id, String email, String phone, String deviceToken, Set<Channel> optedIn) { }
+record User(String id, String email, String phone, String deviceToken,
+            Set<Channel> preferred, boolean marketingOptOut) { }
 
 record RenderedMessage(String subject, String body) { }
 
@@ -43234,10 +43548,15 @@ record Template(String id, String subject, String body) {
     RenderedMessage render(Map<String, String> params) {
         return new RenderedMessage(fill(subject, params), fill(body, params));
     }
+    private static final Pattern SLOT = Pattern.compile("[{]([A-Za-z0-9_]+)[}]");
+
+    // One pass: a value that itself contains "{code}" is not expanded again
     private static String fill(String text, Map<String, String> params) {
-        String out = text;
-        for (Map.Entry<String, String> e : params.entrySet()) out = out.replace("{" + e.getKey() + "}", e.getValue());
-        return out;
+        return SLOT.matcher(text).replaceAll(slot -> {
+            String value = params.get(slot.group(1));
+            if (value == null) throw new IllegalArgumentException("missing parameter " + slot.group(1));
+            return Matcher.quoteReplacement(value);      // "$" in a value is literal text
+        });
     }
 }
 
@@ -43339,14 +43658,14 @@ class NotificationService {
     private final Map<Channel, ChannelSender> senders = new HashMap<>();
     private final RetryPolicy retry;
     private final UserThrottle throttle;
-    private final List<DeliveryListener> listeners = Collections.synchronizedList(new ArrayList<>());
+    private final List<DeliveryListener> listeners = new CopyOnWriteArrayList<>();
     private final Set<String> seen = ConcurrentHashMap.newKeySet();
     private final PriorityBlockingQueue<DeliveryTask> queue = new PriorityBlockingQueue<>();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "retry-scheduler"));
     private final AtomicLong seq = new AtomicLong();
     private final AtomicInteger inFlight = new AtomicInteger();   // tasks queued, running or waiting to retry
     private final Object idle = new Object();
-    private volatile boolean started;
+    private boolean started;                                      // guarded by this
 
     NotificationService(UserDirectory users, Map<String, Template> templates, List<ChannelSender> senderList,
                         RetryPolicy retry, UserThrottle throttle) {
@@ -43358,28 +43677,46 @@ class NotificationService {
 
     void addListener(DeliveryListener l) { listeners.add(l); }
 
-    private void emit(String event) { synchronized (listeners) { for (DeliveryListener l : listeners) l.onEvent(event); } }
+    private void emit(String event) {
+        for (DeliveryListener l : listeners) {
+            // a broken listener must not turn a delivery into a failure or kill the worker
+            try { l.onEvent(event); } catch (RuntimeException ignored) { }
+        }
+    }
 
-    /** Returns false if this id was already accepted. Fast: no network I/O on the caller's thread. */
+    /** False means "not accepted now": a duplicate, rejected or throttled. No provider call on this thread. */
     boolean submit(Notification n) {
         if (!seen.add(n.id())) { emit("DUPLICATE " + n.id()); return false; }       // atomic check-and-mark
+        boolean accepted = false;
+        try {
+            accepted = accept(n);
+        } finally {
+            if (!accepted) seen.remove(n.id());       // nothing was queued, so a retry of this id must work
+        }
+        return accepted;
+    }
+
+    private boolean accept(Notification n) {
         User user = users.find(n.userId());
         Template t = templates.get(n.templateId());
         if (user == null || t == null) { emit("REJECTED " + n.id()); return false; }
-        if (n.priority() != Priority.HIGH && !throttle.tryAcquire(n.userId())) { emit("THROTTLED " + n.id()); return true; }
-        RenderedMessage msg = t.render(n.params());
-        for (Channel c : channelsFor(user, n.type())) enqueue(new DeliveryTask(n, c, msg, 1, seq.incrementAndGet()));
+        RenderedMessage msg = t.render(n.params());                 // throws if a parameter is missing
+        Set<Channel> channels = channelsFor(user, n.type());
+        if (channels.isEmpty()) { emit("SUPPRESSED " + n.id()); return true; }      // handled: nothing to send
+        if (n.priority() != Priority.HIGH && !throttle.tryAcquire(n.userId())) { emit("THROTTLED " + n.id()); return false; }
+        for (Channel c : channels) enqueue(new DeliveryTask(n, c, msg, 1, seq.incrementAndGet()));
         return true;
     }
 
     private Set<Channel> channelsFor(User user, NotificationType type) {
-        if (type == NotificationType.TRANSACTIONAL) return EnumSet.copyOf(user.optedIn());   // OTP ignores marketing opt-out
-        return user.optedIn();
+        // the opt-out covers marketing only; an OTP or receipt still goes out
+        if (type == NotificationType.MARKETING && user.marketingOptOut()) return Set.of();
+        return user.preferred();
     }
 
     private void enqueue(DeliveryTask task) { inFlight.incrementAndGet(); queue.add(task); }
 
-    void start() {
+    synchronized void start() {
         if (started) return;
         started = true;
         daemon(this::workLoop, "notify-worker").start();
@@ -43434,8 +43771,8 @@ class NotificationService {
         { t: 'code', lang: 'java', caption: '4. Driver: priority order, preferences, retry, duplicate, throttle.', code: `public class Main {
     public static void main(String[] args) throws Exception {
         Map<String, User> db = new HashMap<>();
-        db.put("alice", new User("alice", "a@x.com", "+100", "tok-a", EnumSet.of(Channel.EMAIL, Channel.SMS)));
-        db.put("bob", new User("bob", "b@x.com", "+200", "tok-b", EnumSet.of(Channel.PUSH)));
+        db.put("alice", new User("alice", "a@x.com", "+100", "tok-a", EnumSet.of(Channel.EMAIL, Channel.SMS), true));
+        db.put("bob", new User("bob", "b@x.com", "+200", "tok-b", EnumSet.of(Channel.PUSH), false));
 
         Map<String, Template> templates = Map.of(
             "shipped", new Template("shipped", "Order {order} shipped", "Hi {name}, order {order} is on its way."),
@@ -43483,11 +43820,11 @@ DELIVERED n-2#SMS attempt=3
 */` },
         { t: 'h', text: 'Decisions worth saying out loud' },
         { t: 'list', ordered: false, items: [
-          "**`seen.add` is the idempotency gate.** `Set.add` on a concurrent set is atomic: exactly one of two simultaneous submissions of the same id wins.",
+          "**`seen.add` is the idempotency gate.** `Set.add` on a concurrent set is atomic: exactly one of two simultaneous submissions of the same id wins. If nothing gets queued (unknown template, throttled, directory down) the id is released again; keeping it would silently lose the notification when the caller retries.",
           "**Delay uses a scheduler, not `sleep`.** The worker never idles during a backoff, so one slow retry does not delay other users.",
           "**Priority queue ordering has a tie-break.** Without the sequence number, equal-priority tasks have no defined order and can starve.",
-          "**`inFlight` counts retries too**, so `awaitIdle` and graceful shutdown wait for tasks sleeping in the scheduler.",
-          "**Transactional vs marketing.** Transactional messages ignore marketing opt-out but still need a contact point; permanent errors (`no phone number`) are not retried."
+          "**`inFlight` counts retries too**, so `awaitIdle` (and any shutdown built on it) waits for tasks waiting in the scheduler.",
+          "**Transactional vs marketing.** Transactional messages (even to alice, who opted out of marketing) ignore the opt-out but still need a contact point; permanent errors (`no phone number`) are not retried."
         ] }
       ]
     },
@@ -43501,8 +43838,8 @@ DELIVERED n-2#SMS attempt=3
           { from: 'c', to: 's', text: 'submit(n-3, OTP, HIGH)' },
           { from: 's', to: 's', text: 'seen.add("n-3")', note: 'false means duplicate: return immediately' },
           { from: 's', to: 'u', text: 'find(alice)' },
-          { from: 's', to: 's', text: 'throttle (skipped for HIGH), render template' },
-          { from: 's', to: 'q', text: 'enqueue task per opted-in channel', note: 'EMAIL and SMS' },
+          { from: 's', to: 's', text: 'render, pick channels, throttle', note: 'HIGH skips the throttle' },
+          { from: 's', to: 'q', text: 'enqueue task per channel', note: 'EMAIL and SMS' },
           { from: 's', to: 'c', text: 'accepted', dashed: true }
         ] },
         { t: 'sequence', caption: 'Transient SMS failure: retry with exponential backoff, other channels unaffected.', actors: [
@@ -43524,7 +43861,7 @@ DELIVERED n-2#SMS attempt=3
       title: 'Extensibility',
       blocks: [
         { t: 'table', head: ['Change request', 'What you add', 'What stays untouched'], rows: [
-          ['WhatsApp or Slack channel', 'A new enum value and a `ChannelSender`; pass it in the sender list.', 'Service pipeline, queue, retry, listeners.'],
+          ['WhatsApp or Slack channel', 'A new enum value, a contact field on `User` and a `ChannelSender`; pass it in the sender list.', 'Service pipeline, queue, retry, listeners.'],
           ['New message (password reset)', 'A new `Template` entry; no code if templates are data.', 'Everything.'],
           ['Locale-specific templates', 'Make the registry key `(templateId, locale)`; `User` carries a locale.', 'Senders.'],
           ['Provider failover (SES then SendGrid)', 'A `FailoverSender` implementing `ChannelSender` and wrapping two senders (Composite/Decorator).', 'Service and callers.'],
@@ -43545,15 +43882,15 @@ DELIVERED n-2#SMS attempt=3
           "**Throttle counter race.** Read count, compare, increment is check-then-act. `ConcurrentHashMap.compute` runs the whole function atomically per key, so two requests for the same user serialise while different users do not.",
           "**Lost wakeup on idle.** `inFlight` is incremented *before* the task is queued and decremented only when finished or permanently failed. If you increment after queueing, a fast worker can finish first and drive the counter negative or announce idle too early.",
           "**Priority starvation.** A steady stream of HIGH tasks can starve LOW. Mitigations: reserve a worker for lower priorities, age tasks (raise priority over time) or use separate queues with weighted polling.",
-          "**Retry concurrent with shutdown.** Tasks waiting in the scheduler are invisible to the queue. Count them in `inFlight` (done) so a graceful stop waits for them, then stop the scheduler.",
-          "**Visibility of listeners.** Listener list is a synchronised list; iteration holds its monitor. Slow listeners block delivery, so in production hand events to their own executor."
+          "**Retry concurrent with shutdown.** Tasks waiting in the scheduler are invisible to the queue. The code counts them in `inFlight`; a `stop()` method (not shown) would reject new submissions, call `awaitIdle`, then stop the scheduler and the worker.",
+          "**Listeners.** A `CopyOnWriteArrayList` lets any thread register and emit without a lock, and `emit` swallows a listener's exception so it cannot mark a delivered message as failed. A slow listener still runs on the calling thread, so in production hand events to their own executor."
         ] },
         { t: 'compare', title: 'Scaling the worker', items: [
           { name: 'Single worker (demo)', pros: ['Deterministic order', 'No sender thread-safety concerns'], cons: ['One slow provider call delays everything behind it'], useWhen: 'Tests and demos only.' },
           { name: 'Worker pool over one shared priority queue', pros: ['Simple; parallelism limited only by pool size', 'Priority still respected at dequeue time'], cons: ['A slow channel can occupy all workers and starve fast ones', 'Per-user ordering is lost'], useWhen: 'A small service with similar channel latencies.' },
           { name: 'One queue and pool per channel', pros: ['Bulkhead: SMS outage cannot stop email', 'Tune concurrency to each provider limit'], cons: ['More moving parts and configuration'], useWhen: 'Production. This is what the diagram becomes: submit fans out into three queues.' }
         ] },
-        { t: 'callout', kind: 'sde2', text: "Locking granularity here is mostly *avoidance*: the idempotency set and throttle are lock-free or per-key via concurrent collections; the only blocking structures are the queue (built for it) and a tiny monitor for idle signalling. No lock is held while calling a provider." }
+        { t: 'callout', kind: 'sde2', text: "Locking granularity here is mostly *avoidance*: the idempotency set and throttle are lock-free or per-key via concurrent collections; the only blocking points are the queue (built for it), `start`, and a tiny monitor for idle signalling. No lock is held while calling a provider." }
       ]
     },
     {
@@ -43561,7 +43898,7 @@ DELIVERED n-2#SMS attempt=3
       title: 'Follow-up questions',
       blocks: [
         { t: 'list', ordered: false, items: [
-          "**Now make it distributed.** Replace the in-memory queue with a durable broker such as Kafka or SQS ([[message-queues]]), one topic or queue per channel (and a separate high-priority queue). `submit` writes the request to a database (or uses a transactional outbox) and publishes; stateless workers on many machines consume. The idempotency store becomes a shared one, for example a unique `notification_id` constraint or Redis `SET NX` with TTL. Retries use delayed queues or a retry topic with increasing delays, ending in a dead-letter queue for permanent failures. Per-user throttling moves to Redis counters ([[lld-rate-limiter]]). Providers are called with an idempotency key so a retried request cannot double-send. Delivery state (queued, sent, delivered, failed) is stored per (notification, channel) for status APIs.",
+          "**Now make it distributed.** Replace the in-memory queue with a durable broker such as Kafka or SQS ([[message-queues]]), one topic or queue per channel (and a separate high-priority queue). `submit` writes the request and an outbox row in one database transaction, and a relay publishes the outbox rows to the broker (writing to the database and then publishing directly can lose the message in between); stateless workers on many machines consume. The idempotency store becomes a shared one, for example a unique `notification_id` constraint or Redis `SET NX` with TTL. Retries use delayed queues or a retry topic with increasing delays, ending in a dead-letter queue for permanent failures. Per-user throttling moves to Redis counters ([[lld-rate-limiter]]). Providers are called with an idempotency key so a retried request cannot double-send. Delivery state (queued, sent, delivered, failed) is stored per (notification, channel) for status APIs.",
           "**Exactly-once?** Not achievable end to end because the provider may accept a message and fail to answer. Aim for at-least-once delivery plus deduplication by id at the service and by provider idempotency keys: effectively once.",
           "**How do you handle OTP versus marketing at 9 AM Monday volume?** Separate queues and worker pools by priority class, so a million-email campaign cannot delay OTPs. Rate-limit campaigns at the source.",
           "**Quiet hours?** Preference field with a time window; marketing submissions inside the window are scheduled for its end, transactional ones bypass it.",
@@ -43619,6 +43956,12 @@ DELIVERED n-2#SMS attempt=3
     { front: 'Transactional vs marketing messages', back: 'Marketing respects opt-out and quiet hours; transactional messages such as OTP and receipts are always deliverable.' },
     { front: 'Bulkhead per channel', back: 'Separate queue and worker pool per channel so an SMS provider outage cannot starve email or push.' },
     { front: 'Where does Observer fit?', back: 'DeliveryListener subscribers receive delivered/failed/throttled events, keeping metrics and audit out of the pipeline.' }
+  ],
+  checked: '2026-12-13',
+  sources: [
+    { title: 'PriorityBlockingQueue (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/PriorityBlockingQueue.html', supports: 'The queue is unbounded and gives no ordering guarantee for equal priority; a secondary key provides FIFO tie-breaking.' },
+    { title: 'ConcurrentHashMap (Java SE 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'newKeySet creates a concurrent set; compute-style methods run atomically per invocation, so the function should be short.' },
+    { title: 'Timeouts, retries, and backoff with jitter', url: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/', supports: 'A timeout does not prove the side effect did not happen, so retried operations should be idempotent; jitter spreads out retries.' },
   ],
   resources: [
     { title: 'Timeouts, retries and backoff with jitter', url: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/', type: 'article', author: 'Amazon Builders Library', why: 'The reference treatment of retry storms, backoff and jitter that justifies the RetryPolicy design.', free: true },
@@ -43683,7 +44026,7 @@ SDH.addTopic({
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
-          "Illegal state transitions are impossible, not merely discouraged.",
+          "Illegal state transitions are rejected at the single place that changes status, not merely discouraged.",
           "A delivery partner is never assigned to two orders; an order is never charged twice.",
           "Pricing and assignment rules change without editing the order flow.",
           "Money is never a floating-point number."
@@ -43706,9 +44049,9 @@ SDH.addTopic({
           ['assign nearest', '`AssignmentStrategy`', 'The rule most likely to change (nearest, rating-weighted, batching).'],
           ['pay, refund', '`PaymentGateway` interface', 'External system; mocked in tests; idempotency key per order.'],
           ['track, notify', '`OrderListener` interface', 'Observer: customer app, restaurant app, metrics subscribe.'],
-          ['place, confirm, cancel', '`OrderService`', 'Orchestrates the use cases; owns no business rules of its own.']
+          ['place, confirm, cancel', '`OrderService`', 'Orchestrates the use cases: ordering of side effects, locking per order, retries.']
         ], caption: 'Noun/verb extraction.' },
-        { t: 'callout', kind: 'tip', title: 'Snapshot, do not reference', text: "An `Order` stores copies of line items and the prices at purchase time. If the order referenced live `MenuItem` objects, a menu price change next week would rewrite history. Entities that change (menu) and records of events that happened (orders) must be separated." }
+        { t: 'callout', kind: 'tip', title: 'Snapshot, do not reference', text: "An `Order` stores copies of line items and the prices at purchase time. If the order referenced a mutable `MenuItem` (or looked the price up in the menu again), a price change next week would rewrite history. Here `MenuItem` is an immutable record, so holding it keeps the old value; a price change replaces the entry in the menu map. Entities that change (menu) and records of events that happened (orders) must be separated." }
       ]
     },
     {
@@ -43759,11 +44102,10 @@ SDH.addTopic({
       title: 'Design patterns used',
       blocks: [
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
-          ['State machine / State ([[patterns-behavioral]])', '`OrderStatus.canMoveTo` and `Order.moveTo`', 'Only legal transitions are possible, and the rule lives in one table.', 'A `String status` plus `if` checks scattered over services; someone eventually writes DELIVERED to a cancelled order.'],
+          ['State machine via enum ([[patterns-behavioral]])', '`OrderStatus.canMoveTo` and `Order.moveTo`', 'Illegal transitions are rejected, and the rule lives in one table.', 'A `String status` plus `if` checks scattered over services; someone eventually writes DELIVERED to a cancelled order.'],
           ['Strategy', '`DiscountStrategy`, `AssignmentStrategy`', 'Coupons and assignment algorithms change weekly; the order flow does not.', 'Branching on a coupon type or city inside `OrderService`.'],
           ['Observer', '`OrderListener`', 'Customer app, restaurant app, analytics and notifications ([[lld-notification]]) react to status changes.', '`OrderService` calling each downstream system directly.'],
-          ['Adapter / port', '`PaymentGateway` interface', 'Hides a vendor SDK; swapped for a fake in tests.', 'Calling a vendor class inside the service.'],
-          ['Factory (optional)', 'Static factories for discounts, e.g. `PercentOff.of(10, cap)`', 'Names intent and validates arguments.', 'Public constructors with unlabeled numbers.'],
+          ['Port (dependency inversion)', '`PaymentGateway` interface', 'Hides a vendor SDK; swapped for a fake in tests.', 'Calling a vendor class inside the service.'],
           ['Aggregate boundary (DDD)', '`Restaurant` owns its menu; `Order` owns its lines', 'Clear unit of consistency and locking.', 'A global graph where anything can modify anything.']
         ], caption: 'Patterns, with the rejected alternative.' },
         { t: 'p', text: "State vs a state enum: the full GoF **State pattern** gives each state its own class with behaviour. Here states carry *no distinct behaviour*, only a set of legal successors, so an enum with a transition table is simpler and honest. Mention the upgrade path: if each state starts having different allowed actions (what the restaurant UI shows, timers, side effects), promote it to State classes." }
@@ -43781,7 +44123,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -43825,13 +44170,19 @@ class NoDiscount implements DiscountStrategy {
 
 class PercentOff implements DiscountStrategy {
     private final int percent; private final long capCents;
-    PercentOff(int percent, long capCents) { this.percent = percent; this.capCents = capCents; }
+    PercentOff(int percent, long capCents) {
+        if (percent < 0 || percent > 100 || capCents < 0) throw new IllegalArgumentException("bad discount");
+        this.percent = percent; this.capCents = capCents;
+    }
     @Override public long discountOn(long subtotalCents) { return Math.min(capCents, subtotalCents * percent / 100); }
 }
 
 class FlatOff implements DiscountStrategy {
     private final long amountCents; private final long minOrderCents;
-    FlatOff(long amountCents, long minOrderCents) { this.amountCents = amountCents; this.minOrderCents = minOrderCents; }
+    FlatOff(long amountCents, long minOrderCents) {
+        if (amountCents < 0) throw new IllegalArgumentException("bad discount");
+        this.amountCents = amountCents; this.minOrderCents = minOrderCents;
+    }
     @Override public long discountOn(long subtotalCents) { return subtotalCents >= minOrderCents ? Math.min(amountCents, subtotalCents) : 0; }
 }
 
@@ -43871,11 +44222,14 @@ class Order {
     private final Restaurant restaurant;
     private final List<CartLine> lines;
     private final PriceBreakdown price;
+    private final String paymentKey;            // what the gateway knows this charge as
     private OrderStatus status = OrderStatus.PLACED;
-    private String partnerId;
+    private DeliveryPartner partner;
 
-    Order(String id, String customerId, Restaurant restaurant, List<CartLine> lines, PriceBreakdown price) {
+    Order(String id, String customerId, Restaurant restaurant, List<CartLine> lines, PriceBreakdown price,
+          String paymentKey) {
         this.id = id; this.customerId = customerId; this.restaurant = restaurant; this.lines = lines; this.price = price;
+        this.paymentKey = paymentKey;
     }
 
     String id() { return id; }
@@ -43883,8 +44237,10 @@ class Order {
     Restaurant restaurant() { return restaurant; }
     PriceBreakdown price() { return price; }
     synchronized OrderStatus status() { return status; }
-    synchronized String partnerId() { return partnerId; }
-    synchronized void assignPartner(String id) { this.partnerId = id; }
+    String paymentKey() { return paymentKey; }
+    synchronized DeliveryPartner partner() { return partner; }
+    synchronized String partnerId() { return partner == null ? null : partner.id; }
+    synchronized void assignPartner(DeliveryPartner p) { this.partner = p; }
 
     /** The only way to change status; atomic check-then-set under the order's own lock. */
     synchronized OrderStatus moveTo(OrderStatus next) {
@@ -43944,7 +44300,9 @@ class PartnerPool {
     private final PaymentGateway payments;
     private final PartnerPool partners;
     private final Map<String, Order> orders = new ConcurrentHashMap<>();
-    private final Map<String, DeliveryPartner> assigned = new ConcurrentHashMap<>();
+    private final Map<String, CompletableFuture<Order>> requests = new ConcurrentHashMap<>();
+    private final Queue<String> awaitingPartner = new ConcurrentLinkedQueue<>();
+    private final Queue<String> refundsToRetry = new ConcurrentLinkedQueue<>();
     private final List<OrderListener> listeners = new CopyOnWriteArrayList<>();
     private final AtomicInteger sequence = new AtomicInteger();
 
@@ -43954,48 +44312,104 @@ class PartnerPool {
 
     void subscribe(OrderListener l) { listeners.add(l); }
 
-    Order placeOrder(Cart cart, DiscountStrategy discount) {
-        if (cart.isEmpty()) throw new IllegalStateException("empty cart");
-        PriceBreakdown price = pricing.price(cart.subtotal(), discount);
-        String id = "order-" + sequence.incrementAndGet();
-        if (!payments.charge(cart.customerId(), price.total(), id)) throw new IllegalStateException("payment declined");
-        Order order = new Order(id, cart.customerId(), cart.restaurant(), cart.lines(), price);
-        orders.put(id, order);
-        notifyAll(order, null, OrderStatus.PLACED);
+    /** requestId comes from the client and stays the same on a retry: one request, one order, one charge. */
+    Order placeOrder(String requestId, Cart cart, DiscountStrategy discount) {
+        String key = cart.customerId() + ":" + requestId;
+        CompletableFuture<Order> mine = new CompletableFuture<>();
+        CompletableFuture<Order> first = requests.putIfAbsent(key, mine);
+        if (first != null) return first.join(); // duplicate: wait for, then return, the original
+        try {
+            Order order = createOrder(key, cart, discount);
+            mine.complete(order);
+            return order;
+        } catch (RuntimeException e) {
+            requests.remove(key, mine); // failed, so a retry may try again with the same gateway key
+            mine.completeExceptionally(e);
+            throw e;
+        }
+    }
+
+    private Order createOrder(String key, Cart cart, DiscountStrategy discount) {
+        List<CartLine> lines = cart.lines(); // one snapshot: what we price is what we store
+        if (lines.isEmpty()) throw new IllegalStateException("empty cart");
+        long subtotal = 0;
+        for (CartLine line : lines) {
+            if (!line.item().equals(cart.restaurant().menu().get(line.item().id()))) {
+                throw new IllegalStateException("menu changed, review your cart: " + line.item().name());
+            }
+            subtotal += line.total();
+        }
+        PriceBreakdown price = pricing.price(subtotal, discount);
+        if (!payments.charge(cart.customerId(), price.total(), key)) throw new IllegalStateException("payment declined");
+        Order order = new Order("order-" + sequence.incrementAndGet(), cart.customerId(), cart.restaurant(),
+                lines, price, key);
+        synchronized (order) { // nobody may move it before PLACED is announced
+            orders.put(order.id(), order);
+            publish(order, null, OrderStatus.PLACED);
+        }
         return order;
     }
 
-    /** Restaurant accepts; we then try to reserve the nearest partner. No partner is not an error: it is retried later. */
+    /** Restaurant accepts; then we try to reserve a partner. Having none free is not an error. */
     void confirm(String orderId) {
         Order o = get(orderId);
-        advance(o, OrderStatus.CONFIRMED);
-        partners.reserveNear(o.restaurant().x(), o.restaurant().y()).ifPresentOrElse(p -> {
-            assigned.put(o.id(), p);
-            o.assignPartner(p.id);
-        }, () -> System.out.println(o.id() + ": no partner free, will retry"));
+        synchronized (o) {
+            advance(o, OrderStatus.CONFIRMED);
+            awaitingPartner.add(o.id());
+        }
+        assignWaiting();
     }
 
+    /** Kitchen and rider updates. Confirm and cancel have side effects, so they have their own methods. */
     void advanceTo(String orderId, OrderStatus next) {
+        if (next == OrderStatus.CONFIRMED || next == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("use confirm() or cancel()");
+        }
         Order o = get(orderId);
-        advance(o, next);
-        if (next == OrderStatus.DELIVERED) releasePartner(o);
+        synchronized (o) {
+            if (next == OrderStatus.PICKED_UP && o.partner() == null) {
+                throw new IllegalStateException(o.id() + ": no partner assigned yet");
+            }
+            advance(o, next);
+            if (next == OrderStatus.DELIVERED) partners.release(o.partner());
+        }
+        if (next == OrderStatus.DELIVERED) assignWaiting();
     }
 
     void cancel(String orderId) {
         Order o = get(orderId);
-        advance(o, OrderStatus.CANCELLED);               // throws if too late; refund only after the state change succeeded
-        payments.refund(o.id());
-        releasePartner(o);
+        synchronized (o) {
+            advance(o, OrderStatus.CANCELLED);           // throws if too late; side effects only after this
+            awaitingPartner.remove(o.id());
+            if (o.partner() != null) partners.release(o.partner());
+            try {
+                payments.refund(o.paymentKey());
+            } catch (RuntimeException e) {
+                refundsToRetry.add(o.paymentKey());      // a real system persists this and retries
+            }
+        }
+        assignWaiting();
+    }
+
+    /** Run after every new waiter and every release, holding no order lock on entry. */
+    private void assignWaiting() {
+        for (String id : awaitingPartner) {
+            Order o = get(id);
+            synchronized (o) {
+                OrderStatus s = o.status();
+                if (o.partner() == null && s != OrderStatus.CANCELLED) {
+                    Optional<DeliveryPartner> p = partners.reserveNear(o.restaurant().x(), o.restaurant().y());
+                    if (p.isEmpty()) return;             // stays queued until a partner is released
+                    o.assignPartner(p.get());
+                }
+                awaitingPartner.remove(id);
+            }
+        }
     }
 
     private void advance(Order o, OrderStatus next) {
         OrderStatus from = o.moveTo(next);
-        notifyAll(o, from, next);
-    }
-
-    private void releasePartner(Order o) {
-        DeliveryPartner p = assigned.remove(o.id());
-        if (p != null) partners.release(p);
+        publish(o, from, next);
     }
 
     private Order get(String id) {
@@ -44004,8 +44418,15 @@ class PartnerPool {
         return o;
     }
 
-    private void notifyAll(Order o, OrderStatus from, OrderStatus to) {
-        for (OrderListener l : listeners) l.onStatusChange(o, from, to);
+    /** A failing observer must not abort the order flow. */
+    private void publish(Order o, OrderStatus from, OrderStatus to) {
+        for (OrderListener l : listeners) {
+            try {
+                l.onStatusChange(o, from, to);
+            } catch (RuntimeException e) {
+                System.err.println("listener failed for " + o.id() + ": " + e);
+            }
+        }
     }
 }` },
         { t: 'code', lang: 'java', caption: '4. Driver.', code: `public class Main {
@@ -44033,7 +44454,8 @@ class PartnerPool {
         cart.add(pizzeria, "m2", 1);
         try { cart.add(pizzeria, "m3", 1); } catch (IllegalArgumentException e) { System.out.println("rejected: " + e.getMessage()); }
 
-        Order o = svc.placeOrder(cart, new PercentOff(10, 5000));
+        Order o = svc.placeOrder("req-1", cart, new PercentOff(10, 5000));
+        System.out.println("retry returns same order: " + (svc.placeOrder("req-1", cart, new PercentOff(10, 5000)) == o));
         System.out.println("price: " + o.price());
         svc.confirm(o.id());
         System.out.println("partner: " + o.partnerId() + ", free partners: " + pool.freeCount());
@@ -44046,17 +44468,18 @@ class PartnerPool {
 
         Cart cart2 = new Cart("bob");
         cart2.add(pizzeria, "m2", 1);
-        Order o2 = svc.placeOrder(cart2, new NoDiscount());
+        Order o2 = svc.placeOrder("req-2", cart2, new NoDiscount());
         svc.cancel(o2.id());
         Cart broke = new Cart("broke");
         broke.add(pizzeria, "m2", 1);
-        try { svc.placeOrder(broke, new NoDiscount()); } catch (IllegalStateException e) { System.out.println("failed: " + e.getMessage()); }
+        try { svc.placeOrder("req-3", broke, new NoDiscount()); } catch (IllegalStateException e) { System.out.println("failed: " + e.getMessage()); }
     }
 }
 /* Expected output:
 rejected: item unavailable: m3
-charge alice 56700 key=order-1
+charge alice 56700 key=alice:req-1
 order-1: null -> PLACED
+retry returns same order: true
 price: PriceBreakdown[subtotal=59000, discount=5000, deliveryFee=0, tax=2700, total=56700]
 order-1: PLACED -> CONFIRMED
 partner: near, free partners: 1
@@ -44066,11 +44489,11 @@ order-1: PREPARING -> READY
 order-1: READY -> PICKED_UP
 order-1: PICKED_UP -> DELIVERED
 free partners after delivery: 2
-charge bob 13450 key=order-2
+charge bob 13450 key=bob:req-2
 order-2: null -> PLACED
 order-2: PLACED -> CANCELLED
-refund key=order-2
-charge broke 13450 key=order-3
+refund key=bob:req-2
+charge broke 13450 key=broke:req-3
 failed: payment declined
 */` }
       ]
@@ -44082,16 +44505,16 @@ failed: payment declined
         { t: 'sequence', caption: 'Place order and restaurant confirmation, with partner reservation.', actors: [
           { id: 'c', label: 'Customer' }, { id: 's', label: 'OrderService' }, { id: 'p', label: 'PaymentGateway' }, { id: 'o', label: 'Order' }, { id: 'pp', label: 'PartnerPool' }, { id: 'l', label: 'Listeners' }
         ], steps: [
-          { from: 'c', to: 's', text: 'placeOrder(cart, discount)' },
+          { from: 'c', to: 's', text: 'placeOrder(requestId, cart, discount)' },
           { from: 's', to: 's', text: 'price = calculator.price(subtotal, discount)' },
-          { from: 's', to: 'p', text: 'charge(customer, total, orderId)', note: 'orderId is the idempotency key' },
+          { from: 's', to: 'p', text: 'charge(customer, total, key)', note: 'key = customer + requestId' },
           { from: 'p', to: 's', text: 'ok', dashed: true },
           { from: 's', to: 'o', text: 'new Order (PLACED)' },
           { from: 's', to: 'l', text: 'null -> PLACED' },
           { from: 's', to: 'o', text: 'confirm: moveTo(CONFIRMED)', note: 'restaurant accepted' },
+          { from: 's', to: 'l', text: 'PLACED -> CONFIRMED' },
           { from: 's', to: 'pp', text: 'reserveNear(restaurant)', note: 'atomic pick and remove' },
-          { from: 'pp', to: 's', text: 'nearest partner', dashed: true },
-          { from: 's', to: 'l', text: 'PLACED -> CONFIRMED' }
+          { from: 'pp', to: 's', text: 'nearest partner, or none (queued)', dashed: true }
         ] },
         { t: 'sequence', caption: 'Cancel: state change first, then refund and partner release.', actors: [
           { id: 'c', label: 'Customer' }, { id: 's', label: 'OrderService' }, { id: 'o', label: 'Order' }, { id: 'p', label: 'PaymentGateway' }, { id: 'pp', label: 'PartnerPool' }
@@ -44099,8 +44522,8 @@ failed: payment declined
           { from: 'c', to: 's', text: 'cancel(orderId)' },
           { from: 's', to: 'o', text: 'moveTo(CANCELLED)', note: 'throws if PREPARING or later' },
           { from: 'o', to: 's', text: 'previous status', dashed: true },
-          { from: 's', to: 'p', text: 'refund(orderId)' },
           { from: 's', to: 'pp', text: 'release(partner)' },
+          { from: 's', to: 'p', text: 'refund(paymentKey)', note: 'queued for retry if it fails' },
           { from: 's', to: 'c', text: 'cancelled', dashed: true }
         ] }
       ]
@@ -44127,13 +44550,14 @@ failed: payment declined
         { t: 'list', ordered: false, items: [
           "**Two orders, one free partner.** If the code did `list.get(0)` and `remove` as two steps, both orders could pick the same partner. `reserveNear` does pick and remove under one lock.",
           "**Cancel races with advance.** The customer taps cancel while the restaurant taps preparing. Without an atomic check-then-set, both succeed and you refund a meal that is cooking. `Order.moveTo` is `synchronized`, so one wins and the other receives an `IllegalStateException`.",
+          "**Cancel races with partner assignment.** Cancel lands after CONFIRMED but before the partner is recorded, so nobody releases that partner. Assignment and cancel both hold the order lock, and assignment re-checks the status inside it.",
           "**Refund before state change.** If you refund first and the transition then fails, the customer got money back for a delivered order. The transition is the gate; side effects happen after it succeeds.",
-          "**Double charge on retry.** A mobile client retries `placeOrder` after a timeout. The gateway call carries an idempotency key; a service-level dedupe on a client-supplied request id prevents the second order from being created.",
-          "**Partner leak.** A cancel that forgets to release the partner permanently shrinks the pool. Release in one place, in a `finally`-style path.",
-          "**Listener threads.** Observers run inline; a slow listener delays the state change. Production: publish events to a queue or executor."
+          "**Double charge on retry.** A mobile client retries `placeOrder` after a timeout. `putIfAbsent` on the client's request id lets only the first call create the order, and the same string is the gateway idempotency key. The map lives in memory, so a real service needs a unique constraint in its database.",
+          "**Partner leak.** A cancel that forgets to release the partner permanently shrinks the pool. Release before the call that can fail (the refund), and remember a failed refund for retry.",
+          "**Listener threads.** Observers run inline while the order lock is held, which keeps events in order but means a slow listener delays that order. Failures are caught. Production: publish events to a queue or executor."
         ] },
         { t: 'compare', title: 'Locking granularity', items: [
-          { name: 'One lock per order (our Order.moveTo)', pros: ['Contention only between actors acting on the same order', 'Short critical sections'], cons: ['Cross-object invariants (order and partner) are not covered by one lock'], useWhen: 'State transitions of an aggregate.' },
+          { name: 'One lock per order (our Order.moveTo)', pros: ['Contention only between actors acting on the same order', 'Short critical sections'], cons: ['Invariants across orders or services are not covered; order and partner stay consistent only because the service holds the order lock while changing both'], useWhen: 'State transitions of an aggregate.' },
           { name: 'One lock for the partner pool', pros: ['Simple; pick and remove are atomic', 'Pool operations are microseconds'], cons: ['All assignments in a city serialise; at scale shard by zone or geohash'], useWhen: 'LLD scope and moderate load.' },
           { name: 'Global lock for the whole service', pros: ['Trivially correct'], cons: ['Kills throughput; unnecessary'], useWhen: 'Never beyond a toy.' }
         ] },
@@ -44146,7 +44570,7 @@ failed: payment declined
       blocks: [
         { t: 'list', ordered: false, items: [
           "**Now make it distributed.** Split into services: Catalog (restaurants and menus, read-heavy, cacheable with a CDN and [[caching-fundamentals]]), Order (owns order state, strongly consistent store, state transitions as conditional updates `WHERE status = ?`), Payment, Dispatch (partner locations in a geospatial index, see [[geospatial-indexing]]) and Notification. Order service publishes events (via an outbox) to a broker; Dispatch consumes `OrderConfirmed` and replies with `PartnerAssigned`. The place-order flow becomes an orchestrated saga ([[saga-pattern]]) with refund and release as compensations. Partner reservation uses an atomic compare-and-set on the partner record or a per-zone single-writer actor to avoid double assignment.",
-          "**What if no partner is free?** Keep the order CONFIRMED and retry assignment on a timer or when a partner frees up; widen the search radius; notify the customer after a timeout; auto-cancel and refund past a deadline.",
+          "**What if no partner is free?** The code queues the order and retries whenever a partner is released, and refuses PICKED_UP until one is assigned. In production also retry on a timer; widen the search radius; notify the customer after a timeout; auto-cancel and refund past a deadline.",
           "**What if the restaurant never confirms?** A timeout transitions PLACED to CANCELLED and refunds. Timeouts are events, not threads: store `confirmBy` and let a scheduler enforce it.",
           "**How do you compute the nearest partner efficiently at scale?** Geohash or quadtree index of free partners; query the cell and its neighbours; rank by road ETA rather than straight-line distance.",
           "**How would you apply two coupons?** `CompositeDiscount` applies strategies in a fixed order, or choose the best single coupon; define stacking rules explicitly because order changes the total.",
@@ -44173,7 +44597,7 @@ failed: payment declined
   ],
   takeaways: [
     'Scope hard: menu, cart, priced order, state machine and partner assignment are the spine; ratings, search and maps are extensions.',
-    'Make illegal order states unrepresentable: an enum transition table enforced inside Order.moveTo under the order lock.',
+    'Reject illegal order transitions in one place: an enum transition table enforced inside Order.moveTo under the order lock.',
     'Orders snapshot lines and prices at purchase time; never reference live menu objects from history.',
     'Discounts and partner assignment are Strategies; payment is a port; status updates are Observers.',
     'Partner reservation must be one atomic pick-and-remove; cancel versus advance is decided by the order lock.',
@@ -44187,7 +44611,7 @@ failed: payment declined
   ],
   quiz: [
     { q: 'Your cancel method calls payments.refund first and then order.moveTo(CANCELLED), which throws because the order is already PREPARING. What is the outcome?', options: ['Nothing happened, the exception undoes the refund', 'The customer is refunded for an order that is still being cooked', 'The order is cancelled without a refund', 'The refund is retried automatically'], answer: 1, explain: 'Exceptions do not roll back external side effects. The state transition is the gate and must succeed first; only then run the refund and release the partner.' },
-    { q: 'Order stores references to MenuItem objects. Next week the restaurant raises the price of a pizza. What goes wrong?', options: ['Nothing, the order is complete', 'The cart rejects the item', 'The partner is reassigned', 'Historical orders and invoices now show the new price'], answer: 3, explain: 'Live references let later edits rewrite history. Orders snapshot name and price (as values) at purchase time.' },
+    { q: 'MenuItem is a mutable class and Order stores references to it. Next week the restaurant raises the price of a pizza. What goes wrong?', options: ['Nothing, the order is complete', 'The cart rejects the item', 'The partner is reassigned', 'Historical orders and invoices now show the new price'], answer: 3, explain: 'References to mutable objects let later edits rewrite history. Orders snapshot name and price as immutable values at purchase time.' },
     { q: 'Partner assignment does: Partner p = free.get(0); free.remove(p); in two steps without a lock. Two orders confirm simultaneously. Likely result?', options: ['Both orders get different partners', 'Both orders may get the same partner, double-booking them', 'Neither order gets a partner', 'The second call blocks forever'], answer: 1, explain: 'Both threads can read the same first element before either removes it. Pick and remove must be one atomic step (a lock or a single-writer queue).' },
     { q: 'What best justifies using an enum with a transition table instead of full State classes here?', options: ['State classes are slower', 'States carry no distinct behaviour, only legal successors, so a table is simpler', 'Enums are thread-safe by default', 'The State pattern cannot model cancellation'], answer: 1, explain: 'Use State classes when each state has its own behaviour (different actions, timers, UI). When all you need is which move is legal, a table is the smallest correct design; promote to classes later if behaviour diverges.' },
     { q: 'A mobile client times out on placeOrder and retries. Which combination prevents a double charge?', options: ['A larger HTTP timeout', 'Locking the cart object', 'A client-supplied request id deduplicated by the service, and an idempotency key on the gateway call', 'Charging after delivery'], answer: 2, explain: 'The service cannot tell a retry from a new request without an identifier. Dedupe by request id at the service and pass a stable key to the gateway so a repeated charge is recognised.' },
@@ -44206,8 +44630,15 @@ failed: payment declined
   resources: [
     { title: 'State pattern', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring.Guru', why: 'Shows when a state machine deserves its own classes and how that differs from a transition table.', free: true },
     { title: 'Strategy pattern', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'The model for pluggable discounts and partner assignment rules.', free: true },
-    { title: 'Observer pattern', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'How status events fan out to customer app, restaurant app and analytics.', free: true }
-  ]
+    { title: 'Observer pattern', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'How status events fan out to customer app, restaurant app and analytics.', free: true },
+  ],
+  sources: [
+    { title: 'Java Language Specification 17, chapter 17 (Threads and Locks)', url: 'https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html', supports: 'synchronized gives mutual exclusion and visibility; deadlock is not prevented by the language, so order locks are never nested.' },
+    { title: 'Java SE 17 API: ConcurrentHashMap', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html', supports: 'putIfAbsent is atomic (used for request dedupe) and computeIfAbsent functions should be short, so the charge is not made inside one.' },
+    { title: 'Stripe API: Idempotent requests', url: 'https://docs.stripe.com/api/idempotent_requests', supports: 'A client-generated idempotency key lets a payment request be retried safely; reuse with different parameters is rejected.' },
+    { title: 'Oracle Java Tutorials: Primitive Data Types', url: 'https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html', supports: 'float and double should not be used for currency.' }
+  ],
+  checked: '2026-12-13'
 });
 
 } catch (e) { console.error('[bundle] lld-food-ordering.js:', e); } })();
@@ -44254,7 +44685,7 @@ SDH.addTopic({
         ] },
         { t: 'h', text: 'Functional requirements' },
         { t: 'list', ordered: true, items: [
-          "`put(key, value)` and `put(key, value, ttlMillis)`.",
+          "`put(key, value)`, `put(key, value, ttlMillis)` and `putIfAbsent`.",
           "`get(key)` returns empty for missing or expired keys.",
           "`delete(key)` returns whether a live key was removed.",
           "Expired keys are removed lazily on access and proactively by a background sweeper.",
@@ -44263,10 +44694,10 @@ SDH.addTopic({
         ] },
         { t: 'h', text: 'Non-functional requirements' },
         { t: 'list', ordered: false, items: [
-          "O(1) average get, put and delete.",
+          "O(1) average get, delete and put without TTL; a put with TTL also costs O(log n) amortised to schedule the expiry.",
           "Thread-safe; an overwrite must never be undone by the old value's expiry timer.",
           "Injected clock for deterministic tests; clean shutdown of the sweeper thread.",
-          "Bounded memory: capacity eviction plus timely expiry."
+          "Bounded memory: capacity eviction plus timely expiry, and the expiry queue must not grow without limit either."
         ] },
         { t: 'h', text: 'Out of scope' },
         { t: 'list', ordered: false, items: ["Networking and protocol, replication, clustering, rich data types, pub/sub, and full ACID isolation levels. Replication and sharding appear in the follow-ups."] }
@@ -44322,7 +44753,7 @@ SDH.addTopic({
       blocks: [
         { t: 'table', head: ['Pattern', 'Where', 'Problem it solves here', 'Rejected alternative'], rows: [
           ['Strategy / interface ([[patterns-behavioral]])', '`KeyValueStore` interface; clock as `LongSupplier`', 'Swap in-memory for persistent or sharded stores; deterministic time in tests.', 'Concrete class used everywhere; `System.currentTimeMillis()` inline.'],
-          ['Command (buffered operations)', '`Tx` pending map of puts and delete tombstones', 'Writes are recorded, then applied together or dropped.', 'Writing straight to the store and trying to undo: undo logic for every operation.'],
+          ['Unit of work (buffered writes)', '`Tx` pending map of puts and delete tombstones', 'Writes are recorded, then applied together or dropped.', 'Writing straight to the store and trying to undo: undo logic for every operation.'],
           ['Producer / consumer', '`DelayQueue` feeding one sweeper', 'Expiry becomes a time-ordered queue; the thread sleeps until the head is due.', 'Scanning the whole map every second: O(n) per sweep, wakes for nothing.'],
           ['Immutable value object', '`Entry` record', 'Safe publication, identity by version for conditional removal.', 'Mutable entry with a setTtl method: races with expiry.'],
           ['Decorator (extension)', 'A `WalStore` wrapping any `KeyValueStore`', 'Adds durability without changing the core.', 'Writing log code inside the core map operations.']
@@ -44331,7 +44762,7 @@ SDH.addTopic({
         { t: 'compare', title: 'How do expired keys leave memory?', items: [
           { name: 'Lazy only (check on access)', pros: ['No threads, zero overhead for unread keys', 'Always correct for readers'], cons: ['Unread expired keys occupy memory forever until evicted'], useWhen: 'Small stores, or as the correctness base underneath anything else.' },
           { name: 'Periodic full scan', pros: ['Simple to write'], cons: ['O(n) per scan under the lock; latency spikes; wasted work when nothing expires'], useWhen: 'Rarely; tiny stores.' },
-          { name: 'DelayQueue + sweeper (ours)', pros: ['Wakes exactly when the earliest entry is due', 'O(log n) per scheduled expiry; no scanning'], cons: ['Extra memory per TTL entry; stale tasks remain after overwrite until they fire', 'One more thread to manage and stop'], useWhen: 'Default for per-key TTL with precise reclamation.' },
+          { name: 'DelayQueue + sweeper (ours)', pros: ['Wakes exactly when the earliest entry is due', 'O(log n) per scheduled expiry; no scanning'], cons: ['Extra memory per TTL entry; stale tasks remain after overwrite until they fire or the queue is rebuilt', 'One more thread to manage and stop'], useWhen: 'Default for per-key TTL with precise reclamation.' },
           { name: 'Sampling (Redis-style)', pros: ['Bounded work per cycle, no per-key task', 'Self-adjusts: repeats if many sampled keys were expired'], cons: ['Probabilistic; some dead keys linger'], useWhen: 'Millions of keys where a per-key queue would cost too much memory.' }
         ] }
       ]
@@ -44361,7 +44792,8 @@ interface Transaction<K, V> {
 
 interface KeyValueStore<K, V> extends AutoCloseable {
     void put(K key, V value);
-    void put(K key, V value, long ttlMillis);
+    void put(K key, V value, long ttlMillis);       // ttlMillis <= 0 means never expires
+    boolean putIfAbsent(K key, V value, long ttlMillis);
     Optional<V> get(K key);
     boolean delete(K key);
     int size();                    // raw count, may include expired entries not yet swept
@@ -44414,13 +44846,45 @@ class ExpiryTask<K> implements Delayed {
     @Override public void put(K key, V value) { put(key, value, 0); }
 
     @Override public void put(K key, V value, long ttlMillis) {
-        long now = clock.getAsLong();
-        long expiresAt = ttlMillis > 0 ? now + ttlMillis : Long.MAX_VALUE;
-        Entry<V> entry = new Entry<>(value, expiresAt, versions.incrementAndGet());
         lock.lock();
-        try { map.put(key, entry); } finally { lock.unlock(); }
-        if (ttlMillis > 0) expiries.add(new ExpiryTask<>(key, entry.version(), expiresAt, clock));
+        try { write(key, value, ttlMillis); } finally { lock.unlock(); }
     }
+
+    /** Check and write under one lock: callers cannot do this safely with get() then put(). */
+    @Override public boolean putIfAbsent(K key, V value, long ttlMillis) {
+        lock.lock();
+        try {
+            Entry<V> e = map.get(key);
+            if (e != null && !e.expired(clock.getAsLong())) return false;
+            write(key, value, ttlMillis);
+            return true;
+        } finally { lock.unlock(); }
+    }
+
+    private void write(K key, V value, long ttlMillis) {   // caller holds the lock
+        long now = clock.getAsLong();
+        long expiresAt = Long.MAX_VALUE;
+        if (ttlMillis > 0 && ttlMillis < Long.MAX_VALUE - now) expiresAt = now + ttlMillis;   // no overflow
+        Entry<V> entry = new Entry<>(value, expiresAt, versions.incrementAndGet());
+        map.put(key, entry);
+        if (expiresAt != Long.MAX_VALUE) {
+            expiries.add(new ExpiryTask<>(key, entry.version(), expiresAt, clock));
+            if (expiries.size() > 2L * map.size() + 16) rebuildExpiries();
+        }
+    }
+
+    /** Overwrites, deletes and evictions leave dead tasks behind. Rebuilding keeps the queue O(entries). */
+    private void rebuildExpiries() {
+        expiries.clear();
+        for (Map.Entry<K, Entry<V>> e : map.entrySet()) {   // iterating does not change access order
+            Entry<V> v = e.getValue();
+            if (v.expiresAtMillis() != Long.MAX_VALUE) {
+                expiries.add(new ExpiryTask<>(e.getKey(), v.version(), v.expiresAtMillis(), clock));
+            }
+        }
+    }
+
+    int pendingExpiryTasks() { return expiries.size(); }
 
     @Override public Optional<V> get(K key) {
         lock.lock();
@@ -44461,15 +44925,12 @@ class ExpiryTask<K> implements Delayed {
         }
     }
 
-    /** Applies a transaction's buffered writes as one atomic step with respect to other callers. */
+    /** Applies a transaction's buffered writes as one atomic step. Committed values carry no TTL. */
     void applyAll(Map<K, Optional<V>> writes) {
         lock.lock();
         try {
-            for (Map.Entry<K, Optional<V>> w : writes.entrySet()) {
-                if (w.getValue().isPresent())
-                    map.put(w.getKey(), new Entry<>(w.getValue().get(), Long.MAX_VALUE, versions.incrementAndGet()));
-                else map.remove(w.getKey());
-            }
+            writes.forEach((k, v) -> { if (v.isEmpty()) map.remove(k); });   // free room before adding
+            writes.forEach((k, v) -> v.ifPresent(value -> write(k, value, 0)));
         } finally { lock.unlock(); }
     }
 
@@ -44553,8 +45014,9 @@ size after sweep: 1, session=Optional[refreshed]
         { t: 'h', text: 'Decisions worth saying out loud' },
         { t: 'list', ordered: false, items: [
           "**Expiry is checked with the injected clock on read**, not by trusting that the sweeper already ran. The sweeper is an optimisation.",
-          "**The sweeper removes only if the version matches**, so an overwrite is never undone by an older timer. Stale tasks stay in the queue until their time, which costs a little memory; the alternative (removing the old task on overwrite) needs O(n) removal from a heap.",
-          "**`put` adds to the DelayQueue outside the map lock.** `DelayQueue` is itself thread-safe; keeping it out of the critical section shortens the lock.",
+          "**The sweeper removes only if the version matches**, so an overwrite is never undone by an older timer. Stale tasks stay in the queue until their time or the next rebuild; the alternative (removing the old task on each overwrite) needs O(n) removal from a heap.",
+          "**The expiry queue is rebuilt when it outgrows the map.** Otherwise a key refreshed thousands of times with a long TTL would keep one dead task per write, and capacity would not bound memory. The rebuild is O(n log n) but happens only after at least n writes, so it is O(log n) amortised.",
+          "**Eviction ignores expiry.** At capacity a live key can be evicted while a dead, unswept one stays for a moment.",
           "**Transactions buffer.** Nothing touches shared state before `commit`, so rollback is just clearing a map, and a crash before commit loses nothing.",
           "**`LinkedHashMap` for recency** is a deliberate shortcut; [[lld-lru-cache]] shows the hand-built list and the pluggable policy."
         ] }
@@ -44602,7 +45064,7 @@ size after sweep: 1, session=Optional[refreshed]
           ['Sharding for more throughput', 'A `ShardedStore` implementing the interface and routing by `hash(key) % n` to N independent stores.', 'Each shard.']
         ], caption: 'Open/Closed: decorators and extracted strategies.' },
         { t: 'h', text: 'Persistence: write-ahead log and snapshots' },
-        { t: 'p', text: "A **write-ahead log (WAL)** appends every mutation (`PUT k v expiresAt`, `DEL k`) to a file *before* applying it in memory. On restart, replay the log to rebuild the map, skipping entries whose absolute expiry has passed (this is why we store `expiresAt`, not a relative TTL). The log grows forever, so periodically write a **snapshot** of the whole map and truncate the log up to that point; recovery is then 'load snapshot, replay the tail'. The key design choice is when to `fsync`: every write (durable, slow), every second (lose up to a second on a crash), or never (rely on the OS and replication). This is the model behind Redis AOF plus RDB. See [[b-tree-vs-lsm]] for how databases use the same log-first idea." },
+        { t: 'p', text: "A **write-ahead log (WAL)** appends every mutation (`PUT k v expiresAt`, `DEL k`) to a file *before* applying it in memory. The log order must match the apply order, so both happen under the same lock, and a decorator needs its own lock around the pair. On restart, replay the log to rebuild the map, skipping entries whose absolute expiry has passed (this is why we store `expiresAt`, not a relative TTL). The log grows forever, so periodically write a **snapshot** of the whole map and truncate the log up to that point; recovery is then 'load snapshot, replay the tail'. The key design choice is when to `fsync`: every write (durable, slow), every second (lose up to a second on a crash), or never (rely on the OS and replication). Redis offers the same pairing (an append-only file, with `always`, `everysec` and `no` fsync policies, plus RDB snapshots), though it logs commands as it executes them and so is not a strict write-ahead log. See [[b-tree-vs-lsm]] for how databases use the same log-first idea." },
         { t: 'callout', kind: 'sde2', text: "Transactions on top of a WAL: write one `BEGIN ... COMMIT` group record, so recovery applies a transaction entirely or not at all (an unterminated group at the end of the log is discarded)." }
       ]
     },
@@ -44612,14 +45074,15 @@ size after sweep: 1, session=Optional[refreshed]
       blocks: [
         { t: 'list', ordered: false, items: [
           "**Stale timer deletes a fresh value.** Covered by the version check. Without it, overwrite and expiry race even in a single thread.",
-          "**Check-then-act in the caller.** `if (store.get(k).isEmpty()) store.put(k, v)` is two operations; two threads both pass. Provide `putIfAbsent` or `compute` inside the store under the lock, or use a transaction with conflict detection.",
+          "**Check-then-act in the caller.** `if (store.get(k).isEmpty()) store.put(k, v)` is two operations; two threads both pass. Use `putIfAbsent`, which checks and writes under one lock. General read-modify-write needs a `compute` method or a transaction with conflict detection.",
           "**Lazy delete on read.** If `get` used a read lock and then removed the expired entry, it would mutate under a read lock. In this design `get` is already exclusive because it reorders the LRU list.",
           "**Sweeper versus writers.** Both take the same lock, so a removal and an overwrite cannot interleave; the version decides who wins.",
+          "**Wall clock jumps.** TTLs measured with `System.currentTimeMillis` shift if the clock is corrected. A purely in-memory store can use a monotonic `System.nanoTime` source; persisted expiry times need wall-clock values.",
           "**Shutdown.** Interrupting the sweeper in `close()` ends `take()`. Make it a daemon so a forgotten `close` does not block JVM exit.",
           "**Transaction commit atomicity.** `applyAll` holds the lock for the whole batch, so other threads see all of a transaction or none of it. Two transactions that both read `x` and write `x` still lose an update (last writer wins). Real isolation needs versions: record the version of each key read and fail commit if any changed (optimistic concurrency control)."
         ] },
         { t: 'compare', title: 'Locking strategies for the map', items: [
-          { name: 'One ReentrantLock (ours)', pros: ['Obviously correct, including LRU order and transactions', 'Critical sections are tiny'], cons: ['All operations serialise; one core of throughput'], useWhen: 'Default; thousands to hundreds of thousands of ops per second.' },
+          { name: 'One ReentrantLock (ours)', pros: ['Obviously correct, including LRU order and transactions', 'Critical sections are tiny'], cons: ['All operations serialise; one core of throughput'], useWhen: 'Default, until profiling shows lock contention.' },
           { name: 'ConcurrentHashMap + per-key atomics (compute, merge)', pros: ['Reads scale; writes to different keys proceed in parallel', 'Per-key atomic read-modify-write for free'], cons: ['No built-in LRU order; capacity eviction needs a second structure and approximation', 'Multi-key transactions need extra locking'], useWhen: 'Read-heavy workloads without strict capacity ordering.' },
           { name: 'Striped: N shards each with its own lock and map', pros: ['Near-linear scaling with shards', 'Same code per shard'], cons: ['LRU and capacity become per shard; cross-shard transactions need ordered multi-lock acquisition or two-phase locking'], useWhen: 'High contention. Acquire shard locks in index order to avoid deadlock.' },
           { name: 'Single-threaded event loop (Redis model)', pros: ['No locks at all; every command is atomic', 'Multi-key transactions are trivial'], cons: ['One slow command blocks everyone; scale out by sharding processes'], useWhen: 'When throughput per core is enough and atomicity matters more than parallelism.' }
@@ -44631,9 +45094,9 @@ size after sweep: 1, session=Optional[refreshed]
       title: 'Follow-up questions',
       blocks: [
         { t: 'list', ordered: false, items: [
-          "**Now make it distributed.** Partition keys across nodes with [[consistent-hashing]] so adding a node moves only a fraction of the keys; each node runs this single-node store. For availability, replicate each partition (leader plus followers, asynchronous or quorum, see [[replication]]), and decide the consistency level: reads from the leader are linearizable, follower reads are stale. A client library or proxy routes by key. Transactions across shards need two-phase commit or are restricted to keys on one shard (Redis Cluster uses hash tags to co-locate keys). TTL must be an absolute expiry timestamp replicated with the write, so every replica expires the same key, and replicas rely on the leader's explicit delete or on loosely synchronised clocks. This is essentially [[distributed-cache]].",
-          "**Why a DelayQueue instead of a scheduled executor per key?** One thread and one heap versus a task object and timer registration per key; but both are O(log n) per insert. A hashed timing wheel makes insert and expiry O(1) and is the choice for millions of timers.",
-          "**What if millions of keys expire at the same instant?** The sweeper holds the lock for each removal separately, so readers interleave. Add jitter to TTLs at the caller to avoid synchronised expiry (the same idea as cache avalanche prevention).",
+          "**Now make it distributed.** Partition keys across nodes with [[consistent-hashing]] so adding a node moves only a fraction of the keys; each node runs this single-node store. For availability, replicate each partition (leader plus followers, asynchronous or quorum, see [[replication]]), and decide the consistency level: follower reads can be stale, and with asynchronous replication a failover can lose acknowledged writes, so reading from the leader alone does not guarantee linearizability. A client library or proxy routes by key. Transactions across shards need two-phase commit or are restricted to keys on one shard (Redis Cluster uses hash tags to co-locate keys). TTL must be an absolute expiry timestamp replicated with the write, so every replica expires the same key, and replicas rely on the leader's explicit delete (what Redis does) or on loosely synchronised clocks. This is essentially [[distributed-cache]].",
+          "**Why a DelayQueue instead of a `ScheduledThreadPoolExecutor` task per key?** The cost per insert is similar. The executor adds a future you can cancel, but by default a cancelled task stays queued until its delay ends unless you call `setRemoveOnCancelPolicy(true)`. A timing wheel makes scheduling O(1) and suits millions of timers.",
+          "**What if millions of keys expire at the same instant?** The sweeper takes the lock separately for each removal, so readers interleave. Add jitter to TTLs at the caller to avoid synchronised expiry (the same idea as cache avalanche prevention).",
           "**How do you add `incr` atomically?** A method that does read-modify-write under the lock, or `ConcurrentHashMap.compute`. Exposing get then put to callers cannot be atomic.",
           "**How would you implement snapshot isolation for readers?** Copy-on-write or MVCC: each write creates a new version; a transaction reads the newest version at its start timestamp. See [[isolation-levels-mvcc]].",
           "**What should happen at the capacity limit: evict or reject?** A cache evicts; a store of record must reject writes (return an error) rather than silently dropping data. Make it a policy.",
@@ -44687,7 +45150,7 @@ size after sweep: 1, session=Optional[refreshed]
     { front: 'Why does get need exclusive access with LRU?', back: 'It reorders recency (a write); a shared read lock would let readers corrupt the order.' },
     { front: 'Transaction buffer design', back: 'Local map of puts and tombstones for deletes; reads check it first; commit applies all under one lock; rollback clears it.' },
     { front: 'What does a WAL record about TTL?', back: 'The absolute expiry timestamp, so replay after downtime drops already-expired keys.' },
-    { front: 'Redis-style expiry', back: 'Passive on access plus active sampling of keys with TTL each cycle, repeating if many sampled keys were expired.' },
+    { front: 'Redis-style expiry', back: 'Passive on access, plus periodically testing a random sample of keys that have a TTL and deleting the expired ones.' },
     { front: 'Cache versus store at capacity', back: 'A cache evicts (LRU); a store of record rejects writes rather than dropping data.' }
   ],
   resources: [
@@ -44695,7 +45158,15 @@ size after sweep: 1, session=Optional[refreshed]
     { title: 'Redis EXPIRE: how Redis expires keys', url: 'https://redis.io/docs/latest/commands/expire/', type: 'docs', author: 'Redis', why: 'Authoritative description of passive plus active expiry and replication of TTLs.', free: true },
     { title: 'LinkedHashMap (Java 17 API)', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html', type: 'docs', author: 'Oracle', why: 'accessOrder and removeEldestEntry, the basis of the capacity eviction here, and its thread-safety warning.', free: true },
     { title: 'Caffeine: Design of the cache', url: 'https://github.com/ben-manes/caffeine/wiki/Design', type: 'repo', author: 'Ben Manes', why: 'Production solution for concurrent bounded caches with timer wheels for expiry.', free: true }
-  ]
+  ],
+  sources: [
+    { title: 'Java SE 17 API: DelayQueue', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/DelayQueue.html', supports: 'take() waits until the head delay has expired; size counts unexpired elements too, and remove works on them.' },
+    { title: 'Java SE 17 API: LinkedHashMap', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html', supports: 'In access order, get is a structural modification and the map needs external synchronization; removeEldestEntry drives eviction.' },
+    { title: 'Java SE 17 API: ScheduledThreadPoolExecutor', url: 'https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ScheduledThreadPoolExecutor.html', supports: 'Cancelled tasks stay queued until their delay elapses unless the remove-on-cancel policy is enabled.' },
+    { title: 'Redis documentation: EXPIRE', url: 'https://redis.io/docs/latest/commands/expire/', supports: 'Redis expires keys passively and by random sampling, stores absolute expiry times, and sends DEL to replicas.' },
+    { title: 'Redis documentation: Persistence', url: 'https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/', supports: 'AOF and RDB, and the three appendfsync policies with their data-loss trade-offs.' }
+  ],
+  checked: '2026-12-13'
 });
 
 } catch (e) { console.error('[bundle] lld-kv-store.js:', e); } })();
@@ -46431,7 +46902,7 @@ SDH.addTopic({
       title: "The problem",
       blocks: [
         { t: "p", text: "A key-value store is the simplest database interface there is: `put(key, value)`, `get(key)`, `delete(key)`. The challenge is not the interface but the promises behind it at scale. The data no longer fits on one machine. Machines fail every day. The data centre may be partitioned from its twin. And the product (a shopping cart, a session store, a user profile service, a feature-flag table) must keep accepting writes through all of that." },
-        { t: "p", text: "We are designing the store that sits underneath such products in the style of Amazon's Dynamo paper, which Apache Cassandra, Riak and Voldemort followed and DynamoDB drew on. It is a **leaderless, peer-to-peer, AP system with tunable consistency**. This question is a favourite for senior candidates because it forces you to combine many concept topics into one coherent design: [[consistent-hashing]] for partitioning, [[replication]] and [[quorums]] for durability, [[time-and-clocks]] for versioning, [[gossip-protocol]] and [[failure-detection]] for membership, [[merkle-anti-entropy]] for repair, and [[b-tree-vs-lsm]] for the storage engine. A good answer ties them together by one question: **what does each piece do when a node is down?**" },
+        { t: "p", text: "We are designing the store that sits underneath such products in the style of Amazon's Dynamo paper, whose ideas Apache Cassandra and Riak built on. DynamoDB, despite the name, has a different architecture (see trade-offs). It is a **leaderless, peer-to-peer, AP system with tunable consistency**. This question is a favourite for senior candidates because it forces you to combine many concept topics into one coherent design: [[consistent-hashing]] for partitioning, [[replication]] and [[quorums]] for durability, [[time-and-clocks]] for versioning, [[gossip-protocol]] and [[failure-detection]] for membership, [[merkle-anti-entropy]] for repair, and [[b-tree-vs-lsm]] for the storage engine. A good answer ties them together by one question: **what does each piece do when a node is down?**" },
         { t: "callout", kind: "interview", title: "How to open", text: "Say: 'Before drawing anything: I will assume availability and partition tolerance matter more than strong consistency, so a Dynamo-style leaderless design with tunable quorums. I will also compare against a Raft-based CP design at the end, because the right answer depends on the product.' Naming the CAP-style choice up front shows you know it is a decision, not a default ([[cap-theorem]], [[pacelc]])." }
       ]
     },
@@ -46449,7 +46920,7 @@ SDH.addTopic({
           ["Non-functional", "Incremental horizontal scalability", "Add one node at a time; no downtime; data rebalances automatically."],
           ["Non-functional", "No single point of failure; symmetric nodes", "Every node can coordinate any request. No special master."],
           ["Non-functional", "Eventual convergence", "All replicas converge once failures heal, without operator action."],
-          ["Non-functional", "Durability: acknowledged writes survive loss of any single node (and any single AZ with N=3 across AZs)", "Writes go to a commit log before ack."],
+          ["Non-functional", "Durability: acknowledged writes survive loss of any single node (and any single AZ with N=3 across AZs)", "Writes go to a commit log and are group-fsynced before ack."],
           ["Non-functional", "Multi-data-centre replication", "At least one geo-replicated configuration."]
         ], caption: "Requirements. The 'always writable' row is what rules out a single-leader design." },
         { t: "h", text: "Explicitly out of scope" },
@@ -46548,7 +47019,7 @@ SDH.addTopic({
         ] },
         { t: "h", text: "The LSM write path and read path" },
         { t: "steps", title: "Write path on a replica", items: [
-          { title: "1. Append to the commit log", text: "The mutation is appended sequentially to a write-ahead log and fsynced (immediately, or grouped every few milliseconds, which is a durability versus latency choice). This makes the write durable even if the process crashes." },
+          { title: "1. Append to the commit log", text: "The mutation is appended sequentially to a write-ahead log. Whether it is fsynced before the ack is a durability versus latency choice: Cassandra's `batch` mode waits for the fsync, while its default `periodic` mode acknowledges at once and syncs every 10 seconds by default. We fsync in small groups before acking. A logged write survives a process crash; surviving power loss needs the fsync." },
           { title: "2. Insert into the memtable", text: "The record goes into a sorted in-memory structure (a skip list or balanced tree). The write is acknowledged to the coordinator now: no random disk I/O happened." },
           { title: "3. Flush to an SSTable", text: "When the memtable reaches a size threshold (for example 64 to 256 MB) it is written out as an immutable, sorted SSTable file with an index and a Bloom filter. The matching part of the commit log can then be discarded." },
           { title: "4. Compact", text: "A background process merges SSTables, dropping overwritten versions and expired tombstones. Size-tiered compaction favours write throughput; leveled compaction bounds read amplification at the cost of more write amplification." }
@@ -46654,9 +47125,9 @@ SDH.addTopic({
         { t: "h", text: "How does this compare with a Raft-based design?" },
         { t: "compare", title: "Leaderless quorums (Dynamo) vs consensus groups (Raft)", items: [
           { name: "Dynamo-style leaderless", pros: ["No leader: no election pause, writes accepted with any W replicas reachable, even in a minority partition (with sloppy quorum).", "Latency is the W-th fastest replica, shielding you from slow nodes.", "Tunable per request."], cons: ["Conflicts are possible and must be resolved (vector clocks, LWW, CRDTs).", "No linearizability, no transactions, no compare-and-set without extra machinery.", "Operational complexity: repair, tombstones, hints."], useWhen: "Availability and write latency dominate, data is naturally mergeable (carts, sessions, profiles, counters)." },
-          { name: "Raft/Paxos group per range (etcd, CockroachDB, TiKV, Spanner style)", pros: ["Linearizable reads and writes through a leader; no conflicts to resolve.", "Natural fit for transactions, compare-and-set, and strict uniqueness ([[consensus-raft-paxos]])."], cons: ["A minority partition is unavailable for writes; leader failover pauses writes for an election timeout.", "Write latency is at least one majority round trip (cross-region: tens of milliseconds); throughput of a group is bounded by its leader."], useWhen: "Correctness over availability: metadata, locks, ledgers, inventory." }
+          { name: "Raft/Paxos group per range (CockroachDB, TiKV, Spanner style; etcd runs a single group)", pros: ["Linearizable reads and writes through a leader; no conflicts to resolve.", "Natural fit for transactions, compare-and-set, and strict uniqueness ([[consensus-raft-paxos]])."], cons: ["A minority partition is unavailable for writes; leader failover pauses writes for an election timeout.", "Write latency is at least one majority round trip (cross-region: tens of milliseconds); throughput of a group is bounded by its leader."], useWhen: "Correctness over availability: metadata, locks, ledgers, inventory." }
         ] },
-        { t: "p", text: "A good closing line for this comparison: 'Dynamo-style is **AP with eventual consistency**, Raft-based is **CP with linearizability**. I would put configuration and coordination data in the second kind and the large, high-volume application data in the first, which is also how big companies deploy them together.'" }
+        { t: "p", text: "A good closing line for this comparison: 'Dynamo-style is **AP with eventual consistency**, Raft-based is **CP with linearizability**. I would put configuration and coordination data in the second kind and the large, high-volume application data in the first.'" }
       ]
     },
     {
@@ -46667,7 +47138,7 @@ SDH.addTopic({
         { t: "compare", title: "Conflict resolution strategies", items: [
           { name: "Last-write-wins (LWW) by timestamp", pros: ["Trivial: keep the version with the highest timestamp; no client logic, no extra metadata.", "Used by Cassandra, and by DynamoDB global tables in their default eventually consistent mode."], cons: ["Silently loses concurrent writes: if two clients update different fields of the same record, one update vanishes.", "Clock skew makes 'last' wrong: a node whose clock is 2 seconds fast wins over a later write elsewhere ([[time-and-clocks]]).", "Deletes can be resurrected or lost when timestamps tie."], useWhen: "Idempotent overwrites of a whole value where the latest is always right (cache entries, last-seen timestamps, sensor snapshots), and when you prefer simplicity." },
           { name: "Vector clocks with client-side merge (Dynamo, Riak)", pros: ["Exactly detects concurrency: causally later versions overwrite earlier ones; truly concurrent ones are both kept as siblings.", "The application merges with domain knowledge (union of cart items)."], cons: ["Clients must handle siblings; sibling explosion if clients never merge.", "Vector clock size grows with the number of coordinators; Dynamo truncates old entries, risking false concurrency.", "More complex API and metadata."], useWhen: "Data where silent loss is unacceptable and a merge function exists (shopping carts)." },
-          { name: "CRDTs (conflict-free replicated data types)", pros: ["Merge is built into the data type: counters, sets, maps, registers converge automatically regardless of order ([[crdts]]).", "No application conflict code."], cons: ["Limited to data types with commutative, idempotent merges; metadata overhead (tombstones, per-replica counters).", "Not all semantics fit (for example 'balance must not go negative')."], useWhen: "Counters, sets, collaborative structures; Riak's data types and Redis Enterprise CRDBs do this." },
+          { name: "CRDTs (conflict-free replicated data types)", pros: ["Merge is built into the data type: counters, sets, maps, registers converge automatically regardless of order ([[crdts]]).", "No application conflict code."], cons: ["Limited to data types with commutative, idempotent merges; metadata overhead (tombstones, per-replica counters).", "Not all semantics fit (for example 'balance must not go negative')."], useWhen: "Counters, sets, collaborative structures; Riak's data types and Redis Active-Active databases do this." },
           { name: "Single-writer per key (ownership)", pros: ["Avoids conflicts by routing all writes for a key through one owner at a time."], cons: ["Reintroduces a leader and its failover pause; the opposite of 'always writable'."], useWhen: "Not for this design; this is the primary-replica option from the build-up." }
         ] },
         { t: "h", text: "Vector clocks, step by step" },
@@ -46700,7 +47171,7 @@ SDH.addTopic({
         { t: "h", text: "Hinted handoff" },
         { t: "p", text: "When a replica is down, the coordinator writes the mutation to a hints store on another node, tagged with the intended target. When gossip reports the target alive, hints are replayed in order and deleted. Hints are bounded in time (a few hours is the usual window) and size: if the node is down longer, hints are dropped, and the node must be repaired by anti-entropy. Hints give fast convergence after short outages (a deploy, a reboot, a network blip) without needing a full repair, but they are a best-effort optimisation, not a durability guarantee." },
         { t: "h", text: "Merkle-tree anti-entropy" },
-        { t: "p", text: "Read repair and hints cannot fix data that is never read or whose hints were lost. **Anti-entropy** periodically compares replicas of each key range and copies what is missing. Comparing every key would move terabytes, so each replica builds a **Merkle tree** over a range: leaves are hashes of buckets of keys, parents hash their children. Two replicas compare root hashes; equal roots mean identical ranges. If different, descend only into mismatching subtrees until the differing buckets are found, then exchange just those keys ([[merkle-anti-entropy]]). The cost of a comparison is proportional to the number of differences, not to the data size." },
+        { t: "p", text: "Read repair and hints cannot fix data that is never read or whose hints were lost. **Anti-entropy** periodically compares replicas of each key range and copies what is missing. Comparing every key would move terabytes, so each replica builds a **Merkle tree** over a range: leaves are hashes of buckets of keys, parents hash their children. Two replicas compare root hashes; equal roots mean identical ranges. If different, descend only into mismatching subtrees until the differing buckets are found, then exchange just those keys ([[merkle-anti-entropy]]). Building the trees still reads the data on each replica, but the network traffic for comparing and fixing them grows with the amount of difference, not with the data size." },
         { t: "table", head: ["Mechanism", "Repairs", "Trigger", "Cost", "Limits"], rows: [
           ["Hinted handoff", "Writes missed during a short outage", "Target node recovers", "Small hint store, replay traffic", "Window of hours; hints can be lost"],
           ["Read repair", "Stale replicas on keys that are read", "A read sees differing versions", "Extra writes on the read path (async)", "Cold keys never repaired"],
@@ -46729,7 +47200,7 @@ SDH.addTopic({
           ["Compaction falls behind", "SSTable count grows, read latency spikes, disk fills", "Throttle writes with back-pressure, add disk headroom, tune compaction, add nodes ([[dead-letter-backpressure]])."],
           ["Node loss", "1/72 of capacity; hints accumulate", "Replicas absorb reads/writes; hinted handoff; replace the node and stream; alert if hints window is exceeded."],
           ["AZ loss", "A third of replicas", "Preference lists place one replica per AZ; W = 2, R = 2 still succeed; capacity must be sized to survive losing an AZ. The 72-node estimate is not: 48 survivors would each carry 12k to 14k ops/s at peak, so plan about 1.5x (roughly 105 nodes) if that must hold."],
-          ["Network partition", "Ring splits into two groups", "Sloppy quorum: both sides can accept writes; conflicts reconciled after healing by versions; strict quorum: only the side with majority of replicas proceeds."],
+          ["Network partition", "Ring splits into two groups", "Sloppy quorum: both sides can accept writes; conflicts reconciled after healing by versions; strict quorum: for each key, only a side that can reach W (or R) of its preference list proceeds."],
           ["Gray failure (slow, not dead, node)", "Tail latency: quorum waits for it", "Speculative retry: after the p99 of normal latency, send the read to another replica; dynamic snitching to prefer fast replicas; requests sent to all N and answered by the W-th or R-th fastest already hide one slow replica ([[timeouts-load-shedding]])."]
         ], caption: "Scale and failure matrix." },
         { t: "h", text: "Multi-data-centre" },
@@ -46750,7 +47221,7 @@ SDH.addTopic({
       blocks: [
         { t: "table", head: ["Alternative", "Why not chosen", "When it wins"], rows: [
           ["Primary-replica with a leader per shard (MySQL/Postgres style)", "Failover pause and a minority partition cannot write; violates always-writable.", "Strong consistency, transactions, familiar tooling ([[replication]])."],
-          ["Raft group per range (etcd, CockroachDB, TiKV, Spanner)", "Writes blocked in a minority partition; WAN write latency; leader bottleneck per range.", "Metadata, locks, inventory, ledgers, anything needing linearizability or multi-key transactions ([[consensus-raft-paxos]], [[distributed-transactions]])."],
+          ["Consensus group per range (CockroachDB, TiKV, Spanner)", "Writes blocked in a minority partition; WAN write latency; leader bottleneck per range.", "Metadata, locks, inventory, ledgers, anything needing linearizability or multi-key transactions ([[consensus-raft-paxos]], [[distributed-transactions]])."],
           ["Range partitioning (Bigtable, HBase, Spanner)", "Hot ranges for sequential keys; needs splitting and a metadata service.", "Range scans, ordered iteration, time-series by key prefix."],
           ["Master-based membership (a coordinator service tracks the ring)", "Central dependency and bottleneck; gossip scales without one.", "Smaller clusters where a consistent store such as ZooKeeper/etcd is already run."],
           ["Last-write-wins everywhere", "Silent lost updates under concurrency and clock skew.", "Idempotent whole-value overwrites; simplicity first."],
@@ -46759,7 +47230,7 @@ SDH.addTopic({
           ["Synchronous replication to all N", "Slowest replica sets latency; any failure blocks writes.", "Tiny systems that need all copies identical at ack time."],
           ["Treat it as a cache (no durability)", "Loses data on restart; clients cannot trust it.", "Pure caching use cases ([[cs-distributed-cache]])."]
         ], caption: "What we rejected and when it wins." },
-        { t: "p", text: "Be explicit that **DynamoDB the service is not the Dynamo paper**: it is a managed store in which every partition has a Multi-Paxos-elected leader that handles all writes and strongly consistent reads, and which offers the Dynamo-like eventual consistency as a cheaper read option. The paper's system is the design we built here; Cassandra and Riak are its closest open-source descendants. Mention this to show you can separate marketing names from architectures." }
+        { t: "p", text: "Be explicit that **DynamoDB the service is not the Dynamo paper**: each partition is replicated by a Multi-Paxos group whose leader handles all writes and strongly consistent reads, and eventually consistent reads are offered as an option. Amazon's own DynamoDB paper says it kept most of the name but little of the architecture. The Dynamo paper's system is the design we built here. Mention this to show you can separate marketing names from architectures." }
       ]
     },
     {
@@ -46779,7 +47250,7 @@ SDH.addTopic({
         { t: "h", text: "6. Why use hashing instead of range partitioning for keys?" },
         { t: "p", text: "Hash partitioning spreads sequential or skewed keys uniformly and avoids hot ranges and split management, at the cost of range scans. If the workload needs ordered scans choose range partitioning with automatic splitting, accepting hot-range handling. Many systems offer a hybrid: hash the partition key, order within the partition by clustering key." },
         { t: "h", text: "7. How would you add compare-and-set or uniqueness?" },
-        { t: "p", text: "Leaderless replication cannot provide it for free. Options: run a lightweight Paxos round per key per CAS (Cassandra LWT, 4 round trips, much slower and lower throughput), route those keys to a Raft-based store, or avoid the need through data modelling (idempotent writes, per-request ids). State the cost honestly." },
+        { t: "p", text: "Leaderless replication cannot provide it for free. Options: run a Paxos exchange per key per CAS (Cassandra lightweight transactions; the classic protocol takes four round trips, so it is much slower and lower throughput), route those keys to a Raft-based store, or avoid the need through data modelling (idempotent writes, per-request ids). State the cost honestly." },
         { t: "h", text: "8. How do you test and trust this system?" },
         { t: "p", text: "Property and fault-injection tests: Jepsen-style partitions and clock skew with a checker for the stated guarantees, kill-9 and disk-full chaos, long repair soak tests, and shadow reads comparing replicas. Canary tables with known writes verify convergence time after failures ([[chaos-engineering]])." }
       ]
@@ -46859,10 +47330,21 @@ SDH.addTopic({
     { title: "Cassandra: A Decentralized Structured Storage System", url: "https://www.cs.cornell.edu/projects/ladis2009/papers/lakshman-ladis2009.pdf", type: "paper", author: "Lakshman and Malik, Facebook", why: "How Dynamo's distribution model was combined with Bigtable's LSM data model; shows the design choices made in the system most candidates will have used.", free: true },
     { title: "Apache Cassandra documentation: Dynamo architecture", url: "https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html", type: "docs", author: "Apache Cassandra", why: "Concrete definitions of partitioning, replication strategies, consistency levels, hinted handoff, read repair and gossip as implemented.", free: true },
     { title: "Bigtable: A Distributed Storage System for Structured Data", url: "https://research.google/pubs/bigtable-a-distributed-storage-system-for-structured-data/", type: "paper", author: "Chang et al., Google", why: "The memtable, SSTable and compaction model that LSM-based key-value stores inherit.", free: true },
-    { title: "Designing Data-Intensive Applications", url: "https://dataintensive.net/", type: "book", author: "Martin Kleppmann", why: "Chapters 5 and 6 (replication, partitioning) and 9 (consistency) explain leaderless replication, quorums and why R + W > N is not strong consistency.", free: false },
+    { title: "Designing Data-Intensive Applications", url: "https://dataintensive.net/", type: "book", author: "Martin Kleppmann", why: "The chapters on replication, partitioning and consistency explain leaderless replication, quorums and why R + W > N is not strong consistency.", free: false },
     { title: "In Search of an Understandable Consensus Algorithm (Raft)", url: "https://raft.github.io/raft.pdf", type: "paper", author: "Ongaro and Ousterhout", why: "The alternative design to compare against: leader-based consensus for linearizable replicated state.", free: true }
   ],
-  viz: ["consistent-hashing", "quorum-rw", "vector-clocks"]
+  viz: ["consistent-hashing", "quorum-rw", "vector-clocks"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Dynamo: Amazon's Highly Available Key-value Store", url: "https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf", supports: "Sloppy quorum, hinted handoff, vector clocks and the truncation threshold, Merkle anti-entropy, read repair, partitioning strategies, pluggable engines" },
+    { title: "Apache Cassandra: Dynamo architecture", url: "https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html", supports: "Phi accrual detector, gossip each second, vnodes, last-write-wins with NTP, consistency levels, coordinator reading only as many replicas as needed" },
+    { title: "Apache Cassandra: Storage engine", url: "https://cassandra.apache.org/doc/latest/cassandra/architecture/storage-engine.html", supports: "Commit log batch versus periodic sync modes and the default sync period" },
+    { title: "Apache Cassandra: Hints", url: "https://cassandra.apache.org/doc/latest/cassandra/managing/operating/hints.html", supports: "Hints are best effort with a default 3 hour window" },
+    { title: "Apache Cassandra: Tombstones", url: "https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html", supports: "Zombie data and the 864000 second default gc_grace_seconds" },
+    { title: "DataStax: Lightweight transactions (Cassandra 3.x)", url: "https://docs.datastax.com/en/cassandra-oss/3.x/cassandra/dml/dmlLtwtTransactions.html", supports: "Lightweight transactions take four round trips in the classic Paxos protocol" },
+    { title: "Amazon DynamoDB (USENIX ATC 2022)", url: "https://www.usenix.org/system/files/atc22-elhemali.pdf", supports: "Multi-Paxos leader per partition; DynamoDB differs architecturally from Dynamo" },
+    { title: "AWS: How DynamoDB global tables work", url: "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html", supports: "Default multi-Region eventual consistency resolves conflicts by last writer wins" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-key-value-store.js:', e); } })();
@@ -46903,7 +47385,7 @@ SDH.addTopic({
           ["Functional", "Filter unsafe or blocked suggestions", "Offensive, legally restricted, or private (PII) queries must never be suggested."],
           ["Functional", "Language and locale aware", "Prefix `ca` suggests different completions in en-US and es-MX."],
           ["Functional", "Optional personalization", "Blend a user's recent searches with global popularity."],
-          ["Non-functional", "Latency: server p99 under 10 ms, end to end under 100 ms from keystroke", "Network round trip dominates; client and CDN caching are part of the design."],
+          ["Non-functional", "Latency: server p99 under 10 ms; under 100 ms from sending the request (after the debounce pause) to the list appearing", "Network round trip dominates; client and CDN caching are part of the design."],
           ["Non-functional", "High availability (99.99%)", "Typeahead failure must degrade silently: the search box still works."],
           ["Non-functional", "Scale to hundreds of thousands of requests per second at peak", "Fixed in the estimation."],
           ["Non-functional", "Eventual consistency is fine", "A suggestion list that is minutes or hours stale is acceptable; wrong or unsafe is not."],
@@ -46946,7 +47428,7 @@ SDH.addTopic({
           { label: "Prefix index memory", expr: "4e8 x 120 B", result: "~48 GB" },
           { label: "Total serving data", expr: "48 GB + 4 GB", result: "~52 GB (fits on one large-memory machine, but we shard for throughput and failure isolation)" },
           { label: "Redis shards at ~20 GB usable each", expr: "52 GB / 20 GB", result: "3 -> use 4 shards, each with 2 replicas (12 instances)" },
-          { label: "Origin read load per shard (primary + replicas)", expr: "70,000 / 4", result: "~17,500 /s per shard (well below ~100k ops/s per Redis instance)" },
+          { label: "Origin read load per shard (primary + replicas)", expr: "70,000 / 4", result: "~17,500 /s per shard (well below an assumed ~100k simple ops/s per Redis instance; benchmark it)" },
           { label: "Search events logged per second (avg)", expr: "1e9 / 86,400", result: "~11,600 /s" },
           { label: "Log volume per day (200 B per event)", expr: "1e9 x 200 B", result: "200 GB/day" },
           { label: "Log volume per year", expr: "200 GB x 365", result: "~73 TB/year of raw logs (columnar compression shrinks this several times)" }
@@ -46968,13 +47450,13 @@ SDH.addTopic({
       title: "API design",
       blocks: [
         { t: "h", text: "Suggest endpoint" },
-        { t: "code", lang: "text", code: "GET /v1/suggest?q=how%20to&limit=10&lang=en&region=US HTTP/1.1\nHost: suggest.example.com\nAccept: application/json\nAuthorization: Bearer <token>        (optional; enables personalization)\n\nHTTP/1.1 200 OK\nCache-Control: public, max-age=300     (non-personalized responses)\nETag: \"v20240501T0900-3f9a\"\nVary: Accept-Encoding\n\n{\n  \"query\": \"how to\",\n  \"suggestions\": [\n    { \"text\": \"how to tie a tie\" },\n    { \"text\": \"how to lose weight\" },\n    { \"text\": \"how to screenshot on mac\" }\n  ],\n  \"version\": \"20240501T0900\"\n}", caption: "Read API. Responses are tiny and, for non-personalized requests, identical for everyone, which makes them cacheable by the CDN." },
+        { t: "code", lang: "text", code: "GET /v1/suggest?q=how%20to&limit=10&lang=en&region=US HTTP/1.1\nHost: suggest.example.com\nAccept: application/json\n\nHTTP/1.1 200 OK\nCache-Control: public, max-age=300     (non-personalized responses)\nETag: \"v20240501T0900-3f9a\"\nVary: Accept-Encoding\n\n{\n  \"query\": \"how to\",\n  \"suggestions\": [\n    { \"text\": \"how to tie a tie\" },\n    { \"text\": \"how to lose weight\" },\n    { \"text\": \"how to screenshot on mac\" }\n  ],\n  \"version\": \"20240501T0900\"\n}", caption: "Read API. Responses are tiny and, for non-personalized requests, identical for everyone, which makes them cacheable by the CDN." },
         { t: "list", ordered: false, items: [
           "**Normalisation is part of the contract.** The server lowercases, trims, collapses whitespace and applies Unicode normalisation (NFKC) to `q` before lookup; the client should send the same canonical form so that cache keys match. Maximum `q` length 100 characters; longer returns 400 or an empty list.",
-          "**Empty and short prefixes.** An empty `q` returns trending queries (or the user's recents); one-character prefixes are served from a very hot cache.",
+          "**Empty and short prefixes.** An empty `q` returns trending queries (the client shows the user's recents itself); one-character prefixes are served from a very hot cache.",
           "**Caching headers.** Global (non-personalized) responses use `Cache-Control: public, max-age=300` plus `ETag`; the client may revalidate with `If-None-Match` and receive `304`. Personalized responses use `private`, or better, only the personalized *part* is merged on the client (see deep dive 3).",
           "**Errors and degradation.** There is no useful error for typeahead: on failure or timeout return `200` with an empty list or `204`, marked `Cache-Control: no-store` so the CDN does not cache the empty answer, and let the client keep the previous suggestions. 429 with `Retry-After` if a client exceeds its budget (for example 20 requests per second), enforced at the edge ([[rate-limiting-algorithms]]). No pagination: the list is capped at 10.",
-          "**Auth.** Optional bearer token for personalization; anonymous requests are fully supported."
+          "**Auth.** The global suggest call needs none. A user's recents come from a separate authenticated endpoint, `GET /v1/me/recents`, answered with `Cache-Control: private`. Never merge personal data into a `public` response: the CDN would hand one user's history to another."
         ] },
         { t: "h", text: "Event ingestion (write side)" },
         { t: "code", lang: "json", code: "POST /v1/events\n{\n  \"events\": [\n    { \"type\": \"search_submitted\", \"q\": \"how to tie a tie\", \"ts\": 1714558500123, \"lang\": \"en\", \"region\": \"US\", \"session\": \"s_77\" },\n    { \"type\": \"suggestion_clicked\", \"prefix\": \"how to\", \"q\": \"how to tie a tie\", \"position\": 0, \"ts\": 1714558500456 }\n  ]\n}\n\n202 Accepted", caption: "Batched client beacons or, more commonly, search-service logs. Events go straight to a log stream; the endpoint returns 202 immediately." },
@@ -47054,7 +47536,7 @@ SDH.addTopic({
           { from: "cdn", to: "lb", label: "miss" },
           { from: "lb", to: "api" },
           { from: "api", to: "idx", label: "1 key lookup" },
-          { from: "api", to: "usr", label: "recents (optional)", dashed: true },
+          { from: "api", to: "usr", label: "recents sync (private)", dashed: true },
           { from: "u", to: "log", label: "search submitted", dashed: true },
           { from: "log", to: "k", dashed: true },
           { from: "k", to: "str" },
@@ -47072,12 +47554,14 @@ SDH.addTopic({
           { from: "s", to: "s", text: "normalise 'app', pick shard = hash(en:app)" },
           { from: "s", to: "i", text: "GET sug:en:app" },
           { from: "i", to: "s", text: "[id12, id7, id99, ...] + scores", dashed: true },
-          { from: "s", to: "u", text: "(logged-in) fetch recents matching 'app'", dashed: true },
-          { from: "s", to: "s", text: "resolve ids, drop blocklisted, merge recents, cut to 10" },
+                    { from: "s", to: "s", text: "resolve ids, drop blocklisted, cut to 10" },
           { from: "s", to: "c", text: "200 JSON + Cache-Control", dashed: true },
-          { from: "c", to: "b", text: "list rendered in dropdown", dashed: true }
+          { from: "c", to: "b", text: "list returned", dashed: true },
+          { from: "b", to: "s", text: "once per session: GET /v1/me/recents (private, not CDN cached)", dashed: true },
+          { from: "s", to: "u", text: "read this user's recents", dashed: true },
+          { from: "b", to: "b", text: "merge matching local recents above the global list and render" }
         ] },
-        { t: "p", text: "Narration. The client already removed most requests: debouncing and a local prefix cache. The CDN removes another large share because the response for `app` is the same for everyone. On a miss, the service does one in-memory key lookup, a dictionary resolution, a runtime blocklist filter and optional personalization, then returns a small JSON. Nothing in this path touches a database, does a scan, or ranks anything." },
+        { t: "p", text: "Narration. The client already removed most requests: debouncing and a local prefix cache. The CDN removes another large share because the response for `app` is the same for everyone. On a miss, the service does one in-memory key lookup, a dictionary resolution and a runtime blocklist filter, then returns a small JSON; the client merges in the user's recents. Nothing in this path touches a database, does a scan, or ranks anything." },
         { t: "h", text: "Core flow 2: from searches to suggestions" },
         { t: "sequence", caption: "The update path: logs, aggregation, build, and atomic publish.", actors: [{ id: "s", label: "Search service" }, { id: "k", label: "Kafka" }, { id: "w", label: "Stream job" }, { id: "b", label: "Batch builder" }, { id: "i", label: "Prefix index" }], steps: [
           { from: "s", to: "k", text: "publish search_submitted events", note: "async; never blocks the search request" },
@@ -47158,7 +47642,7 @@ SDH.addTopic({
           ["Keystroke to request sent", "0 to 150 ms (debounce, deliberate)", "Debounce 100 to 150 ms; cancel in-flight requests when a new keystroke arrives; do not send for prefixes already cached."],
           ["Network round trip to nearest edge", "20 to 50 ms", "Edge servers or a CDN close to users; HTTP/2 or HTTP/3 with connection reuse and TLS session resumption to avoid handshakes ([[http-evolution]], [[tcp-udp]])."],
           ["Edge cache lookup", "1 to 2 ms", "Cache key normalised: `/suggest?q=<canonical>&lang=&region=`; strip irrelevant query parameters."],
-          ["Suggest service (miss)", "2 to 5 ms", "Stateless; one Redis lookup (about 0.3 to 1 ms in-AZ), dictionary lookups from local memory, filter, serialise."],
+          ["Suggest service (miss)", "2 to 5 ms", "Stateless; one Redis lookup (budget about 1 ms within a zone), dictionary lookups from local memory, filter, serialise."],
           ["Render", "5 to 10 ms", "Small payload (under 1 KB), gzip or brotli."]
         ], caption: "Latency budget for an interactive feel. Debounce time is deliberately not counted in the server's p99." },
         { t: "h", text: "Caching, layer by layer" },
@@ -47320,12 +47804,22 @@ SDH.addTopic({
     { front: "Memory estimate for 100M queries?", back: "About 400M prefix entries at ~120 B plus a ~4 GB dictionary, roughly 52 GB: fits in RAM; shard for throughput and isolation, not capacity." }
   ],
   resources: [
-    { title: "ByteByteGo: Design a search autocomplete system", url: "https://bytebytego.com/courses/system-design-interview/design-a-search-autocomplete-system", type: "course", author: "Alex Xu", why: "A well-known walkthrough of the trie with cached top-K and the data gathering service; compare its choices with the prefix-map design here.", free: false },
-    { title: "Elasticsearch suggesters", url: "https://www.elastic.co/guide/en/elasticsearch/reference/current/search-suggesters.html", type: "docs", author: "Elastic", why: "How a production search engine implements completion suggestions with FST structures, a useful contrast to a custom prefix index.", free: true },
+    { title: "How Google autocomplete predictions work", url: "https://support.google.com/websearch/answer/7368877?hl=en", type: "docs", author: "Google", why: "What a real product feeds into its predictions (real searches, language, location, trends) and how policy violations are removed.", free: true },
+    { title: "Elasticsearch suggesters", url: "https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-suggesters", type: "docs", author: "Elastic", why: "How a production search engine serves completion suggestions from an in-memory structure, a useful contrast to a custom prefix index.", free: true },
     { title: "Redis sorted sets", url: "https://redis.io/docs/latest/develop/data-types/sorted-sets/", type: "docs", author: "Redis", why: "The data type behind simple top-K serving and leaderboards; know how score ordering and ZRANGE would serve a prefix key.", free: true },
     { title: "Trie (Wikipedia)", url: "https://en.wikipedia.org/wiki/Trie", type: "article", author: "Wikipedia", why: "Beginner-friendly definition and variants (radix trees, compressed tries) and their space trade-offs.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "How Google autocomplete predictions work", url: "https://support.google.com/websearch/answer/7368877?hl=en", supports: "Predictions come from real searches with language, location and trend signals; policy-violating ones are blocked or removed" },
+    { title: "Elasticsearch suggesters", url: "https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-suggesters", supports: "Completion suggester uses a heap-resident structure that is fast to query, costly to build, and supports weights" },
+    { title: "Lucene suggest.document package", url: "https://lucene.apache.org/core/9_12_0/suggest/org/apache/lucene/search/suggest/document/package-summary.html", supports: "Lucene's weighted prefix completion is built on a weighted FST" },
+    { title: "Redis cluster specification", url: "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/", supports: "Keys map to 16384 hash slots by CRC16" },
+    { title: "RFC 9111: HTTP Caching", url: "https://www.rfc-editor.org/rfc/rfc9111.html", supports: "public and private directives and when a shared cache may reuse responses to authorized requests" },
+    { title: "RFC 5861: stale-while-revalidate", url: "https://www.rfc-editor.org/rfc/rfc5861.html", supports: "A cache may serve a stale response while revalidating in the background" },
+    { title: "The count-min sketch (Cormode and Muthukrishnan)", url: "https://dsf.berkeley.edu/cs286/papers/countmin-latin2004.pdf", supports: "Bounded-error frequency estimates in small memory" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-typeahead.js:', e); } })();
@@ -47937,7 +48431,7 @@ SDH.addTopic({
       blocks: [
         { t: "p", text: "Producers are internal services authenticated with service identity (mTLS or signed tokens); each has a quota and a list of categories it may send ([[authn-authz]]). The accept call does as little as possible: validate, persist, acknowledge." },
         { t: "h", text: "Send to one user" },
-        { t: "code", lang: "text", code: "POST /v1/notifications\nAuthorization: Bearer <service token>\nIdempotency-Key: order-881:shipped\n\n{\n  \"user_id\": \"u_42\",\n  \"category\": \"order_updates\",\n  \"template_id\": \"order_shipped\",\n  \"params\": { \"order_id\": \"881\", \"eta\": \"2024-05-03\" },\n  \"channels\": [\"push\", \"email\"],        // optional: platform default for the category\n  \"priority\": \"transactional\",           // critical | transactional | bulk\n  \"send_at\": null,                        // optional schedule\n  \"expires_at\": \"2024-05-02T00:00:00Z\"    // do not send after this\n}\n\n202 Accepted\n{ \"notification_id\": \"ntf_01HX...\", \"status\": \"accepted\" }", caption: "202, not 200: accepted for delivery, not delivered. The idempotency key is derived from the business event, so a producer retry maps to the same notification." },
+        { t: "code", lang: "text", code: "POST /v1/notifications\nAuthorization: Bearer <service token>\nIdempotency-Key: order-881:shipped\n\n{\n  \"user_id\": \"u_42\",\n  \"category\": \"order_updates\",\n  \"template_id\": \"order_shipped\",\n  \"params\": { \"order_id\": \"881\", \"eta\": \"2026-12-16\" },\n  \"channels\": [\"push\", \"email\"],        // optional: platform default for the category\n  \"priority\": \"transactional\",           // critical | transactional | bulk\n  \"send_at\": null,                        // optional schedule\n  \"expires_at\": \"2026-12-15T00:00:00Z\"    // do not send after this\n}\n\n202 Accepted\n{ \"notification_id\": \"ntf_01HX...\", \"status\": \"accepted\" }", caption: "202, not 200: accepted for delivery, not delivered. The idempotency key is derived from the business event, so a producer retry maps to the same notification." },
         { t: "list", ordered: false, items: [
           "**Idempotency.** `(producer, Idempotency-Key)` is unique. A repeat within the retention window returns the original `notification_id` with 202 and sends nothing new. A repeat with a *different body* returns 409.",
           "**Expiry** matters: a one-time code delivered 20 minutes late is useless and confusing. Every stage checks `expires_at`.",
@@ -48077,7 +48571,7 @@ SDH.addTopic({
           ["Expired", "`expires_at` passed while queued", "Drop and record EXPIRED. Never send a stale code."]
         ], caption: "Error classification drives everything." },
         { t: "h", text: "Delaying retries in a log-based queue" },
-        { t: "p", text: "Kafka has no per-message delay, and sleeping inside a consumer blocks its whole partition. Use **retry tiers**: separate topics such as retry-30s, retry-5m and retry-1h, whose consumers wait until each record's due time (records in one tier share a delay, so they are already in due order) and then republish to the lane. A queue service with native delayed delivery or a delay-capable broker also works. After the final tier, the task goes to a **dead-letter queue** with its error history; operators fix the cause and replay, which is safe because sending is deduplicated ([[dead-letter-backpressure]])." },
+        { t: "p", text: "Kafka has no per-message delay, and sleeping inside a consumer blocks its whole partition. Use **retry tiers**: separate topics such as retry-30s, retry-5m and retry-1h, whose consumers hold each record until its due time and then republish to the lane. Records in one tier share a delay, so they are roughly in due order. Wait by pausing the partition while still polling, not by sleeping, so the consumer is not evicted from its group. A queue service with native delayed delivery or a delay-capable broker also works. After the final tier, the task goes to a **dead-letter queue** with its error history; operators fix the cause and replay, which is safe because sending is deduplicated ([[dead-letter-backpressure]])." },
         { t: "viz", id: "retry-backoff", caption: "Compare immediate retries, exponential backoff and backoff with jitter after a provider blip. Jitter is what stops thousands of workers retrying in step." },
         { t: "p", text: "Retries need a **budget** as well as backoff: if a provider is failing 80% of calls, retrying each task five times multiplies load on a sick dependency. A circuit breaker that stops calling and a retry ratio cap (for example retries no more than 10% of traffic) keep recovery possible ([[retries-backoff-jitter]])." }
       ]
@@ -48282,9 +48776,21 @@ SDH.addTopic({
     { title: "Twilio: outbound message status callbacks", url: "https://www.twilio.com/docs/messaging/guides/outbound-message-status-in-status-callbacks", type: "docs", author: "Twilio", why: "A concrete example of asynchronous, out-of-order delivery status you have to model.", free: true },
     { title: "Amazon SES: monitoring your sending activity", url: "https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity.html", type: "docs", author: "AWS", why: "Bounce, complaint and delivery events, which drive suppression and sender reputation.", free: true },
     { title: "Transactional outbox pattern", url: "https://microservices.io/patterns/data/transactional-outbox.html", type: "article", author: "Chris Richardson", why: "The pattern that makes 'record and publish' reliable at the front door.", free: true },
-    { title: "Timeouts, retries, and backoff with jitter", url: "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/", type: "article", author: "Amazon Builders' Library", why: "Why retries can amplify an outage and how jitter and retry limits prevent it.", free: true }
+    { title: "Timeouts, retries, and backoff with jitter", url: "https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter", type: "article", author: "Amazon Builders' Library", why: "Why retries can amplify an outage and how jitter and retry limits prevent it.", free: true }
   ],
-  viz: ["retry-backoff", "consumer-lag-backpressure"]
+  viz: ["retry-backoff", "consumer-lag-backpressure"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Apple: Sending notification requests to APNs", url: "https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns", supports: "HTTP/2 requests, apns-collapse-id, 4 KB payload limit" },
+    { title: "Apple: Handling notification responses from APNs", url: "https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns", supports: "410 means the device token is no longer active" },
+    { title: "FCM: Error codes", url: "https://firebase.google.com/docs/reference/fcm/rest/v1/ErrorCode", supports: "UNREGISTERED for dead tokens and 429 QUOTA_EXCEEDED for throttling" },
+    { title: "FCM: Collapsible message types", url: "https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types", supports: "collapse_key lets a newer message replace an older one" },
+    { title: "FCM: Topic messaging", url: "https://firebase.google.com/docs/cloud-messaging/topic-messaging", supports: "One publish reaches all topic subscribers; optimised for throughput over latency" },
+    { title: "Twilio: Outbound message status in status callbacks", url: "https://www.twilio.com/docs/messaging/guides/outbound-message-status-in-status-callbacks", supports: "sent, failed, delivered and undelivered message statuses" },
+    { title: "Amazon SES: Monitoring your sending activity", url: "https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity.html", supports: "Bounce, complaint and delivery events; high rates jeopardise sending" },
+    { title: "microservices.io: Transactional outbox", url: "https://microservices.io/patterns/data/transactional-outbox.html", supports: "Recording and publishing atomically via an outbox relay" },
+    { title: "Apple: Mail Privacy Protection", url: "https://www.apple.com/legal/privacy/data/en/mail-privacy-protection/", supports: "Apple Mail downloads remote content in the background, so tracking pixels are a weak open signal" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-notification-system.js:', e); } })();
@@ -48420,14 +48926,14 @@ SDH.addTopic({
           ['counters:{post_id}', 'like_count, comment_count', 'hash of post_id', 'Updated by an event stream, read at hydration']
         ], caption: 'Entities and access patterns. The follow graph is stored twice on purpose.' },
         { t: 'h', text: 'Why these databases' },
-        { t: 'p', text: "The posts and follow tables have simple, key-based access patterns, enormous row counts, and no multi-row transactions. That favours a wide-column or key-value store with horizontal partitioning (Cassandra, DynamoDB, or sharded MySQL as Facebook and Instagram have historically used). A single-node relational database cannot hold the reverse follow table (billions of edges) and cannot serve 70k read QPS of hydration, so we would be sharding it anyway; see [[sql-vs-nosql]], [[nosql-types]] and [[db-selection-guide]]. For the graph at Facebook scale the real system is TAO, a sharded, cached graph store on top of MySQL, and it is worth naming in an interview." },
+        { t: 'p', text: "The posts and follow tables have simple, key-based access patterns, enormous row counts, and no multi-row transactions. That favours a wide-column or key-value store with horizontal partitioning (Cassandra, DynamoDB, or a sharded relational database, as Facebook did with MySQL and Instagram with PostgreSQL). A single-node relational database cannot hold the reverse follow table (billions of edges) and cannot serve 70k read QPS of hydration, so we would be sharding it anyway; see [[sql-vs-nosql]], [[nosql-types]] and [[db-selection-guide]]. For the graph at Facebook scale the real system is TAO, a sharded, cached graph store on top of MySQL, and it is worth naming in an interview." },
         { t: 'compare', title: 'Primary store for posts and follow edges', items: [
           { name: 'Sharded MySQL / Postgres', pros: ['Strong per-row ACID, secondary indexes, familiar operations', 'Proven at large scale with a cache in front (TAO-style)'], cons: ['Resharding and cross-shard queries are your problem', 'Reverse-follow scans for celebrities need careful partitioning'], useWhen: 'Team already operates it and needs rich queries over posts.' },
           { name: 'Wide-column (Cassandra / DynamoDB)', pros: ['Partition-key access with linear scale-out', 'Writes are cheap, multi-region replication is built in'], cons: ['No joins, query-per-table design (we denormalise twice for follows)', 'Large partitions for celebrities need bucketing'], useWhen: 'Access patterns are known and write throughput dominates. Our default.' },
           { name: 'Graph database', pros: ['Natural traversal queries (friends of friends)'], cons: ['Rarely scales horizontally to billions of edges at feed latencies', 'We only need one-hop edges, which a key-value layout already serves'], useWhen: 'Recommendation and multi-hop queries, not the feed itself.' }
         ] },
         { t: 'h', text: 'Why the follow graph is stored twice' },
-        { t: 'p', text: "Fan-out needs 'all followers of X' (scan by followee_id); pulling and unfollow cleanup need 'everyone X follows' (scan by follower_id). A single table can serve only one of those with a partition-key lookup, so we keep two denormalised tables and update both on follow and unfollow. The write is not atomic across two partitions; we make follow a small idempotent saga (write forward edge, write reverse edge, retry via a queue until both succeed) and treat a briefly missing reverse edge as eventual consistency. See [[saga-pattern]] and [[outbox-pattern]]." },
+        { t: 'p', text: "Fan-out needs 'all followers of X' (scan by followee_id); pulling and unfollow cleanup need 'everyone X follows' (scan by follower_id). A single table can serve only one of those with a partition-key lookup, so we keep two denormalised tables and update both on follow and unfollow. The write is not atomic across two partitions; we make follow a small idempotent saga (first record the intent on a durable queue, keyed by the follower and followee pair so follow and unfollow stay in order, then write both edges and retry until both succeed) and treat a briefly missing reverse edge as eventual consistency. See [[saga-pattern]] and [[outbox-pattern]]." },
         { t: 'h', text: 'Sharding keys and the hot-partition trap' },
         { t: 'list', ordered: false, items: [
           'posts: hash of post_id. Time-sortable ids would create a hot shard if we range-partitioned on them (all new writes hit one range), so hash the id for placement even though the id itself sorts by time. See [[sharding-partitioning]] and [[consistent-hashing]].',
@@ -48516,14 +49022,14 @@ SDH.addTopic({
           { from: 'fs', to: 'r', text: 'score top candidates (deadline 60 ms)' },
           { from: 'r', to: 'fs', text: 'ordered ids', dashed: true },
           { from: 'fs', to: 'ad', text: 'request ad candidates for slots 4, 9, 14 (deadline 50 ms)' },
-          { from: 'fs', to: 'c', text: '20 items + next_cursor (session id, offset 20)', dashed: true }
+          { from: 'fs', to: 'c', text: '20 items + next_cursor (session id, organic offset)', dashed: true }
         ] },
         { t: 'steps', title: 'Narration of the read path', items: [
           { title: 'Candidate ids', text: 'One ZREVRANGE returns up to 400 precomputed ids from the user feed. This is the pushed part: posts from ordinary authors.' },
           { title: 'Merge celebrity posts (pull)', text: "The feed service knows which of the user's followees are above the threshold (a small, heavily cached list, usually fewer than 30). It fetches each celebrity's latest posts from an author timeline cache and merges them by id (time). The pulled part costs about 30 cache reads, not 200 database reads." },
           { title: 'Hydrate', text: 'Ids are not posts. A batched multi-get against the post cache returns text, media references, author profile and counters; misses fall through to the sharded store ([[cache-strategies]] cache-aside). Deleted or blocked posts are filtered here, which is also how deletion works without touching every feed.' },
           { title: 'Rank', text: 'The ranker scores candidates (deep dive 2) with a hard deadline. If it times out, we fall back to reverse-chronological order, so the user still gets a page.' },
-          { title: 'Inject ads and paginate', text: 'Sponsored items fill fixed slots after ranking, with their own deadline. The service stores the ordered organic id list under a session id for 10 minutes and returns page 1 with a cursor pointing at offset 20.' }
+          { title: 'Inject ads and paginate', text: 'Sponsored items fill fixed slots after ranking, with their own deadline. The service stores the ordered organic id list under a session id for 10 minutes and returns page 1. The cursor offset counts organic ids only, so if 3 ads filled a 20-item page the next offset is 17.' }
         ] },
         { t: 'callout', kind: 'tip', title: 'Read-your-own-write', text: "A user who just posted expects to see the post at the top of their own feed instantly, even though fan-out is asynchronous and the author is not a follower of themselves. The feed service always merges the author's own latest posts at read time (the same cheap pull used for celebrities). See [[replication-lag-patterns]]." }
       ]
@@ -48548,7 +49054,7 @@ SDH.addTopic({
         { t: 'h', text: 'Feed storage: list or sorted set?' },
         { t: 'compare', title: 'Redis structure for a per-user feed', items: [
           { name: 'List (LPUSH, LTRIM, LRANGE)', pros: ['Smallest memory, O(1) push at the head', 'Trivial to reason about'], cons: ['Not idempotent: a retried fan-out inserts duplicates', 'Removing a deleted post is LREM, which scans the whole list', 'Cursor by id needs a scan; only offset paging is natural'], useWhen: 'Strictly append-only, chronological, at-most-once insert.' },
-          { name: 'Sorted set (ZADD, ZREVRANGEBYSCORE, ZREMRANGEBYRANK)', pros: ['Idempotent insert: same member twice is one entry', 'Cursor paging by score is native and stable under inserts', 'ZREM removes one post in O(log N); ZREMRANGEBYRANK caps size', 'Score can be a creation time or an upstream relevance hint (not a 64-bit id, which a double cannot hold exactly)'], cons: ['About 2-3x the memory of a list (skiplist plus hash)', 'Slightly slower inserts'], useWhen: 'Our choice. At-least-once delivery makes idempotency worth the memory.' },
+          { name: 'Sorted set (ZADD, ZREVRANGEBYSCORE, ZREMRANGEBYRANK)', pros: ['Idempotent insert: same member twice is one entry', 'Cursor paging by score is native and stable under inserts', 'ZREM removes one post in O(log N); ZREMRANGEBYRANK caps size', 'Score can be a creation time or an upstream relevance hint (not a 64-bit id, which a double cannot hold exactly)'], cons: ['Noticeably more memory than a list (skiplist plus hash)', 'Slightly slower inserts'], useWhen: 'Our choice. At-least-once delivery makes idempotency worth the memory.' },
           { name: 'Custom compact blob of ids', pros: ['Around 8 bytes per entry, 10x less memory', 'Delta-encoded ids compress further'], cons: ['Read-modify-write needs care; no atomic server-side ops', 'You are now building a data structure server'], useWhen: 'Memory cost has become the dominant bill; a later optimisation.' }
         ] },
         { t: 'code', lang: 'text', code: "# fan-out worker, per follower shard, pipelined\n# add only if the key already exists (small Lua: EXISTS then ZADD); a ZADD that creates\n# the key leaves a one-post feed that looks complete and is never rebuilt\nZADD feed:u_99  1792055642000  1823746519283712000         # score = created ms, member = post id\n# Do not use the 64-bit id as the score: scores are doubles, exact only up to 2^53.\nZREMRANGEBYRANK feed:u_99 0 -501                              # keep newest 500\n\n# read, first page candidates (refresh the TTL here, not on fan-out)\nEXPIRE feed:u_99 604800                                        # drop if not read for 7 days\nZREVRANGE feed:u_99 0 399\n\n# read, chronological cursor page: derive the ms score from the last id seen,\n# read inclusively and drop entries already returned that share that millisecond\nZREVRANGEBYSCORE feed:u_99 1792055642000 -inf LIMIT 0 25", caption: 'Core Redis commands. See [[distributed-cache]] for clustering and persistence options.' },
@@ -48576,7 +49082,7 @@ SDH.addTopic({
         { t: 'p', text: "Ads are not in the feed store. After ranking, the feed service asks the ads service for candidates for specific slots (for example positions 4, 9 and 14 on a page). The ads service runs its own auction and targeting with a strict deadline; if it misses the deadline the page ships with no ad in that slot. Sponsored items carry an impression token so the click and view events can be attributed later (see [[cs-ad-click-aggregator]]). Slots are defined by position in the final list, so the cursor stays stable: the session list holds only organic ids and the ad slots are filled on each page request relative to the offset." },
         { t: 'h', text: 'Cold start and cache warm-up' },
         { t: 'list', ordered: false, items: [
-          'New user or user returning after a long absence: no feed exists. Build it by pull (followed authors, latest 5 each), write the result into the feed store, and serve. Rate limit rebuilds per shard so a Redis restart cannot send a thundering herd to the posts store.',
+          'New user or user returning after a long absence: no feed exists. Build it by pull (followed authors, latest 5 each), write the result into the feed store, and serve. Create the key (with a placeholder) before pulling, so posts fanned out during the rebuild are added rather than skipped by the only-if-exists check. Rate limit rebuilds per shard so a Redis restart cannot send a thundering herd to the posts store.',
           'New Redis shard or restart without persistence: warm lazily on demand, and eagerly for the most active users first by replaying recent PostCreated events from the log for the last few hours.',
           'Pre-warm on login: when the app foregrounds, a lightweight call can rebuild a stale feed before the user scrolls.',
           'Post cache: warm by writing a post into the cache when it is created (write-through for new posts), since fresh posts are the ones read most.'
@@ -48753,12 +49259,22 @@ SDH.addTopic({
   ],
   resources: [
     { title: 'TAO: Facebook distributed data store for the social graph', url: 'https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf', type: 'paper', author: 'Bronson et al., USENIX ATC 2013', why: 'How a very large social graph is served from sharded MySQL with a geographically distributed cache in front.', free: true },
-    { title: 'Timelines at Scale (Twitter)', url: 'https://www.infoq.com/presentations/Twitter-Timeline-Scalability/', type: 'video', author: 'Raffi Krikorian', why: 'The classic talk on push versus pull timelines and why Twitter moved to precomputed timelines with exceptions for large accounts.', free: true },
+    { title: 'Timelines at Scale (Twitter)', url: 'https://www.infoq.com/presentations/Twitter-Timeline-Scalability/', type: 'video', author: 'Raffi Krikorian', why: 'A well-known talk on how Twitter served timelines at scale; watch for the push versus pull trade-off.', free: true },
     { title: 'Redis sorted sets', url: 'https://redis.io/docs/latest/develop/data-types/sorted-sets/', type: 'docs', author: 'Redis', why: 'The data structure behind capped, idempotent, cursor-friendly feed lists, with command complexities.', free: true },
     { title: 'High Scalability', url: 'https://highscalability.com/', type: 'article', author: 'Todd Hoff', why: 'A long archive of architecture write-ups, including several on feed and timeline systems.', free: true },
-    { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', type: 'book', author: 'Martin Kleppmann', why: 'Chapter 1 uses the Twitter timeline to explain load parameters and the fan-out trade-off.', free: false }
+    { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', type: 'book', author: 'Martin Kleppmann', why: 'The opening chapters use a social home timeline to explain load and the fan-out trade-off.', free: false }
   ],
-  viz: ['feed-fanout', 'estimation-calculator', 'consistent-hashing']
+  viz: ['feed-fanout', 'estimation-calculator', 'consistent-hashing'],
+  checked: '2026-12-13',
+  sources: [
+    { title: "TAO: Facebook's Distributed Data Store for the Social Graph", url: "https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf", supports: "Facebook serves the social graph through TAO with MySQL as persistent storage" },
+    { title: "Sharding @ Instagram (SFPUG, 2012)", url: "https://media.postgresql.org/sfpug/instagram_sfpug.pdf", supports: "Instagram horizontally sharded PostgreSQL" },
+    { title: "Redis: ZADD", url: "https://redis.io/docs/latest/commands/zadd/", supports: "Re-adding a member only updates its score; scores are doubles, exact up to 2^53" },
+    { title: "Redis: ZREMRANGEBYRANK", url: "https://redis.io/docs/latest/commands/zremrangebyrank/", supports: "Trimming a sorted set by rank to cap a feed" },
+    { title: "Redis: LREM", url: "https://redis.io/docs/latest/commands/lrem/", supports: "Removing from a list costs time proportional to its length" },
+    { title: "Twitter: the-algorithm repository", url: "https://raw.githubusercontent.com/twitter/the-algorithm/main/README.md", supports: "A production feed uses candidate sources followed by light and heavy rankers" },
+    { title: "Twitter: Home Mixer README", url: "https://raw.githubusercontent.com/twitter/the-algorithm/main/home-mixer/README.md", supports: "Stages: candidate generation, feature hydration, ML scoring, filters such as author diversity, mixing" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-news-feed.js:', e); } })();
@@ -48836,7 +49352,7 @@ SDH.addTopic({
           { label: 'Average timeline read QPS', expr: '3.75e9 / 86,400', result: '~43,400 /s' },
           { label: 'Peak timeline read QPS (3x)', expr: '43.4k x 3', result: '~130,000 /s' },
           { label: 'Read : write ratio', expr: '3.75e9 / 1.25e8', result: '30 : 1' },
-          { label: 'Fan-out inserts per day (mean 150 non-celebrity followers)', expr: '1.25e8 x 150', result: '1.875e10 /day' },
+          { label: 'Fan-out inserts per day (assume 150 per tweet after skipping celebrities and inactive followers)', expr: '1.25e8 x 150', result: '1.875e10 /day' },
           { label: 'Average fan-out insert rate', expr: '1.875e10 / 86,400', result: '~217,000 /s' },
           { label: 'Peak fan-out insert rate (5x)', expr: '217k x 5', result: '~1.09M /s' },
           { label: 'Tweet storage per day (1 KB per tweet row with metadata)', expr: '1.25e8 x 1 KB', result: '125 GB /day' },
@@ -48891,7 +49407,7 @@ SDH.addTopic({
         { t: 'h', text: 'Why these databases' },
         { t: 'p', text: "Tweets, edges and likes are enormous, append-mostly, key-addressed collections without multi-row transactions. A partitioned wide-column or key-value store (Cassandra, DynamoDB) or sharded MySQL with a cache layer fits; a monolithic relational database cannot hold hundreds of billions of edge and like rows. We do not need joins because we denormalise by access pattern, which is the standard NoSQL modelling discipline: one table per query. See [[nosql-types]], [[sql-vs-nosql]], [[db-selection-guide]]." },
         { t: 'compare', title: 'Social graph storage', items: [
-          { name: 'Sharded adjacency lists in a key-value or SQL store (edge tables)', pros: ['One-hop queries (followers, following, is-following) are cheap partition scans', 'Scales by hash on user id; can be served from cache', 'Matches what Twitter historically did (FlockDB on sharded MySQL) and what Facebook does with TAO'], cons: ['Multi-hop queries (friends of friends) are expensive', 'Two copies of every edge to serve both directions'], useWhen: 'Fan-out, follow checks, counts. Our choice.' },
+          { name: 'Sharded adjacency lists in a key-value or SQL store (edge tables)', pros: ['One-hop queries (followers, following, is-following) are cheap partition scans', 'Scales by hash on user id; can be served from cache', 'Twitter built FlockDB, a sharded adjacency-list store, for its follow graph, and Facebook serves its social graph from TAO'], cons: ['Multi-hop queries (friends of friends) are expensive', 'Two copies of every edge to serve both directions'], useWhen: 'Fan-out, follow checks, counts. Our choice.' },
           { name: 'Graph database (Neo4j-style)', pros: ['Expressive multi-hop traversals'], cons: ['Hard to shard to billions of edges at low latency', 'We never need deep traversals on the request path'], useWhen: 'Offline recommendation analytics, not the serving path.' },
           { name: 'In-memory graph service', pros: ['Microsecond intersection of follower sets, great for recommendations'], cons: ['Memory-bound; needs durability from elsewhere'], useWhen: 'A derived serving layer on top of the edge tables.' }
         ] },
@@ -48955,7 +49471,7 @@ SDH.addTopic({
           { from: 'ts', to: 'c', text: '201 with id', dashed: true },
           { from: 'bus', to: 'fw', text: 'deliver event (partition by author)' },
           { from: 'fw', to: 'fw', text: 'author is_high_fanout? if yes stop (readers pull)' },
-          { from: 'fw', to: 'tl', text: 'pipelined ZADD tweet_id into follower timelines, cap 800', note: 'score by timestamp: a 64-bit id does not fit a double exactly' }
+          { from: 'fw', to: 'tl', text: 'pipelined ZADD tweet_id into follower timelines, cap 800', note: 'score = the millisecond timestamp in the id (a 64-bit id does not fit a double exactly); equal scores order by member' }
         ] },
         { t: 'steps', title: 'Narration', items: [
           { title: 'Id first', text: 'The tweet service mints a 64-bit Snowflake id in-process (deep dive 1). The id gives time ordering, uniqueness across shards and a stable pagination bookmark with no coordination service on the hot path.' },
@@ -48976,7 +49492,7 @@ SDH.addTopic({
           { from: 'tls', to: 'tc', text: 'multi-get 20 tweets + authors + counters' },
           { from: 'tls', to: 'c', text: 'page + next token (last id)', dashed: true }
         ] },
-        { t: 'callout', kind: 'note', title: 'Replies and conversations', text: "A reply is a tweet with reply_to set. Timelines show a reply only if the reader follows both the replier and the original author (or it is a self-reply thread); this filter is applied at read time. Storing the conversation tree is a separate index keyed by conversation_id, a root tweet id, so that opening a tweet is one partition read." }
+        { t: 'callout', kind: 'note', title: 'Replies and conversations', text: "A reply is a tweet with reply_to set. In our design, timelines show a reply only if the reader follows both the replier and the original author (or it is a self-reply thread); this filter is applied at read time. Storing the conversation tree is a separate index keyed by conversation_id, a root tweet id, so that opening a tweet is one partition read." }
       ]
     },
     {
@@ -49031,7 +49547,7 @@ SDH.addTopic({
           ['Exact hash map per window', 'O(distinct terms) and unbounded with spam', 'None', 'Fine until distinct terms explode; attackers can inflate it.'],
           ['Count-min sketch + heap', 'Fixed (about 21 MB per bucket in our sizing)', 'Overcount only, bounded by epsilon x N', 'Our choice for long-tail term counting.'],
           ['Space-Saving / Misra-Gries (heavy hitters)', 'O(K)', 'Bounded overcount for the top K', 'Great for pure top-K; no arbitrary term queries.'],
-          ['HyperLogLog per term', 'Small', 'About 1-2%', 'Counts distinct users, useful to defeat one bot repeating a tag; combine with CMS.']
+          ['HyperLogLog per term', 'Small', 'About 1% (Redis states 0.81% standard error)', 'Counts distinct users, useful to defeat one bot repeating a tag; combine with CMS.']
         ] },
         { t: 'callout', kind: 'sde2', text: "Mention anti-gaming. Counting tweets lets one account trend a hashtag; count distinct authors (HyperLogLog per term per window) or cap contributions per user per window. State it unprompted." },
         { t: 'h', text: 'Search: the other consumer of the stream' },
@@ -49047,7 +49563,7 @@ SDH.addTopic({
       title: 'Deep dive 3: notifications and the social graph under mutation',
       blocks: [
         { t: 'h', text: 'Notifications' },
-        { t: 'p', text: "Mentions, replies, likes, retweets and follows generate notifications. We treat them as another consumer of the event stream feeding the pipeline in [[cs-notification-system]]: the event is mapped to recipients (a mention has up to 50 recipients; a like has exactly one: the tweet author), run through user preferences and a rate limiter, written to the recipient's notification inbox (a per-user partition, newest first), and optionally pushed via APNs or FCM." },
+        { t: 'p', text: "Mentions, replies, likes, retweets and follows generate notifications. We treat them as another consumer of the event stream feeding the pipeline in [[cs-notification-system]]: the event is mapped to recipients (a mention has at most 50 recipients, a cap we choose; a like has exactly one: the tweet author), run through user preferences and a rate limiter, written to the recipient's notification inbox (a per-user partition, newest first), and optionally pushed via APNs or FCM." },
         { t: 'list', ordered: false, items: [
           "**Aggregation**: a viral tweet getting 50,000 likes must not send 50,000 pushes. Aggregate in a short window per (recipient, tweet, type) and deliver one notification, 'Asha and 49,999 others liked your tweet'. Aggregation is a stateful stream operation keyed by recipient.",
           '**Priority**: mentions and replies are pushed; likes are inbox-only unless the user opted in. Quiet hours and mute lists apply.',
@@ -49059,7 +49575,8 @@ SDH.addTopic({
           { title: 'Write the forward edge', text: 'The follows row (follower_id, followee_id) is the source of truth for the follower. It is written with a conditional insert so a double tap is a no-op.' },
           { title: 'Emit FollowCreated', text: 'Published from the follows table change stream (or an outbox on SQL shards), never as a second write that a crash could skip. Consumers: the reverse-edge writer, the counter updater, the timeline backfiller, the notification service.' },
           { title: 'Reverse edge and counters', text: 'The reverse edge is written idempotently. Counters are updated by an aggregator and reconciled nightly against edge counts.' },
-          { title: 'Backfill', text: 'Insert the followee latest 20 tweets into the follower home timeline so the new follow feels instant.' }
+          { title: 'Backfill', text: 'Insert the followee latest 20 tweets into the follower home timeline so the new follow feels instant.' },
+          { title: 'Unfollow', text: 'Delete the forward edge and emit FollowDeleted. Consumers apply follow and unfollow for one pair in order (partition the stream by the pair, or carry a version) so a delayed follow cannot resurrect the edge. Timeline reads filter out authors the reader no longer follows while old entries age out.' }
         ] },
         { t: 'p', text: "Protected accounts add an approval state (pending follow request) that must be honoured by every consumer, including search and trends, which is a good example of why deletion and visibility changes need their own events. Blocks need the strongest guarantee, since a leak is a safety problem: enforce them at read time and again in hydration, never only in derived lists." },
         { t: 'h', text: 'Graph partitions and the hot follower list' },
@@ -49112,7 +49629,7 @@ SDH.addTopic({
           ['Counters', 'Sharded, batched, approximate', 'Row-level locks on a single counter row', 'Hot tweets would serialise on one lock.'],
           ['Event spine', 'Log with independent consumers', 'Tweet service calling each downstream directly', 'Tight coupling: one slow consumer slows posting; adding a consumer needs a code change in the producer.']
         ], caption: 'Alternatives and reasons.' },
-        { t: 'p', text: "One deeper alternative: a **fully ranked, pull-based For You timeline** built from candidate sources (in-network from the follow graph, out-of-network from embeddings), which is how the modern product works. It moves the weight from storage and fan-out to retrieval and ranking infrastructure. The design here is the in-network core, and the ranking funnel from [[cs-news-feed]] sits on top of it." }
+        { t: 'p', text: "One deeper alternative: a **fully ranked, pull-based For You timeline** built from candidate sources (in-network from the follow graph, out-of-network from embeddings), which is the shape Twitter described when it open sourced its For You pipeline in 2023. It moves the weight from storage and fan-out to retrieval and ranking infrastructure. The design here is the in-network core, and the ranking funnel from [[cs-news-feed]] sits on top of it." }
       ]
     },
     {
@@ -49231,9 +49748,20 @@ SDH.addTopic({
     { title: 'Timelines at Scale', url: 'https://www.infoq.com/presentations/Twitter-Timeline-Scalability/', type: 'video', author: 'Raffi Krikorian', why: 'Push versus pull timelines, Redis timeline caches and the celebrity exception, from the engineer who ran the platform.', free: true },
     { title: 'Count-min sketch', url: 'https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch', type: 'article', author: 'Wikipedia', why: 'Definition, error bounds and the update/estimate algorithm used for streaming top-K.', free: true },
     { title: 'TAO: Facebook distributed data store for the social graph', url: 'https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf', type: 'paper', author: 'Bronson et al.', why: 'A production approach to storing and caching a huge social graph, comparable to the follow graph here.', free: true },
-    { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', type: 'book', author: 'Martin Kleppmann', why: 'Chapter 1 on describing load with the Twitter timeline example; chapter 11 on stream processing.', free: false }
+    { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', type: 'book', author: 'Martin Kleppmann', why: 'The Twitter timeline example of describing load, and the stream processing chapter.', free: false }
   ],
-  viz: ['snowflake-id', 'feed-fanout']
+  viz: ['snowflake-id', 'feed-fanout'],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Twitter Snowflake (2010 source, IdWorker.scala)", url: "https://github.com/twitter-archive/snowflake/blob/snowflake-2010/src/main/scala/com/twitter/service/snowflake/IdWorker.scala", supports: "Custom epoch 1288834974657, 5 datacenter + 5 worker bits, 12 sequence bits, rejects a backwards clock" },
+    { title: "X developer docs: X IDs", url: "https://docs.x.com/fundamentals/x-ids", supports: "Ids are 64-bit Snowflake values that lose precision in JavaScript, so use strings" },
+    { title: "Redis ZADD", url: "https://redis.io/docs/latest/commands/zadd/", supports: "Scores are doubles, exact only to 2^53; equal scores order lexicographically" },
+    { title: "Earlybird: Real-Time Search at Twitter (Busch et al., ICDE 2012)", url: "https://cs.uwaterloo.ca/~jimmylin/publications/Busch_etal_ICDE2012.pdf", supports: "In-memory real-time index, tweets hash partitioned across servers, usually searchable within 10 seconds" },
+    { title: "FlockDB README", url: "https://github.com/twitter-archive/flockdb", supports: "Twitter's sharded adjacency-list store for the follow graph, no multi-hop queries" },
+    { title: "An improved data stream summary: the count-min sketch (Cormode and Muthukrishnan)", url: "https://dsf.berkeley.edu/cs286/papers/countmin-latin2004.pdf", supports: "Width e/epsilon, depth ln(1/delta), estimate never below the true count and error bounded by epsilon times the total" },
+    { title: "Redis HyperLogLog", url: "https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/", supports: "Distinct counting with 0.81% standard error" },
+    { title: "twitter/the-algorithm", url: "https://github.com/twitter/the-algorithm", supports: "For You candidates come from both followed and unfollowed accounts" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-twitter.js:', e); } })();
@@ -49291,7 +49819,7 @@ SDH.addTopic({
         { t: 'h', text: 'Clarifying questions' },
         { t: 'list', ordered: false, items: [
           'How big can a group be and how many groups does a user join? (Assume 1,000 members, with most groups under 50.)',
-          'How long does the server keep a message after delivery? (WhatsApp-style: delete after delivery. Messenger-style: keep forever. We keep ciphertext history so that existing devices can fill gaps; the estimate assumes it is retained.)',
+          'How long does the server keep a message after delivery? (WhatsApp-style: delete after delivery. Telegram cloud-chat style: keep history on the server. We keep ciphertext history so that existing devices can fill gaps; the estimate assumes it is retained. The WhatsApp privacy policy says delivered messages are deleted from its servers and undelivered ones are held for up to 30 days.)',
           'Is E2EE required? Does it change multi-device and backup? (Yes, it forces per-device ciphertexts.)',
           'Are read receipts and last-seen optional per user? (Yes.)',
           'Latency target and geographic distribution of users?'
@@ -49361,9 +49889,9 @@ SDH.addTopic({
           ['presence (Redis)', 'user_id -> last_seen_ts (and online flag by registry)', 'Ephemeral; losing it is harmless.']
         ], caption: 'Storage layout.' },
         { t: 'h', text: 'Why a wide-column store for messages' },
-        { t: 'p', text: "The message workload is an append-heavy time series per conversation: write one record, read the newest N, page backwards. There are no joins or multi-row transactions on the hot path. That is exactly the shape of Cassandra, HBase, ScyllaDB or DynamoDB: a LSM-tree store ([[b-tree-vs-lsm]]) where writes are sequential and cheap, data for one partition is stored contiguously and sorted by the clustering key, and replication and scaling are built in. Discord has publicly described moving its message store to Cassandra and then a Cassandra-compatible engine using a similar (channel, bucket) partitioning with time-based buckets, and WhatsApp originally used Erlang and Mnesia and later other stores; the exact products matter less than the access pattern." },
+        { t: 'p', text: "The message workload is an append-heavy time series per conversation: write one record, read the newest N, page backwards. There are no joins or multi-row transactions on the hot path. That is exactly the shape of Cassandra, HBase or ScyllaDB: an LSM-tree store ([[b-tree-vs-lsm]]) where writes are sequential and cheap, data for one partition is stored contiguously and sorted by the clustering key, and replication and scaling are built in. Discord has publicly described moving its message store to Cassandra and then a Cassandra-compatible engine using a similar (channel, bucket) partitioning with time-based buckets; the exact products matter less than the access pattern." },
         { t: 'compare', title: 'Message store options', items: [
-          { name: 'Wide-column (Cassandra, ScyllaDB, HBase)', pros: ['Write throughput and linear scale-out', 'Contiguous sorted partitions: latest-N is one sequential read', 'Multi-region replication and tunable consistency ([[quorums]])'], cons: ['No cross-partition transactions or secondary indexes (search needs a separate system)', 'Hot partitions for very active conversations; compaction tuning'], useWhen: 'Our default for message history.' },
+          { name: 'Wide-column (Cassandra, ScyllaDB, HBase)', pros: ['Write throughput and linear scale-out', 'Contiguous sorted partitions: latest-N is one sequential read', 'Multi-region replication and tunable consistency ([[quorums]])'], cons: ['Cross-partition transactions and secondary-index queries are limited or costly (search needs a separate system)', 'Hot partitions for very active conversations; compaction tuning'], useWhen: 'Our default for message history.' },
           { name: 'Sharded relational (MySQL, Postgres)', pros: ['Familiar, transactions, rich queries'], cons: ['Manual sharding and resharding; write amplification of B-trees at 700k writes/s', 'Operational burden at petabyte scale'], useWhen: 'Smaller products.' },
           { name: 'Key-value (DynamoDB, Redis)', pros: ['DynamoDB gives managed partitioned storage'], cons: ['Redis is memory-priced and not meant for multi-year history', 'Item size and hot partition throttling in DynamoDB need design'], useWhen: 'Mailbox and registry in Redis; history in a durable store.' }
         ] },
@@ -49377,7 +49905,7 @@ SDH.addTopic({
       title: 'High-level design',
       blocks: [
         { t: 'h', text: 'Step 1: the naive version and why it fails' },
-        { t: 'p', text: "Naive: clients poll an HTTP endpoint every few seconds for new messages. With 200M concurrent users polling every 5 seconds that is 40 million requests per second, nearly all returning nothing, and latency averages 2.5 seconds. Long polling reduces empty responses but still creates a new request per message. We want the server to push, which needs a persistent connection (WebSocket, or a compact protocol such as MQTT, which Facebook Messenger has used on mobile; WhatsApp built on a customised XMPP). See [[realtime-comms]]." },
+        { t: 'p', text: "Naive: clients poll an HTTP endpoint every few seconds for new messages. With 200M concurrent users polling every 5 seconds that is 40 million requests per second, nearly all returning nothing, and latency averages 2.5 seconds. Long polling reduces empty responses but still creates a new request per message. We want the server to push, which needs a persistent connection (WebSocket, or a compact protocol such as MQTT, which Facebook described using for its Messenger mobile app in 2011). See [[realtime-comms]]." },
         { t: 'h', text: 'Step 2: gateways, a registry and a chat service' },
         { t: 'p', text: "Split the system into a **stateful edge** and a **stateless core**. Gateway servers do nothing but terminate TLS, authenticate, hold the socket, frame and unframe messages, and forward to and from internal services. The chat service holds business logic (sequencing, persistence, routing, group fan-out) and can scale horizontally behind internal load balancing. A connection registry answers: which gateway holds device D right now?" },
         { t: 'diagram', caption: 'Chat architecture: stateful gateways at the edge, a sequencing chat service in the core, a mailbox and push path for offline devices.', dir: 'LR',
@@ -49510,9 +50038,9 @@ SDH.addTopic({
           'Heartbeats are absorbed by the gateway (6.7M per second fleet-wide never leaves gateway memory). A user is considered offline after a grace period (for example 30-60 seconds) so flaky radios do not flap the status.'
         ] },
         { t: 'h', text: 'Multi-device' },
-        { t: 'p', text: "Each device has its own identity key, its own connection, its own mailbox and its own sync cursor. When Alice sends a message, the server delivers it to all of Bob's devices and also to Alice's other devices, so her laptop shows what she typed on her phone. Under E2EE this means the sender encrypts a separate ciphertext for each recipient device (the 'to_devices' array in the API above); the server routes each. A new linked device has no history: it is bootstrapped either by an encrypted history transfer from the primary device, or starts empty and sees only new messages, which is what privacy-focused messengers do. Server-side history without E2EE (Messenger, Telegram cloud chats) makes sync trivial: the device just reads the conversation log. Note what pairwise encryption does to storage: a direct message has a different ciphertext for every device, so either the message row holds a small map from device_id to ciphertext or each mailbox entry carries its own ciphertext instead of a bare pointer. Sender keys give groups a single ciphertext. The 200 B per message in the estimate is per stored copy, so budget a few times that for direct messages, and remember that a newly linked device cannot decrypt ciphertext that was never encrypted to it." },
+        { t: 'p', text: "Each device has its own identity key, its own connection, its own mailbox and its own sync cursor. When Alice sends a message, the server delivers it to all of Bob's devices and also to Alice's other devices, so her laptop shows what she typed on her phone. Under E2EE this means the sender encrypts a separate ciphertext for each recipient device (the 'to_devices' array in the API above); the server routes each. A new linked device has no history: it is bootstrapped either by an encrypted history transfer from the primary device, or starts empty and sees only new messages, which is what privacy-focused messengers do. Server-side history without E2EE (Telegram cloud chats, for example) makes sync trivial: the device just reads the conversation log. Note what pairwise encryption does to storage: a direct message has a different ciphertext for every device, so either the message row holds a small map from device_id to ciphertext or each mailbox entry carries its own ciphertext instead of a bare pointer. Sender keys give groups a single ciphertext. The 200 B per message in the estimate is per stored copy, so budget a few times that for direct messages, and remember that a newly linked device cannot decrypt ciphertext that was never encrypted to it." },
         { t: 'h', text: 'End-to-end encryption, conceptually' },
-        { t: 'p', text: "Each device generates a long-term identity key pair, a signed prekey and a batch of one-time prekeys and uploads the public halves to a key server. To message someone for the first time, Alice fetches Bob's prekey bundle and runs an authenticated key agreement (X3DH in the Signal protocol) to derive a shared secret without Bob being online. From then on a 'double ratchet' derives a fresh key for every message, giving forward secrecy (a stolen key does not decrypt past messages) and post-compromise recovery. Groups use sender keys: each member distributes a symmetric chain key to others once and encrypts each group message once, instead of once per recipient. Users verify each other by comparing safety numbers or QR codes, which defends against a malicious key server." },
+        { t: 'p', text: "Each device generates a long-term identity key pair, a signed prekey and a batch of one-time prekeys and uploads the public halves to a key server. To message someone for the first time, Alice fetches Bob's prekey bundle and runs an authenticated key agreement (X3DH in the Signal protocol, since extended as PQXDH to add post-quantum protection) to derive a shared secret without Bob being online. From then on a 'double ratchet' derives a fresh key for every message, giving forward secrecy (a stolen key does not decrypt past messages) and post-compromise recovery. Groups use sender keys: each member distributes a symmetric chain key to others once and encrypts each group message once, instead of once per recipient. Users verify each other by comparing safety numbers or QR codes, which defends against a malicious key server." },
         { t: 'list', ordered: false, items: [
           'What the server sees: sender, recipient, size, timing and (in some designs) a sealed-sender envelope hiding the sender. What it cannot see: content, media, and group message text.',
           'Costs: no server-side search of content, no server-side spam classification of text, history on a lost phone requires encrypted backup, and abuse reporting must be client-driven (the reporter forwards the evidence).',
@@ -49682,7 +50210,19 @@ SDH.addTopic({
     { title: 'The Double Ratchet Algorithm', url: 'https://signal.org/docs/specifications/doubleratchet/', type: 'docs', author: 'Signal', why: 'The specification behind forward secrecy and post-compromise security in E2EE messengers.', free: true },
     { title: 'The WebSocket Protocol (RFC 6455)', url: 'https://www.rfc-editor.org/rfc/rfc6455', type: 'docs', author: 'IETF', why: 'Handshake, framing, ping/pong and close semantics you rely on for gateways.', free: true }
   ],
-  viz: ['estimation-calculator']
+  viz: ['estimation-calculator'],
+  checked: "2026-12-13",
+  sources: [
+    { title: "WhatsApp Privacy Policy", url: "https://www.whatsapp.com/legal/privacy-policy", supports: "Delivered messages are deleted from servers; undelivered ones kept up to 30 days" },
+    { title: "Meta Engineering: How WhatsApp enables multi-device capability", url: "https://engineering.fb.com/2021/07/14/security/whatsapp-multi-device/", supports: "Per-device identity keys, client fan-out, Sender Keys for groups, history transfer to new devices" },
+    { title: "How Discord Stores Trillions of Messages", url: "https://discord.com/blog/how-discord-stores-trillions-of-messages", supports: "Move from Cassandra to ScyllaDB; partitioning by channel and time bucket" },
+    { title: "WhatsApp blog: 1 million is so 2011", url: "https://blog.whatsapp.com/1-million-is-so-2011", supports: "Erlang on FreeBSD with over 2 million TCP connections on one server" },
+    { title: "Facebook Engineering: Building Facebook Messenger", url: "https://engineering.fb.com/2011/08/12/android/building-facebook-messenger/", supports: "Messenger used MQTT for its mobile connection" },
+    { title: "Apache Cassandra: CQL data manipulation", url: "https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html", supports: "IF NOT EXISTS uses Paxos at a real cost; per-write timestamps" },
+    { title: "Signal: The Double Ratchet Algorithm", url: "https://signal.org/docs/specifications/doubleratchet/", supports: "Per-message keys, forward secrecy and break-in recovery" },
+    { title: "Signal: The PQXDH Key Agreement Protocol", url: "https://signal.org/docs/specifications/pqxdh/", supports: "PQXDH extends X3DH with a post-quantum step" },
+    { title: "Telegram FAQ", url: "https://telegram.org/faq", supports: "Cloud chats keep server-side history synced across devices and are not end-to-end encrypted" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-chat-system.js:', e); } })();
@@ -50729,7 +51269,7 @@ SDH.addTopic({
           { name: 'Content-defined chunking (CDC)', pros: ['Boundaries are chosen by content (a rolling hash hits a pattern), so an insertion changes only the chunk it lands in and the neighbours stay identical', 'Better dedup across versions and across similar files'], cons: ['More CPU on the client (rolling hash over every byte)', 'Variable sizes need min/max bounds and a variable-size index'], useWhen: 'Documents and archives edited by insertion. See FastCDC in the resources.' },
           { name: 'Rolling-hash binary delta (rsync-style)', pros: ['Can shrink an update to a few KB inside one block'], cons: ['Needs the server (or a stored signature) to compute a delta against the old version', 'Complex; interacts poorly with content-addressed immutable blocks'], useWhen: 'Optional second layer for large block-aligned files.' }
         ] },
-        { t: 'callout', kind: 'tip', text: "Worked example: a 100 MB document, average chunk 4 MB (25 chunks). Insert 100 bytes at the very start. Fixed chunking: every chunk boundary moves by 100 bytes, all 25 hashes change, and the client uploads 100 MB. Content-defined chunking: the rolling hash cuts at the same content patterns as before, so only the first chunk (about 4 MB) changes and the other 24 hashes are identical. That is a 25x saving, and it is the reason CDC exists." }
+        { t: 'callout', kind: 'tip', text: "Worked example: a 100 MB document, average chunk 4 MB (25 chunks). Insert 100 bytes at the very start. Fixed chunking: every chunk boundary moves by 100 bytes, all 25 hashes change, and the client uploads 100 MB. Content-defined chunking: the rolling hash cuts at the same content patterns as before, so only the first chunk (about 4 MB) changes and the other 24 hashes are identical. That is a 25x saving, and it is the reason CDC exists. Real products do not always choose it: Dropbox has described splitting files into 4 MB blocks identified by SHA-256." }
       ]
     },
     {
@@ -50797,7 +51337,7 @@ SDH.addTopic({
       title: 'Deep dive 1: chunking, deduplication and block storage',
       blocks: [
         { t: 'h', text: 'Content-defined chunking in practice' },
-        { t: 'p', text: "CDC slides a window across the file computing a rolling hash (Rabin fingerprint, Gear hash in FastCDC). When the hash satisfies a condition (for example its low 22 bits are zero, which happens on average once per 4 MB), that position becomes a chunk boundary. To avoid pathological sizes enforce a minimum (1 MB) and a maximum (16 MB). Because the boundary depends only on the bytes near it, inserting data in one place changes at most the chunk containing it and possibly one neighbour. The cost is CPU on the client, which is why FastCDC optimises the hash to skip bytes and run at gigabytes per second." },
+        { t: 'p', text: "CDC slides a window across the file computing a rolling hash (Rabin fingerprint, Gear hash in FastCDC). When the hash satisfies a condition (for example its low 22 bits are zero, which happens on average once per 4 MB), that position becomes a chunk boundary. To avoid pathological sizes enforce a minimum (1 MB) and a maximum (16 MB). Because the boundary depends only on the bytes near it, inserting data in one place changes at most the chunk containing it and possibly one neighbour. The cost is CPU on the client, which is why FastCDC cheapens the cut test and skips bytes below the minimum chunk size; its authors report it is about 10 times faster than the best open-source Rabin-based chunking with a nearly equal dedup ratio." },
         { t: 'h', text: 'Deduplication scope and its security issue' },
         { t: 'compare', title: 'Where to dedup', items: [
           { name: 'Per file version (delta against the previous version)', pros: ['Safe: no information about other users'], cons: ['No saving for identical files uploaded by different users'], useWhen: 'Zero-knowledge or privacy-first products.' },
@@ -50808,9 +51348,9 @@ SDH.addTopic({
         { t: 'h', text: 'Block store design' },
         { t: 'list', ordered: false, items: [
           '**Content addressing**: key = hash of the raw chunk bytes, computed by the client and verified by the server, then compressed and encrypted for storage (hashing ciphertext would break dedup unless encryption were deterministic). Immutable, so no update, no cache invalidation, and trivial replication.',
-          '**Storage layout**: small blocks are packed into large append-only extents (for example 1 GB) with an index of offset per hash, because millions of tiny objects are inefficient in a file system. Extents are sealed and then erasure coded across failure domains (for example 1.5x overhead versus 3x for triple replication), an approach Dropbox has described for its Magic Pocket system.',
+          '**Storage layout**: small blocks are packed into large append-only extents (for example 1 GB) with an index of offset per hash, because millions of tiny objects are inefficient in a file system. Extents are sealed and then erasure coded across failure domains (for example 1.5x overhead versus 3x for triple replication). Dropbox describes its Magic Pocket store packing blocks of up to 4 MB into 1 GB buckets that are erasure coded after filling.',
           '**Index**: hash to (extent, offset, length, refcount). Sharded by hash prefix; the hot part is kept in memory or SSD, since 93,000 existence checks per second must be answered in milliseconds. A Bloom filter in front ([[probabilistic-structures]]) answers most definitely-missing checks without touching the index.',
-          '**Reference counting and garbage collection**: each revision that references a block holds a reference. When revisions expire (retention) or files are permanently deleted, references drop; a background job deletes blocks with zero references after a grace period. Mark-and-sweep reconciles refcount drift: periodically scan live revisions to rebuild the set of reachable hashes and delete unreachable blocks not touched within a safety window (so blocks awaiting a commit are not collected). Age since upload is not enough: a dedup check may tell a client to skip an old, unreferenced block just before GC deletes it. So every upload or check that reports a block present refreshes its last-touched time, GC deletes conditionally on that time, and an upload session expires well inside the window.',
+          '**Reference counting and garbage collection**: each revision that references a block holds a reference. References are added before a commit returns (over-counting after a failed commit is harmless and corrected by mark-and-sweep). When revisions expire (retention) or files are permanently deleted, references drop; a background job deletes blocks with zero references after a grace period. Mark-and-sweep reconciles refcount drift: periodically scan live revisions to rebuild the set of reachable hashes and delete unreachable blocks not touched within a safety window (so blocks awaiting a commit are not collected). Age since upload is not enough: a dedup check may tell a client to skip an old, unreferenced block just before GC deletes it. So every upload or check that reports a block present refreshes its last-touched time, GC deletes conditionally on that time, and an upload session expires well inside the window.',
           '**Durability and repair**: continuous scrubbing verifies checksums; failed disks trigger reconstruction from erasure coding; geo-replication of extents to a second region for disaster recovery. See [[disaster-recovery]] and [[merkle-anti-entropy]].',
           '**Compression and encryption**: compress then encrypt each block (convergent keys would enable dedup under encryption but leak equality; most services encrypt with service-managed keys at rest).'
         ] },
@@ -50828,7 +51368,7 @@ SDH.addTopic({
         { t: 'h', text: 'Notification delivery' },
         { t: 'compare', title: 'How devices learn about changes', items: [
           { name: 'Polling every few seconds', pros: ['Trivial'], cons: ['100M devices polling every 10 s is 10M requests per second, nearly all empty', 'Latency averages half the interval'], useWhen: 'As a fallback and for recovery.' },
-          { name: 'Long polling', pros: ['Works through restrictive proxies and firewalls', 'Near-instant notification, simple server'], cons: ['One held request per device; reconnect on every event'], useWhen: 'Dropbox is known to have used long polling; a good default for sparse events.' },
+          { name: 'Long polling', pros: ['Works through restrictive proxies and firewalls', 'Near-instant notification, simple server'], cons: ['One held request per device; reconnect on every event'], useWhen: 'A good default for sparse events; the public Dropbox API offers a long-poll call for waiting on changes.' },
           { name: 'WebSocket / persistent connection', pros: ['Bidirectional and efficient for frequent events', 'Server can push many namespace updates over one connection'], cons: ['Stateful tier, reconnect storms'], useWhen: 'Mobile and web where events are frequent.' }
         ] },
         { t: 'p', text: "See [[realtime-comms]] for the protocol comparison. The notification service holds one connection per device, and a device may watch several namespaces, so connection servers subscribe to the namespaces of their devices through a pub/sub layer partitioned by namespace id with [[consistent-hashing]]. When the metadata service appends to a journal, it publishes (namespace_id, new_cursor) to the change log; the partition that owns the namespace routes it to the subscribed connection servers, which ping their devices. Notifications are **lossy by design**: losing one only delays sync until the next heartbeat poll. A device connects with its (namespace, cursor) pairs so the server can notify immediately if the device is already behind. Shared namespaces are the fan-out case: a change in a folder shared with 5,000 members pings 5,000 devices, which is acceptable because the payload is tiny." },
@@ -50851,7 +51391,7 @@ SDH.addTopic({
           { name: 'Locking (check out)', pros: ['Prevents conflicts'], cons: ['Does not work offline; stale locks block people'], useWhen: 'Large binary assets in design workflows.' }
         ] },
         { t: 'h', text: 'Offline clients: three trees' },
-        { t: 'p', text: "A robust client keeps three views of the file tree: the **remote tree** (last known server state, from the journal), the **local tree** (what is on disk now) and the **synced tree** (the last state both agreed on). Diffing local against synced yields what the user changed; diffing remote against synced yields what others changed. Applying the first set upstream and the second set downstream, and flagging paths changed on both sides as conflicts, is a three-way merge of trees and is the standard way to make sync correct across offline periods, renames and partial failures. Dropbox has written about restructuring its sync engine around this idea. Each local operation is recorded in a durable local journal first so that a crash at any point resumes cleanly. See [[distributed-fundamentals]] for why you cannot assume ordering without such a record." },
+        { t: 'p', text: "A robust client keeps three views of the file tree: the **remote tree** (last known server state, from the journal), the **local tree** (what is on disk now) and the **synced tree** (the last state both agreed on). Diffing local against synced yields what the user changed; diffing remote against synced yields what others changed. Applying the first set upstream and the second set downstream, and flagging paths changed on both sides as conflicts, is a three-way merge of trees and is the standard way to make sync correct across offline periods, renames and partial failures. Dropbox describes this remote, local and synced tree design for its rewritten sync engine, Nucleus. Each local operation is recorded in a durable local journal first so that a crash at any point resumes cleanly. See [[distributed-fundamentals]] for why you cannot assume ordering without such a record." },
         { t: 'callout', kind: 'warn', title: 'Renames and moves are the hard operations', text: "A rename is not a delete plus a create: if folder /a (10,000 files) is renamed to /b, a naive diff re-uploads everything. Track entries by stable file id, record moves as a single journal entry, and let the client detect renames locally by matching inode or content hash with a vanished path." }
       ]
     },
@@ -50889,7 +51429,7 @@ SDH.addTopic({
         { t: 'h', text: 'Failure handling' },
         { t: 'list', ordered: false, items: [
           '**Crash between block upload and commit**: unreferenced blocks remain; GC removes them after a safety window. The file never appears partially.',
-          '**Commit retry after timeout**: the idempotency key and the (parent_rev, hashes) make a repeated commit return the original result instead of creating a second revision.',
+          '**Commit retry after timeout**: the server looks up the idempotency key before comparing parent_rev, so a repeated commit returns the original result instead of a false conflict or a second revision.',
           '**Metadata shard failure**: promote a synchronous replica (the journal and tree must not lose acknowledged commits, so replicate synchronously within a region; see [[replication]] and [[consensus-raft-paxos]]). Clients retry with backoff.',
           '**Block store node failure**: erasure coding reconstructs; reads fall back to other fragments; no data unavailable until multiple failure domains fail together.',
           '**Notification service failure**: devices fall back to polling the changes API; correctness is unaffected, latency rises to the poll interval.',
@@ -50916,7 +51456,7 @@ SDH.addTopic({
           ['Block storage', 'Own erasure-coded extents', 'Cloud object store for each block', 'Custom storage yields lower cost at exabyte scale; a cloud store is the right first version.'],
           ['Encryption', 'Server-side with service keys', 'Client-side zero-knowledge', 'Zero-knowledge prevents server features (search, previews, global dedup) and complicates sharing and recovery.']
         ], caption: 'Alternatives.' },
-        { t: 'p', text: "Google Drive differs in emphasis rather than architecture: native documents (Docs, Sheets) are not files but collaborative objects with their own server-side model ([[cs-google-docs]]), while uploaded files follow the block-and-metadata pattern here. OneDrive, iCloud Drive and Dropbox converge on the same ideas: a per-account namespace tree, chunked content-addressed transfer, an ordered change feed and device-side reconciliation." }
+        { t: 'p', text: "Google Drive differs in emphasis rather than architecture: native documents (Docs, Sheets) are not files but collaborative objects with their own server-side model ([[cs-google-docs]]), while uploaded files follow the block-and-metadata pattern here. The same ideas (a namespace tree, chunked content-addressed transfer, an ordered change feed and device-side reconciliation) are a sound starting point for any file-sync product." }
       ]
     },
     {
@@ -50938,7 +51478,7 @@ SDH.addTopic({
         { t: 'h', text: '7. How do you implement undo of a ransomware attack on a whole account?' },
         { t: 'p', text: "Because the journal and revisions are append-only and blocks immutable, you can replay the account's journal to a point before the incident and restore each file to its revision at that time, as a bulk metadata operation (no data copy). Rate-anomaly detection on mass modification can alert earlier." },
         { t: 'h', text: '8. Why not use a distributed file system like HDFS as the backend?' },
-        { t: 'p', text: "HDFS-style designs optimise for large files and batch throughput with a single namenode for metadata and are poor at billions of small objects, strong per-user tree transactions and rapid small updates. Content-addressed blocks packed into extents with a separate sharded metadata service fit better. See [[distributed-file-systems]]." }
+        { t: 'p', text: "HDFS is built for large files and high batch throughput rather than low latency, and its NameNode keeps the namespace in memory, which suits billions of small objects, per-user tree transactions and rapid small updates badly. Content-addressed blocks packed into extents with a separate sharded metadata service fit better. See [[distributed-file-systems]]." }
       ]
     },
     {
@@ -51031,13 +51571,24 @@ SDH.addTopic({
     { front: 'Cross-user dedup risk', back: 'Leaks that specific content exists; mitigate with proof of possession and scoping of existence checks.' }
   ],
   resources: [
-    { title: 'Rewriting the heart of our sync engine', url: 'https://dropbox.tech/infrastructure/rewriting-the-heart-of-our-sync-engine', type: 'article', author: 'Dropbox engineering', why: 'Why Dropbox rebuilt sync around strong invariants, with its remote, local and synced trees, and how it tests concurrency.', free: true },
+    { title: 'Rewriting the heart of our sync engine', url: 'https://dropbox.tech/infrastructure/rewriting-the-heart-of-our-sync-engine', type: 'article', author: 'Dropbox engineering', why: 'Why Dropbox rebuilt its sync engine around strong invariants and how it tests concurrency.', free: true },
     { title: 'Inside the Magic Pocket', url: 'https://dropbox.tech/infrastructure/inside-the-magic-pocket', type: 'article', author: 'Dropbox engineering', why: 'How exabyte-scale block storage with extents, erasure coding and verification is built.', free: true },
     { title: 'Streaming File Synchronization', url: 'https://dropbox.tech/infrastructure/streaming-file-synchronization', type: 'article', author: 'Dropbox engineering', why: 'How uploads and downloads are overlapped across blocks to speed up sync.', free: true },
     { title: 'The rsync algorithm', url: 'https://rsync.samba.org/tech_report/', type: 'paper', author: 'Andrew Tridgell, Paul Mackerras', why: 'Rolling checksums for delta transfer, the foundation of block-level sync ideas.', free: true },
     { title: 'FastCDC: a fast and efficient content-defined chunking approach', url: 'https://www.usenix.org/conference/atc16/technical-sessions/presentation/xia', type: 'paper', author: 'Xia et al., USENIX ATC 2016', why: 'The modern content-defined chunking algorithm used for deduplication, with benchmarks.', free: true }
   ],
-  viz: ['estimation-calculator']
+  viz: ['estimation-calculator'],
+  checked: "2026-12-13",
+  sources: [
+    { title: "Dropbox: Streaming File Synchronization", url: "https://dropbox.tech/infrastructure/streaming-file-synchronization", supports: "4 MB blocks hashed with SHA-256, need-blocks commit protocol, server file journal" },
+    { title: "Dropbox: Inside the Magic Pocket", url: "https://dropbox.tech/infrastructure/inside-the-magic-pocket", supports: "Immutable blocks up to 4 MB, 1 GB buckets, erasure coding, sharded MySQL block index" },
+    { title: "Dropbox: Testing our new sync engine", url: "https://dropbox.tech/infrastructure/-testing-our-new-sync-engine", supports: "Remote, local and synced trees as the basis of three-way reconciliation" },
+    { title: "Dropbox: Inside LAN Sync", url: "https://dropbox.tech/infrastructure/inside-lan-sync", supports: "UDP broadcast discovery and per-namespace TLS certificates for LAN transfer" },
+    { title: "Dropbox Help: What's a conflicted copy?", url: "https://help.dropbox.com/organize/conflicted-copy", supports: "Concurrent or offline edits produce a conflicted copy" },
+    { title: "Dropbox API: Detecting changes", url: "https://docs.dropboxapi.com/dropbox-api/docs/detecting-changes", supports: "Cursor-based change listing and long polling" },
+    { title: "Dropbox: (Re)Introducing Edgestore", url: "https://dropbox.tech/infrastructure/reintroducing-edgestore", supports: "Metadata store built on sharded MySQL" },
+    { title: "FastCDC (USENIX ATC 2016)", url: "https://www.usenix.org/conference/atc16/technical-sessions/presentation/xia", supports: "FastCDC speed relative to Rabin-based chunking and its techniques" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-dropbox.js:', e); } })();
@@ -51745,7 +52296,7 @@ CREATE TABLE holds (
 
 CREATE TABLE bookings (
   booking_id  VARCHAR(16) PRIMARY KEY,
-  hold_id     VARCHAR(16) NOT NULL UNIQUE,   -- one booking per hold
+  hold_id     VARCHAR(16) NOT NULL UNIQUE,   -- one booking per hold; a new payment attempt reuses the row
   user_id     BIGINT NOT NULL,
   show_id     BIGINT NOT NULL,
   state       VARCHAR(16) NOT NULL,          -- PENDING_PAYMENT, CONFIRMED, FAILED, FAILED_INVENTORY,
@@ -51760,7 +52311,7 @@ CREATE TABLE booking_seats (
   show_id BIGINT, seat_id VARCHAR(8), booking_id VARCHAR(16),
   PRIMARY KEY (show_id, seat_id)             -- at most one live booking per seat (cancel deletes the row)
 );` },
-        { t: "p", text: "Several design choices here are deliberate. `PRIMARY KEY (show_id, seat_id)` on `booking_seats` is an unconditional uniqueness guarantee: even if every higher-level protection fails, the database refuses to insert the same seat into two bookings. The `hold_id` stored on the seat row is a **fencing token** ([[distributed-locks]]): only the holder of the matching hold id may convert the seat to SOLD. The partial index on `hold_expires_at` makes the expiry sweeper cheap (it scans only held seats)." },
+        { t: "p", text: "Several design choices here are deliberate. `PRIMARY KEY (show_id, seat_id)` on `booking_seats` is an unconditional uniqueness guarantee: even if every higher-level protection fails, the database refuses to insert the same seat into two bookings. The `hold_id` stored on the seat row is a **fencing token** ([[distributed-locks]]): only the holder of the matching hold id may convert the seat to SOLD (it need not be an increasing number, because the database compares it for equality with the current holder on the same row). The unique constraints on `holds` and `bookings` are enforced per shard; they still work for retries because a retry names the same show or hold and so reaches the same shard. The partial index on `hold_expires_at` makes the expiry sweeper cheap (it scans only held seats)." },
         { t: "h", text: "Shard key: show_id" },
         { t: "p", text: "Every operation that matters (seat map, hold, confirm, expire) is scoped to one show. Sharding `show_seats` by `show_id` (hash of the id, via [[consistent-hashing]] or a directory) keeps a multi-seat hold within one shard, so it is a single-node ACID transaction. No cross-shard transaction is needed for the correctness-critical path ([[sharding-partitioning]]). The alternative, sharding by user id, would scatter one show's seats over all shards and turn every hold into a distributed transaction. The cost of sharding by show: a very popular show is a hot shard. We handle that by giving hot events a dedicated shard (a directory entry maps show id to shard, and ops can move it) rather than splitting one show's seats, since splitting a show across shards would break the single-transaction hold ([[resharding-hotspots]])." },
         { t: "h", text: "Other stores" },
@@ -51838,19 +52389,19 @@ CREATE TABLE booking_seats (
           { from: "i", to: "g", text: "201 {hold_id, expires_at}", dashed: true },
           { from: "g", to: "c", text: "201 + countdown", dashed: true }
         ] },
-        { t: "p", text: "Narration. The gateway verifies the user and the waiting-room token and applies per-user limits before any inventory work. The inventory service issues one UPDATE whose WHERE clause encodes the rule: a seat can be taken if it is AVAILABLE or if its previous hold has already expired (lazy expiry, so correctness does not depend on the sweeper). The service counts affected rows: if fewer than requested, someone else got at least one seat, so it rolls back and returns `409` with the unavailable seats. The row lock acquired by the UPDATE serializes concurrent attempts on the same seat inside the database, which is exactly the property we want. The cache update is a best-effort optimization; if it lags, a user may click a seat that is gone and get a clean `409`." },
+        { t: "p", text: "Narration. The gateway verifies the user and the waiting-room token and applies per-user limits before any inventory work. The inventory service issues one UPDATE whose WHERE clause encodes the rule: a seat can be taken if it is AVAILABLE or if its previous hold has already expired (lazy expiry, so correctness does not depend on the sweeper). In the same transaction it first inserts the `holds` row; a retry with the same `Idempotency-Key` violates the unique constraint, and the service returns the original hold instead of reporting the user's own seats as taken. The service counts affected rows: if fewer than requested, someone else got at least one seat, so it rolls back and returns `409` with the unavailable seats. The row lock acquired by the UPDATE serializes concurrent attempts on the same seat inside the database, which is exactly the property we want. The cache update is a best-effort optimization; if it lags, a user may click a seat that is gone and get a clean `409`." },
         { t: "h", text: "Core flow 2: confirm and pay" },
         { t: "sequence", caption: "Confirming a booking with an asynchronous payment result, including the idempotent webhook.", actors: [{ id: "c", label: "Client" }, { id: "b", label: "Booking service" }, { id: "i", label: "Inventory service" }, { id: "p", label: "PSP" }, { id: "k", label: "Kafka / workers" }], steps: [
           { from: "c", to: "b", text: "POST /bookings {hold_id, payment token}", note: "Idempotency-Key" },
           { from: "b", to: "i", text: "validate hold is ACTIVE and unexpired; extend by a short grace (e.g. 2 min)", note: "grace protects slow payment; it is bounded" },
-          { from: "b", to: "p", text: "create payment (amount, booking_id as PSP idempotency key)" },
+          { from: "b", to: "p", text: "create payment (amount, booking_id + attempt no. as PSP idempotency key)" },
           { from: "b", to: "c", text: "202 PENDING_PAYMENT", dashed: true },
           { from: "p", to: "b", text: "webhook: payment succeeded (event_id)", dashed: true, note: "verify signature, dedupe by event_id" },
           { from: "b", to: "i", text: "convert hold to SOLD: UPDATE ... SET status='SOLD', booking_id WHERE hold_id=:h AND status='HELD'; check rows == 3; insert booking_seats", note: "fenced by hold_id; one transaction, all seats or ROLLBACK" },
           { from: "b", to: "k", text: "outbox: BookingConfirmed", dashed: true, note: "ticket, email, search update" },
           { from: "c", to: "b", text: "poll GET /bookings/bk_55Q8 -> CONFIRMED", note: "or push notification" }
         ] },
-        { t: "p", text: "Narration. The booking service validates the hold and extends it by a bounded grace period so a slow payment page does not lose the seats mid-payment. It asks the PSP to charge, using the booking id as the PSP's idempotency key so retries cannot double charge ([[cs-payment-system]]). The client gets a `202` immediately. When the webhook arrives, the booking service converts HELD to SOLD with a conditional update fenced by `hold_id`: if the hold had been released or any of its seats taken by another buyer, the update touches fewer rows than the hold has seats, so we roll back and refund (deep-dive 3). Checking only for zero rows would sell part of a group. Only after the inventory transaction commits do we emit BookingConfirmed through the outbox." },
+        { t: "p", text: "Narration. The booking service validates the hold and extends it by a bounded grace period so a slow payment page does not lose the seats mid-payment. It asks the PSP to charge, using the booking id plus an attempt number as the PSP's idempotency key, so a retry of the same attempt cannot double charge while a fresh attempt with another card is not answered with the old failure ([[cs-payment-system]]). The client gets a `202` immediately. When the webhook arrives, the booking service converts HELD to SOLD with a conditional update fenced by `hold_id`: if the hold had been released or any of its seats taken by another buyer, the update touches fewer rows than the hold has seats, so we roll back and refund (deep-dive 3). Checking only for zero rows would sell part of a group. Only after the inventory transaction commits do we emit BookingConfirmed through the outbox." },
         { t: "callout", kind: "interview", title: "Three-sentence summary", text: "Inventory lives in a relational database sharded by show; a hold is one conditional UPDATE that is atomic per shard and expires lazily and by sweeper; confirmation converts the hold to sold fenced by the hold id. Everything else, from the cached seat map to the waiting room, exists to keep traffic away from those few rows." }
       ]
     },
@@ -51893,7 +52444,7 @@ CREATE TABLE booking_seats (
         { t: "p", text: "**Design of the waiting room.** It is a separate, horizontally scaled service, ideally at the CDN or edge ([[cdn]]) so that a million connections do not reach the origin. The structure:" },
         { t: "list", ordered: true, items: [
           "**Pre-queue window.** For several minutes before the sale starts, fans can join the waiting room. Arrival order within the window is **randomized** (assign a random position at the open instant), which removes the incentive to join at the exact millisecond and defuses the thundering herd at 10:00:00.",
-          "**Join.** The client calls `POST /queue/join`; the service assigns a position, stores `(user/device, position, joined_at)` in Redis (a sorted set scored by position, or a counter plus a hash) and returns a signed **queue ticket**. The service is stateless besides Redis, and a million joins is a few thousand writes per second per shard of Redis, which is well within reach.",
+          "**Join.** The client calls `POST /queue/join`; the service assigns a position, stores `(user/device, position, joined_at)` in Redis (a sorted set scored by position, or a counter plus a hash) and returns a signed **queue ticket**. The service is stateless besides Redis; a million joins spread over a five-minute pre-queue is about 3,300 writes per second, which we expect one Redis node to absorb (load test it).",
           "**Wait.** The client polls `GET /queue/status` with a long interval chosen by the server (jittered, 5 to 20 s, growing with position) or holds one SSE/WebSocket per user ([[realtime-comms]]). Polling with server-directed intervals is cheaper and robust across mobile networks. The page is served as a static asset from the CDN, with status calls the only dynamic traffic.",
           "**Admit.** A controller computes an **admission rate** from backend health and remaining inventory (for example target: at most 3,000 users concurrently in seat selection) and moves the next N positions to ADMITTED, issuing a signed `queue_token` valid for 15 minutes with the event id and user id inside (HMAC or JWT).",
           "**Enforce.** The gateway requires a valid token on seat-map, hold and booking calls for that event. Without it there is no way around the queue. Tokens are single-user (bound to a session or device fingerprint) so they cannot be traded.",
@@ -51933,13 +52484,13 @@ CREATE TABLE booking_seats (
         { t: "p", text: "Confirmation is where users double-click, networks retry, the PSP resends webhooks, and workers crash mid-flow. The goal is an exactly-once **effect** from at-least-once delivery ([[idempotency-exactly-once]], [[delivery-semantics]])." },
         { t: "list", ordered: true, items: [
           "**Client retries:** `POST /bookings` carries an `Idempotency-Key`. The booking table has `UNIQUE (user_id, idempotency_key)` and `UNIQUE (hold_id)`. A retry hits the unique constraint, and the service returns the original booking rather than creating another or charging again. If a retry arrives while the first is in progress, return the current state (`202 PENDING_PAYMENT`).",
-          "**PSP idempotency:** the charge call uses the booking id as the PSP idempotency key, so a retried charge request returns the original charge ([[cs-payment-system]]).",
+          "**PSP idempotency:** the charge call uses the booking id plus an attempt number as the PSP idempotency key, so a retried charge request returns the original result ([[cs-payment-system]]). PSPs keep keys only for a limited time (Stripe may remove them after 24 hours), so later reconciliation looks the payment up instead of re-sending it.",
           "**Webhook duplicates:** deduplicate on the PSP's event id in a `processed_events` table inside the same transaction that converts the seats. The conversion is also naturally idempotent: `UPDATE ... WHERE hold_id = :h AND status = 'HELD'` affects zero rows on replay, and the booking state is CONFIRMED already.",
-          "**Unknown payment status:** if the charge call times out, we do not know whether the card was charged. The booking stays PENDING_PAYMENT, we query the PSP by idempotency key, and a reconciliation job resolves stragglers. We never release the seats until the payment status is known, or the grace window expires and we have an explicit refund path.",
+          "**Unknown payment status:** if the charge call times out, we do not know whether the card was charged. The booking stays PENDING_PAYMENT, we look the payment up at the PSP by the booking reference we attached (or re-send the identical request with the same key while the PSP still remembers it), and a reconciliation job resolves stragglers. We never release the seats until the payment status is known, or the grace window expires and we have an explicit refund path.",
           "**Crash between payment and seat conversion:** the webhook handler is re-driven by PSP retries and by a reconciler that scans PENDING_PAYMENT bookings older than a threshold and asks the PSP for the truth. The conversion is a single database transaction, so partial states do not exist.",
           "**Downstream effects** (tickets, emails) are driven by the outbox, which publishes BookingConfirmed exactly when the transaction commits; consumers dedupe by booking id so a duplicate event does not send two emails ([[outbox-pattern]])."
         ] },
-        { t: "p", text: "**The booking as a saga.** Hold, pay, convert, notify is a small saga ([[saga-pattern]]): each step has a compensation (release hold, refund, mark failed). We choose orchestration in the booking service rather than choreography because the order and the compensations are simple and the state needs to be queryable by the user. Two-phase commit across our database and the PSP is not possible, which is why the compensation (refund) must exist." }
+        { t: "p", text: "**The booking as a saga.** Hold, pay, convert, notify is a small saga ([[saga-pattern]]): each step has a compensation (release hold, refund, mark failed). We choose orchestration in the booking service rather than choreography because the order and the compensations are simple and the state needs to be queryable by the user. We cannot enlist a PSP's HTTP API in a two-phase commit with our database, which is why the compensation (refund) must exist." }
       ]
     },
     {
@@ -51954,7 +52505,7 @@ CREATE TABLE booking_seats (
           ["PSP slowness or outage", "Pending payments pile up, holds expire", "Grace extension, circuit breaker with a clear 'payments unavailable' state that does not take new holds, retries with jitter ([[retries-backoff-jitter]])"],
           ["Cache failure (Redis down)", "Seat map falls through to the database", "Serve a degraded map from replicas with longer TTLs; rate limit; hold endpoint stays correct because it never reads the cache"],
           ["Replica lag on read replicas", "Seat map shows a sold seat as available", "Acceptable: advisory only. The hold uses the primary"],
-          ["Primary shard failure", "Holds and bookings on that shard fail", "Synchronous replica with automated failover; sold state must commit synchronously; if holds alone commit asynchronously, losing a few seconds of them is safe because confirm is fenced and simply fails"]
+          ["Primary shard failure", "Holds and bookings on that shard fail", "Synchronous replica with automated failover; sold state and the pending booking written before the PSP call must commit synchronously; if holds alone commit asynchronously, losing a few seconds of them is safe because confirm is fenced and simply fails"]
         ], caption: "What breaks and what we do." },
         { t: "h", text: "Consistency choices summarized" },
         { t: "list", ordered: false, items: [
@@ -51982,7 +52533,7 @@ CREATE TABLE booking_seats (
           ["Cross-shard bookings", "Not supported (one booking per show)", "Multi-show cart with 2PC", "Complexity for rare use; model as separate bookings with a combined payment, handled by a saga ([[distributed-transactions]])"]
         ], caption: "What we chose and what we gave up." },
         { t: "h", text: "Lottery or verified fan instead of a race" },
-        { t: "p", text: "For extreme demand, some operators replace first-come-first-served with a **registration and lottery** phase: fans register in advance, a random subset is invited to buy, and the system sees only the invited. This eliminates the race entirely and gives bots less leverage because identity is verified ahead of time. It changes the product (you may not get a chance to buy at all), but from an engineering view it turns the spike into a scheduled, bounded workload. It is a valid answer to 'how would you make this fairer' and worth naming." },
+        { t: "p", text: "For extreme demand, some operators replace first-come-first-served with a **registration and lottery** phase: fans register in advance, a random subset is invited to buy, and only the invited can enter the sale. This shrinks the race to a size you choose (invited fans may still compete first-come-first-served, without a guaranteed ticket) and gives bots less leverage because accounts are checked ahead of time. It changes the product (you may not get a chance to buy at all), but from an engineering view it turns the spike into a scheduled, bounded workload. It is a valid answer to 'how would you make this fairer' and worth naming." },
         { t: "h", text: "Event sourcing the seat state" },
         { t: "p", text: "Modeling each seat as an append-only stream of events (Held, Released, Sold) gives a perfect audit trail and trivial rebuilding of the seat map ([[event-sourcing]]). The cost is complexity of snapshots and the need for per-seat optimistic concurrency on streams. For a seat that changes state a handful of times, the audit value is real but a conventional row plus an append-only `seat_events` table delivers most of it with much less machinery." }
       ]
@@ -52057,7 +52608,7 @@ CREATE TABLE booking_seats (
     { q: "Why is a Redis SET NX PX lock per seat, with no other protection, unsafe for seat ownership?", options: ["Redis cannot store seat identifiers", "A client paused beyond the TTL may still write, and a failover can lose the lock, so two buyers can both believe they own the seat", "NX is not atomic", "Redis locks cannot expire"], answer: 1, explain: "Locks with TTLs are leases: a stalled process can resume after expiry and act on stale authority, and asynchronous replication can drop a lock on failover. Safety needs a fencing token checked by the database, plus a uniqueness constraint. SET NX is atomic and does expire, which is why it works as a pre-filter." },
     { q: "Why shard the show_seats table by show_id rather than by user_id?", options: ["Show ids are smaller than user ids", "It spreads load evenly under any traffic pattern", "It makes the seat map cache unnecessary", "A multi-seat hold touches seats of one show, so it stays a single-shard transaction; user sharding would scatter seats and require distributed transactions"], answer: 3, explain: "Atomic all-or-nothing holds need all rows of the show on one shard. The cost is hot shards for popular shows, handled by dedicated placement and admission control. Sharding by show does not spread load evenly; that is exactly the hotspot trade-off." },
     { q: "During a flash on-sale you add 50 more API servers but hold latency still spikes and many holds time out. What is the most likely root cause?", options: ["Contention on the same inventory rows and shard; more stateless servers cannot reduce row lock contention", "The CDN is misconfigured", "TLS handshakes are slow", "The seat map snapshots are too large"], answer: 0, explain: "The bottleneck is the few thousand rows and the shard that owns them. Scaling the stateless tier only forwards more concurrent writers to the same rows. The fix is to meter demand (waiting room) so the shard sees a sustainable arrival rate." },
-    { q: "A user's PSP charge request times out. What should the booking service do with the held seats?", options: ["Release the seats immediately and tell the user to retry", "Assume success and mark the booking confirmed", "Keep the booking PENDING_PAYMENT, query the PSP by idempotency key and let reconciliation resolve it, extending the hold within a bounded grace", "Charge the card again to be sure"], answer: 2, explain: "A timeout means unknown, not failed. Releasing may sell the seat to someone else after the user was charged; assuming success may confirm unpaid seats; charging again risks a double charge unless the idempotency key is reused. Query by key and reconcile." },
+    { q: "A user's PSP charge request times out. What should the booking service do with the held seats?", options: ["Release the seats immediately and tell the user to retry", "Assume success and mark the booking confirmed", "Keep the booking PENDING_PAYMENT, check the outcome with the PSP and let reconciliation resolve it, extending the hold within a bounded grace", "Charge the card again to be sure"], answer: 2, explain: "A timeout means unknown, not failed. Releasing may sell the seat to someone else after the user was charged; assuming success may confirm unpaid seats; charging again risks a double charge unless the idempotency key is reused. Look the payment up and reconcile." },
     { q: "Why randomize queue positions in a pre-queue window instead of strict arrival order?", options: ["It is cheaper to implement", "It removes the advantage of scripts that join at the exact opening millisecond and avoids a thundering herd at T=0", "Strict order violates payment regulations", "Random positions make the queue shorter"], answer: 1, explain: "Strict order rewards the fastest connection, which means bots, and concentrates a million joins in one instant. Randomizing within a window makes arrival time irrelevant for people who show up in the window and spreads load. The queue length is unchanged." },
     { q: "The sweeper that releases expired holds crashes for an hour. What is the impact on correctness?", options: ["Expired seats can never be sold again", "Double bookings become likely", "None for correctness: the claim predicate treats an expired hold as available; only the cached counts and events are stale until the sweeper returns", "All active holds are lost"], answer: 2, explain: "Lazy expiry in the UPDATE predicate means that the sweeper is hygiene, not a safety mechanism. The seat map snapshot and sold-out flags may be stale, and HoldExpired events are delayed, but no seat is oversold." }
   ],
@@ -52071,7 +52622,7 @@ CREATE TABLE booking_seats (
     { front: "What if payment succeeds after the hold expired and the seat was resold?", back: "The fenced conversion updates fewer rows than the hold has seats and rolls back, so there is no double sale. Mark the booking failed, refund idempotently, notify, offer alternatives." },
     { front: "How many concurrent holds at 230 bookings per second and a 10 minute hold?", back: "Little's law: 230 x 600 = 138,000 holds, about 345,000 seats at 2.5 seats each, roughly 0.04% of the 900 million seat rows." },
     { front: "Why must you not keep a DB transaction open during checkout?", back: "It holds locks for minutes, stalls the shard and leaks on client crashes. Store the reservation as a hold row with an expiry instead." },
-    { front: "What makes confirmation idempotent?", back: "Unique constraints on (user_id, idempotency_key) and hold_id, the booking id as the PSP idempotency key, webhook dedupe by event id, and a conversion update that is a no-op on replay." }
+    { front: "What makes confirmation idempotent?", back: "Unique constraints on (user_id, idempotency_key) and hold_id, a PSP idempotency key per payment attempt, webhook dedupe by event id, and a conversion update that is a no-op on replay." }
   ],
   resources: [
     { title: "Hello Interview: Design Ticketmaster", url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster", type: "article", author: "Hello Interview", why: "A practitioner breakdown of seat reservation and the waiting room; compare its lock and queue choices with the ones here.", free: true },
@@ -52080,7 +52631,18 @@ CREATE TABLE booking_seats (
     { title: "PostgreSQL: Explicit Locking", url: "https://www.postgresql.org/docs/current/explicit-locking.html", type: "docs", author: "PostgreSQL Global Development Group", why: "Row-level locks, SELECT FOR UPDATE and SKIP LOCKED, the primitives behind seat claims.", free: true },
     { title: "Stripe: Idempotent requests", url: "https://docs.stripe.com/api/idempotent_requests", type: "docs", author: "Stripe", why: "The canonical description of idempotency keys for safe payment retries.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "PostgreSQL: Transaction Isolation", url: "https://www.postgresql.org/docs/current/transaction-iso.html", supports: "Read Committed re-checks an UPDATE's WHERE clause on the newly committed row; Repeatable Read raises a serialization error" },
+    { title: "MySQL 8.4: Consistent Nonlocking Reads", url: "https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html", supports: "InnoDB's snapshot applies to SELECT, not to UPDATE or DELETE" },
+    { title: "How to do distributed locking (Martin Kleppmann)", url: "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html", supports: "A paused client can act after its lease expired; storage-side fencing is needed" },
+    { title: "Redis: Distributed locks", url: "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/", supports: "Asynchronous replication means failover can let two clients hold the same lock" },
+    { title: "Redis keyspace notifications", url: "https://redis.io/docs/latest/develop/pubsub/keyspace-notifications/", supports: "Notifications are fire-and-forget and expired events can be delayed" },
+    { title: "Cloudflare Waiting Room: scheduled events", url: "https://developers.cloudflare.com/waiting-room/additional-options/create-events/", supports: "A pre-queue that is shuffled randomly when the event starts" },
+    { title: "Stripe: Idempotent requests", url: "https://docs.stripe.com/api/idempotent_requests", supports: "Saved result replayed for the same key, parameters compared, keys removable after 24 hours" },
+    { title: "Ticketmaster: Weekends with Adele registration", url: "https://discover.ticketmaster.com/adele-vegas/", supports: "Registration with random selection of fans, unique access codes and no guarantee of tickets" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-ticket-booking.js:', e); } })();
@@ -52692,7 +53254,7 @@ SDH.addTopic({
       title: "The problem",
       blocks: [
         { t: "p", text: "We are building a service like Swiggy, Zomato or DoorDash. A customer opens the app, sees restaurants that deliver to their address, browses a menu, fills a cart, pays, and watches the order move from 'accepted' to 'being prepared' to 'on the way' to 'delivered'. A restaurant receives orders on a tablet, accepts or rejects them and marks them ready. A delivery partner receives an offer, rides to the restaurant, picks up, and delivers." },
-        { t: "p", text: "What makes this harder than ride hailing ([[cs-uber]]) is that it is a **three-sided, multi-step process with waiting in the middle**. Food takes 10 to 30 minutes to cook, so the best moment to send a partner is not the moment the order is placed. Every participant can stall: the restaurant ignores the tablet, the partner's phone dies, the payment times out. And demand is brutally peaked: most orders arrive around lunch and dinner. A strong design makes the order state machine explicit, makes every step idempotent and recoverable, and keeps discovery fast and separate from the transactional core." },
+        { t: "p", text: "What makes this harder than ride hailing ([[cs-uber]]) is that it is a **three-sided, multi-step process with waiting in the middle**. Food takes 10 to 30 minutes to cook, so the best moment to send a partner is not the moment the order is placed. Every participant can stall: the restaurant ignores the tablet, the partner's phone dies, the payment times out. And demand is sharply peaked: we assume most orders arrive around lunch and dinner. A strong design makes the order state machine explicit, makes every step idempotent and recoverable, and keeps discovery fast and separate from the transactional core." },
         { t: "callout", kind: "note", title: "What we borrow", text: "Location ingestion and the geospatial grid are the same as in [[cs-uber]]; payments follow [[cs-payment-system]]; the class-level design of an ordering system is in [[lld-food-ordering]]. We focus on what is specific here: menus and availability, the order lifecycle, batching, and ETA." }
       ]
     },
@@ -52745,13 +53307,13 @@ SDH.addTopic({
           { label: "Peak order rate (5x)", expr: "58 x 5", result: "~290 /s" },
           { label: "Partner location updates at peak", expr: "5e5 / 5 s", result: "100,000 /s" },
           { label: "Concurrent live orders at peak (Little's law)", expr: "290 /s x 2,400 s", result: "~696,000" },
-          { label: "Tracking pushes to customers at peak", expr: "696,000 / 5 s", result: "~139,000 messages/s" },
+          { label: "Tracking pushes at peak (upper bound: every live order)", expr: "696,000 / 5 s", result: "~139,000 messages/s" },
           { label: "Menu data", expr: "5e5 restaurants x 100 items x 500 B", result: "2.5e10 B = 25 GB" },
           { label: "Order data per day", expr: "5e6 x 5 KB (order, items, events)", result: "2.5e10 B = 25 GB/day" },
           { label: "Order data per year", expr: "25 GB x 365", result: "~9 TB/year" },
           { label: "Live location index size", expr: "5e5 x 100 B", result: "50 MB" }
         ], note: "Assumptions: 20M DAU, 10 discovery calls each, 5M orders/day, 5x meal peak, 500k partners online pinging every 5 s, 500k restaurants with 100 items of 500 B each, 40-minute order duration." },
-        { t: "viz", id: "estimation-calculator", caption: "Set 5M orders per day and a 5x peak, then halve the order duration and see concurrent live orders (and tracking pushes) halve." },
+        { t: "viz", id: "estimation-calculator", caption: "Enter 20M daily users, 10 actions each, a large read:write ratio and a 5x peak factor to get close to the 11,600 peak discovery requests per second, then change the peak factor and watch it move." },
         { t: "h", text: "What the numbers tell us" },
         { t: "list", ordered: false, items: [
           "**Discovery is 40 times the order traffic** (11,600 vs 290 per second at peak). It should be served from caches and a search index and must never run through the order database.",
@@ -52778,7 +53340,7 @@ SDH.addTopic({
           ["POST /v1/partner/offers/{id}/accept|decline", "Partner response", "Offer expires; late accept returns 410"],
           ["POST /v1/partner/orders/{id}/picked-up|delivered", "Delivery progress", "Delivery confirmed with OTP or photo"]
         ], caption: "Endpoints by actor." },
-        { t: "code", lang: "json", caption: "POST /v1/orders   (Idempotency-Key: cart_77-v3)", code: `{
+        { t: "code", lang: "json", caption: "POST /v1/orders   (Idempotency-Key: cart_77-v3-attempt1)", code: `{
   "cart_id": "cart_77",
   "cart_version": 3,
   "address_id": "addr_12",
@@ -52792,9 +53354,9 @@ SDH.addTopic({
 
 409 Conflict
 { "error": "CART_CHANGED", "changes": [
-    { "item_id": "it_5", "change": "UNAVAILABLE" },
+    { "item_id": "it_5", "change": "UNAVAILABLE", "old_minor": 10000 },
     { "item_id": "it_9", "change": "PRICE", "old_minor": 12000, "new_minor": 14000 } ],
-  "new_total_minor": 50700 }` },
+  "new_total_minor": 40700 }` },
         { t: "p", text: "Three design points. `expected_total_minor` lets the server refuse to charge a different amount than the screen showed. `cart_version` prevents ordering from a stale cart on a second device. The `409 CART_CHANGED` body tells the client exactly what changed so it can ask the customer to confirm. Errors: `422` address not serviceable, `409` restaurant closed or order already placed for this cart, `429` with `Retry-After`, `503` when a city is in load-shed mode. Lists use cursor pagination ([[api-design-best-practices]])." }
       ]
     },
@@ -52805,7 +53367,7 @@ SDH.addTopic({
         { t: "table", head: ["Data", "Store", "Key and shard key", "Why"], rows: [
           ["Restaurants, menus, items, hours", "Relational (source of truth)", "restaurant_id", "Structured, edited by owners, needs constraints"],
           ["Discovery index", "Elasticsearch or OpenSearch", "Routed by city / geo shard", "Geo distance, text, facets, ranking ([[search-engines]])"],
-          ["Menu cache", "Redis plus CDN", "restaurant_id + menu_version", "Read 1000x more than written"],
+          ["Menu cache", "Redis plus CDN", "restaurant_id + menu_version", "Read far more often than written"],
           ["Carts", "Redis with durable backing", "user_id", "Short lived, frequently updated"],
           ["Orders, items, events", "Relational, sharded", "user_id (shard number embedded in order_id); secondary view by restaurant", "State machine needs transactions and uniqueness"],
           ["Partner live location and state", "In-memory geo index per city", "cell id and partner_id", "100k writes/s, TTL liveness"],
@@ -52914,7 +53476,7 @@ CREATE TABLE order_events (
           { from: "r", to: "o", text: "accept, prep time 18 min", note: "CAS PLACED to ACCEPTED" },
           { from: "o", to: "c", text: "push: accepted, ETA updated", dashed: true }
         ] },
-        { t: "p", text: "Narration. The order service revalidates the cart against current data because the menu the user saw may be minutes old. It persists the order before asking for money, so a crash never leaves a charge without an order. Only after payment succeeds is the restaurant notified: kitchens must never cook an unpaid order (cash orders skip this gate, with risk limits). The tablet notification is retried and alarmed because a silent tablet is one of the most common real failures; after a few minutes without acknowledgment the system calls the restaurant or cancels and refunds." },
+        { t: "p", text: "Narration. The order service revalidates the cart against current data because the menu the user saw may be minutes old. It persists the order before asking for money, so a crash never leaves a charge without an order. Only after payment succeeds is the restaurant notified: kitchens must never cook an unpaid order (cash orders skip this gate, with risk limits). The tablet notification is retried and alarmed because a silent tablet is a failure the design must expect; after a few minutes without acknowledgment the system calls the restaurant or cancels and refunds." },
         { t: "h", text: "Core flow 2: assign and deliver" },
         { t: "sequence", caption: "Dispatch is timed against food readiness, with a decline and reassignment.", actors: [{ id: "d", label: "Dispatch" }, { id: "g", label: "Geo index" }, { id: "a", label: "Partner A" }, { id: "b", label: "Partner B" }, { id: "o", label: "Order service" }], steps: [
           { from: "o", to: "d", text: "OrderAccepted (prep_eta = 18 min)", dashed: true },
@@ -52924,7 +53486,7 @@ CREATE TABLE order_events (
           { from: "a", to: "d", text: "decline", dashed: true },
           { from: "d", to: "b", text: "offer" },
           { from: "b", to: "d", text: "accept" },
-          { from: "d", to: "d", text: "TX in dispatch DB: insert assignment ASSIGNED + outbox", note: "unique active assignment per partner slot" },
+          { from: "d", to: "d", text: "TX in dispatch DB: insert assignment ASSIGNED + outbox", note: "unique per partner slot and per order" },
           { from: "d", to: "o", text: "partner assigned (idempotent event)", dashed: true },
           { from: "b", to: "o", text: "picked up, then delivered (OTP)" }
         ] },
@@ -52944,10 +53506,10 @@ CREATE TABLE order_events (
         ] },
         { t: "p", text: "**Decision:** a search index routed by city, with the restaurant document containing location, serviceable area, cuisines, rating, price band, open hours and a coarse `is_accepting_orders` flag. Query flow: (1) filter to restaurants whose serviceable area covers the customer point (a geo-shape query, or precomputed geohash cells stored as a keyword field, see [[geospatial-indexing]]); (2) apply filters; (3) rank by a score mixing popularity, rating, predicted delivery time and personalization; (4) attach an ETA estimate from a cheap precomputed table (restaurant cell to customer cell by time of day) rather than calling routing for hundreds of results." },
         { t: "h", text: "Menus and item availability" },
-        { t: "p", text: "Menus change rarely (price, new item) but availability toggles many times a day ('no more paneer'). Treat them differently:" },
+        { t: "p", text: "We assume menus change rarely (price, new item) but availability toggles many times a day ('no more paneer'). Treat them differently:" },
         { t: "steps", title: "Menu read and update path", items: [
           { title: "Versioned menu blob", text: "Publishing a menu produces an immutable JSON with `menu_version`, cached in Redis and on the CDN keyed by restaurant and version. Immutable objects never need invalidation ([[cdn]])." },
-          { title: "Separate availability overlay", text: "A small per-restaurant set of unavailable item ids in Redis, updated instantly when the restaurant toggles. The API (or the client) merges it with the menu. This keeps the big blob cacheable while availability stays fresh within seconds." },
+          { title: "Separate availability overlay", text: "A small per-restaurant set of unavailable item ids in Redis, updated instantly when the restaurant toggles. The API (or the client) merges it with the menu. The CDN caches only the versioned blob (the small version pointer and the overlay have a very short TTL or none), so the big blob stays cacheable while availability stays fresh within seconds." },
           { title: "Propagation", text: "Restaurant DB changes flow via change data capture to Kafka, and consumers update the index, the cache and the overlay. Order of events is per restaurant id (the Kafka key)." },
           { title: "Checkout revalidation", text: "The authoritative check reads current price and availability in the order transaction path. A stale menu can cause a 409 with the changes, never a wrong charge." },
           { title: "Failure behavior", text: "If the overlay cache is lost, rebuild it from the database; if the search index lags, the restaurant may appear open for a few extra seconds and the order is rejected at checkout." }
@@ -53006,7 +53568,7 @@ CREATE TABLE order_events (
         ] },
         { t: "h", text: "Batching (stacked orders)" },
         { t: "p", text: "A partner carries two orders if it saves enough time without hurting either customer. A candidate batch is valid only if: the restaurants are the same or a short detour apart, both foods will be ready within a few minutes of each other, the drop-offs are roughly in the same direction, the first customer's added delay is below a bound (for example 8 minutes), and the food type tolerates it (not ice cream behind a soup). The dispatcher computes the best stop sequence for two orders (only a few permutations respecting pickup-before-drop), compares total cost against two separate trips, and batches only when cheaper. Each assignment then carries a list of ordered stops, and ETA for the second customer includes the first stop." },
-        { t: "p", text: "The partner claim is atomic in the geo index (status FREE to OFFERED with a TTL) and backed durably by a constraint on active assignments per partner slot in the dispatch database (sharded by city, so all of a partner rows are together; the orders database is sharded by user and could not check it). A partner with a batch has capacity 2, so the constraint is on the slot count, not on 'one active order'." },
+        { t: "p", text: "The partner claim is atomic in the geo index (one of the partner's slots goes from FREE to OFFERED with a TTL) and backed durably by two constraints, one active assignment per partner slot and one per order (so a late accept of an expired offer cannot give an order two partners), in the dispatch database (sharded by city, so all of a partner rows are together; the orders database is sharded by user and could not check it). A partner with a batch has capacity 2, so the constraint is on the slot count, not on 'one active order'." },
         { t: "h", text: "ETA prediction, at a high level" },
         { t: "p", text: "The promise is a range, for example 32 to 40 minutes. Its parts: `ETA = assignment delay + max(remaining prep, partner travel to restaurant) + handoff time + travel to customer + building handoff`. Each component is estimated: prep from restaurant history and current load; travel from a routing service with traffic; handoff from typical values per restaurant and building type. A machine-learned model can predict the total directly from features (restaurant backlog, hour, weather, partner supply) and return quantiles, so we can show a range and set the promise at, say, the 80th percentile rather than the mean. The system **recomputes on events** (accepted, ready, partner assigned, picked up) and on a partner deviating from the route, and pushes changes only when they exceed a threshold so the screen does not flicker. Measure actual versus promised delivery time as the key quality metric." },
         { t: "h", text: "Live tracking" },
@@ -53071,7 +53633,7 @@ CREATE TABLE order_events (
       title: "Follow-up questions",
       blocks: [
         { t: "h", text: "The customer's app times out on Place Order and they tap again. What happens?" },
-        { t: "p", text: "The client reuses the idempotency key for the same cart version. The unique constraint on (user_id, key) returns the existing order, whose state may be PAYMENT_PENDING or PLACED. The payment call used the order id as its key, so no second charge occurs. If the client wrongly generated a new key, a secondary guard (the unique index on one live order per cart version) still blocks the duplicate." },
+        { t: "p", text: "The client reuses the idempotency key for the same checkout attempt. Only after a definitive payment failure does it start a new attempt with a new key, which the cart-version index allows because failed orders are excluded from it. The unique constraint on (user_id, key) returns the existing order, whose state may be PAYMENT_PENDING or PLACED. The payment call used the order id as its key, so no second charge occurs. If the client wrongly generated a new key, a secondary guard (the unique index on one live order per cart version) still blocks the duplicate." },
         { t: "h", text: "The restaurant accepts just as the auto-cancel timer fires. Who wins?" },
         { t: "p", text: "Both are conditional updates from PLACED with a version check; exactly one commits. If cancel wins, the accept returns 409 and the tablet shows cancelled; a refund is issued once. If accept wins, the timer's update affects zero rows and does nothing. No lock or coordination is needed beyond the row." },
         { t: "h", text: "How do you prevent ordering an item that just sold out?" },
@@ -53157,7 +53719,15 @@ CREATE TABLE order_events (
     { title: "H3 documentation", url: "https://h3geo.org/", type: "docs", author: "Uber / H3 project", why: "Cells for serviceability, partner lookup and demand heat maps.", free: true },
     { title: "Hello Interview: Design Gopuff (local delivery)", url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/gopuff", type: "article", author: "Hello Interview", why: "A related local-delivery breakdown with inventory and serviceability, good for contrast.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "microservices.io: Saga pattern", url: "https://microservices.io/patterns/data/saga.html", supports: "Compensating transactions, choreography versus orchestration, and lack of isolation in sagas" },
+    { title: "microservices.io: Transactional outbox", url: "https://microservices.io/patterns/data/transactional-outbox.html", supports: "State change and message commit together; the relay can publish duplicates" },
+    { title: "PostgreSQL: Partial indexes", url: "https://www.postgresql.org/docs/current/indexes-partial.html", supports: "A partial unique index constrains only rows matching its predicate" },
+    { title: "Elasticsearch: Geo-shape query", url: "https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-geo-shape-query", supports: "The contains relation finds indexed service areas that enclose a point" },
+    { title: "Stripe API: Idempotent requests", url: "https://docs.stripe.com/api/idempotent_requests", supports: "Payment retries with the same key return the saved result; keys can be removed after 24 hours" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-food-delivery.js:', e); } })();
@@ -53732,7 +54302,7 @@ SDH.addTopic({
         { t: 'list', ordered: false, items: [
           '**Idempotency**: match_id dedupes retries; points are added at most once (see deep dive 1). See [[idempotency-exactly-once]].',
           '**Pagination**: rank offsets are acceptable here, because a rank range is a native O(log N + K) read. Positions move while paging, which users accept on a live board; cap offset to the first few thousand and use the around-me query elsewhere.',
-          '**Errors**: 404 for a player not yet on a board (return rank null rather than an error in the UI), 409 if the same match_id arrives with different results (the score service keeps a small match_id to payload-hash record and checks it before appending), 429 for read abuse ([[rate-limiting-algorithms]]).',
+          '**Errors**: 404 for a player not yet on a board (return rank null rather than an error in the UI), 409 if the same match_id arrives with different results (the score service keeps a small match_id to payload-hash record, written only after all appends succeed and checked before appending, so a half-finished submission is retried rather than lost and the duplicate events are dropped downstream), 429 for read abuse ([[rate-limiting-algorithms]]).',
           '**Freshness**: as_of tells the client how old a cached answer is.'
         ] }
       ]
@@ -53837,7 +54407,7 @@ SDH.addTopic({
         ] },
         { t: 'p', text: "Check the precision. A Redis score is a double, which represents integers exactly only up to 2^53. A week has 604,800 seconds, which fits under 2^20 (1,048,576), leaving 33 bits for points: up to about 8.5 billion. For an all-time board spanning years, 20 bits of seconds run out after 12 days, so pass hours since launch instead (2^20 hours is more than a century) and accept that ties within the same hour are ordered arbitrarily. Saying this limit out loud shows you know the structure is not magic." },
         { t: 'h', text: 'Idempotency: ZINCRBY is not safe to retry' },
-        { t: 'p', text: "The log delivers at least once, so the same event can be processed twice (a consumer crashes after writing to Redis but before committing its offset). ZADD with an absolute value is idempotent; ZINCRBY is not. With a composite score we also cannot just increment, because the time part must be rewritten. Both problems are solved by one small server-side script that runs atomically." },
+        { t: 'p', text: "A log consumer that commits offsets after processing gets at-least-once delivery, so the same event can be processed twice (a consumer crashes after writing to Redis but before committing its offset). ZADD with an absolute value is idempotent; ZINCRBY is not. With a composite score we also cannot just increment, because the time part must be rewritten. Both problems are solved by one small server-side script that runs atomically." },
         { t: 'code', lang: 'text', code: "-- KEYS[1] = lb:{g1:daily:2026-12-13}   KEYS[2] = seen:{g1:daily:2026-12-13}:m_98121:p_42\n-- ARGV[1] = player id  ARGV[2] = points  ARGV[3] = seconds since window start\nif redis.call('SET', KEYS[2], 1, 'NX', 'EX', 3600) == false then\n  return 0                                   -- already applied: do nothing\nend\nlocal old = redis.call('ZSCORE', KEYS[1], ARGV[1])\nlocal pts = 0\nif old then pts = math.floor(tonumber(old) / 1048576) end\nlocal total = pts + tonumber(ARGV[2])\nlocal composite = total * 1048576 + (1048575 - tonumber(ARGV[3]))\nredis.call('ZADD', KEYS[1], composite, ARGV[1])\nreturn 1", caption: 'Lua script: dedupe marker and score update in one atomic step. The hash tag in braces is the same in both keys, so they share a cluster slot, while each board still gets its own tag and can live on a different primary.' },
         { t: 'p', text: "Memory for markers is real: 1 billion player results a day across three boards is 3 billion markers a day. With the one-hour expiry above, about 125 million are alive on average, on the order of 10 GB; keeping them for a week would cost more than the boards. One hour covers ordinary redelivery, and a longer replay after an outage should rebuild from absolute totals instead. Alternatively, dedupe upstream with the consumer's committed offsets plus a per-player last-applied event sequence stored next to the score. A clean alternative: have the updater consume **player totals** computed by a stream processor with exactly-once state ([[stream-processing]]) and write absolute values with ZADD, which is naturally idempotent. That is often the best production answer; the script is the simplest one to explain." },
         { t: 'h', text: 'Time-windowed boards' },
@@ -53851,7 +54421,7 @@ SDH.addTopic({
           { title: 'Grace period', text: 'At midnight UTC new matches go to the new key. Matches that ended before midnight may still be in the log, so keep accepting them into the old key for a few minutes.' },
           { title: 'Freeze and validate', text: 'After the grace period, stop writes to the old key, run anti-cheat checks on the top ranks and remove disqualified players with ZREM.' },
           { title: 'Snapshot', text: 'Write final standings to the database (page through the set in chunks to avoid long blocking), then publish rewards from that immutable snapshot, not from Redis.' },
-          { title: 'Expire', text: 'Set a TTL on the old key. Deleting a huge key synchronously stalls Redis, so use UNLINK or lazy expiry, which free memory in the background.' }
+          { title: 'Expire', text: 'Retire the old key once the snapshot is verified. Deleting a huge key synchronously stalls Redis, so remove it with UNLINK, which reclaims memory in another thread. Expiry only does that if `lazyfree-lazy-expire` is enabled (it is off by default).' }
         ] }
       ]
     },
@@ -53895,7 +54465,7 @@ SDH.addTopic({
           ['Total Redis loss', 'No boards', 'Bulk load from player totals in the database (about 17 minutes for 200M at 200k/s), then re-read database totals for players who played during the load; serve cached top-K meanwhile.']
         ], caption: 'Scaling and failures.' },
         { t: 'h', text: 'Persistence and recovery' },
-        { t: 'p', text: "Redis offers snapshots (RDB) and an append-only file (AOF, fsynced every second by default, so up to about a second of writes can be lost). Use both plus replicas for fast recovery, and treat them as optimisations: correctness comes from the durable event log and totals table. The database consumer stores the last applied log offset per partition in the same transaction as the totals. When repairing or rebuilding with increment-based updaters, pause the updater for that partition, load totals only once the database has reached at least the updater position, then resume the updater from the database offset. Otherwise increments already inside a loaded total are added again, or ones the database has not seen yet are overwritten. Snapshotting a large instance forks the process and copies memory pages under write load, so leave memory headroom or snapshot on replicas." },
+        { t: 'p', text: "Redis offers snapshots (RDB) and an append-only file (AOF, off by default; its default fsync policy when enabled is once per second, so up to about a second of writes can be lost). Use both plus replicas for fast recovery, and treat them as optimisations: correctness comes from the durable event log and totals table. The database consumer stores the last applied log offset per partition in the same transaction as the totals. When repairing or rebuilding with increment-based updaters, pause the updater for that partition, load totals only once the database has reached at least the updater position, then resume the updater from the database offset. Otherwise increments already inside a loaded total are added again, or ones the database has not seen yet are overwritten. Snapshotting a large instance forks the process and copies memory pages under write load, so leave memory headroom or snapshot on replicas." },
         { t: 'h', text: 'Consistency' },
         { t: 'p', text: "Boards are eventually consistent with the game by the lag of the pipeline, typically under a second. Replica reads can be slightly stale, which is fine for top-K. For a player's own rank right after a match, read from the primary or accept a brief delay with a 'updating' indicator ([[replication-lag-patterns]]). Money or prizes must come from the frozen snapshot in the database, never from a live Redis read." },
         { t: 'h', text: 'Multi-region' },
@@ -54026,7 +54596,18 @@ SDH.addTopic({
     { title: 'Building a real-time gaming leaderboard with Amazon ElastiCache for Redis', url: 'https://aws.amazon.com/blogs/database/building-a-real-time-gaming-leaderboard-with-amazon-elasticache-for-redis/', type: 'article', author: 'AWS', why: 'A practical managed-Redis leaderboard example.', free: true },
     { title: 'Skip list', url: 'https://en.wikipedia.org/wiki/Skip_list', type: 'article', author: 'Wikipedia', why: 'Understand the structure, including the indexable variant that stores link widths for rank.', free: true }
   ],
-  viz: ['estimation-calculator']
+  viz: ['estimation-calculator'],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Redis: Sorted sets", url: "https://redis.io/docs/latest/develop/data-types/sorted-sets/", supports: "Equal scores are ordered lexicographically; sorted sets suit leaderboards" },
+    { title: "Redis: ZADD", url: "https://redis.io/docs/latest/commands/zadd/", supports: "Hash table plus skip list, O(log N) updates, GT option, exact integers only up to 2^53" },
+    { title: "Redis source: t_zset.c", url: "https://raw.githubusercontent.com/redis/redis/unstable/src/t_zset.c", supports: "Skip-list links store spans, which is how rank is computed" },
+    { title: "Redis: Persistence", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/", supports: "RDB and AOF, fsync every second, fork cost of snapshots" },
+    { title: "Redis: Replication", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/", supports: "Replication is asynchronous by default" },
+    { title: "Redis: Benchmarks", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/", supports: "Command execution is mostly single-threaded; throughput on the order of 100,000 requests per second" },
+    { title: "Redis: Cluster specification", url: "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/", supports: "Keys map to hash slots; hash tags keep related keys in one slot" },
+    { title: "Redis: UNLINK", url: "https://redis.io/docs/latest/commands/unlink/", supports: "UNLINK reclaims memory in a different thread" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-leaderboard.js:', e); } })();
@@ -54062,7 +54643,7 @@ SDH.addTopic({
       blocks: [
         { t: "table", head: ["Type", "Requirement", "Why it matters"], rows: [
           ["Functional", "Producers publish messages to a named **topic**; messages carry an optional key, a value (bytes), and headers", "The unit of publishing and of access control"],
-          ["Functional", "Consumers subscribe to a topic as part of a **consumer group**; each message in the topic is delivered to exactly one member of each group", "Scale-out consumption plus independent applications"],
+          ["Functional", "Consumers subscribe to a topic as part of a **consumer group**; each message goes to one member of each group (redelivery is possible after failures)", "Scale-out consumption plus independent applications"],
           ["Functional", "Per-key ordering: all messages with the same key are read in the order they were written", "Needed for state machines per entity (one order, one account)"],
           ["Functional", "Retention by time or size, and optional **log compaction** (keep the latest value per key)", "Replay, new consumers catching up, changelog topics"],
           ["Functional", "Consumers can seek: rewind to an offset or timestamp, and replay", "Recovery from consumer bugs"],
@@ -54152,7 +54733,7 @@ SDH.addTopic({
 { "partition": 17, "error": null, "base_offset": 88231907, "log_append_time": 1760000000130 }`, caption: "The client picks the partition (hash of key, or round robin), so a produce request goes straight to that partition's leader with no proxy hop." },
         { t: "list", ordered: false, items: [
           "**acks=0**: fire and forget, may lose on any failure. **acks=1**: leader wrote it to its log, lost if the leader dies before followers copy it. **acks=all**: acknowledged only after every replica in the in-sync set has it. Pair `acks=all` with `min.insync.replicas=2` (see deep dive 1).",
-          "**Idempotent producer**: the broker tracks `(producer_id, partition) -> last sequence` and silently drops a retried batch it already appended. This removes duplicates caused by producer retries, which is the dominant source of duplicates in practice.",
+          "**Idempotent producer**: the broker tracks `(producer_id, partition) -> last sequence` and silently drops a retried batch it already appended. This removes duplicates caused by the producer's own automatic retries. It does not cover an application that sends the same event a second time.",
           "**Partitioner**: `partition = hash(key) mod N` for keyed messages (ordering per key), sticky round robin for keyless ones (fills a batch for one partition before moving on, which improves batching)."
         ] },
         { t: "h", text: "Consumer" },
@@ -54186,9 +54767,9 @@ ChangeVisibility(queue, receipt_handle, extra_s)           // heartbeat for slow
         { t: "h", text: "Data plane: partitions as segmented logs on local disk" },
         { t: "p", text: "A **topic** is split into **partitions**; a partition is one ordered, immutable sequence of records, each with a monotonically increasing 64-bit **offset**. On disk a partition is a directory of **segment** files." },
         { t: "code", lang: "text", code: `orders-17/
-  00000000000000000000.log        # records 0..88,231,906   (segment base offset in the name)
-  00000000000000000000.index      # sparse: offset -> byte position, one entry per ~4 KiB
-  00000000000000000000.timeindex  # sparse: timestamp -> offset
+  00000000000087183331.log        # records 87,183,331..88,231,906 (name = base offset)
+  00000000000087183331.index      # sparse: offset -> byte position, one entry per ~4 KiB
+  00000000000087183331.timeindex  # sparse: timestamp -> offset
   00000000000088231907.log        # active segment: only this one is appended to
   00000000000088231907.index
   leader-epoch-checkpoint         # (epoch, start offset) history for safe truncation
@@ -54196,8 +54777,8 @@ ChangeVisibility(queue, receipt_handle, extra_s)           // heartbeat for slow
         { t: "p", text: "**Record batch format.** Producers send batches, and the broker stores the batch as-is: a header (base offset, length, CRC, producer id/epoch/sequence, compression codec, timestamps) followed by the compressed records. Storing the producer's bytes without re-encoding is what lets the broker use zero-copy transfer to consumers." },
         { t: "p", text: "**Lookup by offset.** To read offset 88,500,000: binary-search the list of segment base offsets (file names, held in memory) to find the right segment, binary-search the **sparse index** (an entry about every 4 KiB of log, so at most 4 KiB to scan) for the largest indexed offset at or below the target, then scan forward from that byte position. The index is memory-mapped; at 2 MiB per GiB it always lives in page cache." },
         { t: "compare", title: "Why not a database or a linked list of individual messages?", items: [
-          { name: "Append-only segmented log", pros: ["Sequential writes: spinning disks do hundreds of MB/s sequentially but only hundreds of random IOPS (SSDs narrow the gap but still favor sequential writes)", "Lets the OS page cache be the cache: no double buffering", "Retention is deleting whole files", "Replication is copying a byte range, offset-addressed"], cons: ["No random delete or update: queue-mode per-message acks must be layered on top", "Compaction must be done by rewriting segments"], useWhen: "Throughput and replay matter (Kafka, Pulsar's BookKeeper ledgers, Redpanda)." },
-          { name: "B-tree or LSM store per message (database as queue)", pros: ["Per-message state, priorities, delays and deletes are natural", "Easy to build on an existing RDBMS (Postgres with SKIP LOCKED)"], cons: ["Every message costs index maintenance and, in LSM, compaction write amplification", "Throughput tops out at tens of thousands of messages per second per node", "Deletes leave tombstones and bloat"], useWhen: "Low volume, you already run the database, and you want transactional enqueue with business data (see [[outbox-pattern]])." }
+          { name: "Append-only segmented log", pros: ["Sequential writes: spinning disks do hundreds of MB/s sequentially but only hundreds of random IOPS (SSDs narrow the gap but still favor sequential writes)", "Lets the OS page cache be the cache: no double buffering", "Retention is deleting whole files", "Replication is copying a byte range, offset-addressed"], cons: ["No random delete or update: queue-mode per-message acks must be layered on top", "Compaction must be done by rewriting segments"], useWhen: "Throughput and replay matter (Kafka, Pulsar's BookKeeper storage, Redpanda)." },
+          { name: "B-tree or LSM store per message (database as queue)", pros: ["Per-message state, priorities, delays and deletes are natural", "Easy to build on an existing RDBMS (Postgres with SKIP LOCKED)"], cons: ["Every message costs index maintenance and, in LSM, compaction write amplification", "Per-node throughput is typically far below a sequential log, because every message costs several index and row updates", "Deletes leave tombstones and bloat"], useWhen: "Low volume, you already run the database, and you want transactional enqueue with business data (see [[outbox-pattern]])." }
         ] },
         { t: "h", text: "Partitioning: topic to partitions to brokers" },
         { t: "p", text: "Partitions are the unit of **parallelism** (one consumer per partition per group), **ordering** (total order inside one partition only), **replication** and **placement** (each partition's replicas live on distinct brokers, spread across racks/AZs). Message to partition is `hash(key) mod N`. Changing N later reshuffles keys, so teams over-provision partitions up front (the 100-partition minimum above, usually rounded to 120 or 256). Partition to broker assignment is not a hash ring but an explicit table in the control plane, so the controller can move individual replicas ([[sharding-partitioning]], [[consistent-hashing]] contrasts that with ring placement)." },
@@ -54208,7 +54789,7 @@ ChangeVisibility(queue, receipt_handle, extra_s)           // heartbeat for slow
           ["Broker registrations and liveness", "Heartbeats to the controller", "Brokers"],
           ["Consumer group membership and committed offsets", "Internal compacted topic `__consumer_offsets` (key = group+topic+partition)", "Group coordinator broker"]
         ], caption: "Offsets are stored in the broker itself as a compacted log. That removes any external database from the consume path." },
-        { t: "p", text: "The metadata store needs linearizable writes and a single source of truth, so it runs on a [[consensus-raft-paxos]] quorum: ZooKeeper in older Kafka, an internal Raft quorum (KRaft) in newer Kafka. Three or five controller nodes; one is the active controller. Brokers consume the metadata log like any other log, so each broker holds a full cached copy of the cluster map and clients get metadata from any broker." }
+        { t: "p", text: "The metadata store needs linearizable writes and a single source of truth, so it runs on a [[consensus-raft-paxos]] quorum: ZooKeeper in older Kafka, an internal Raft quorum (KRaft) in newer Kafka (Kafka 4.0 removed ZooKeeper entirely). Three or five controller nodes; one is the active controller. Brokers consume the metadata log like any other log, so each broker holds a full cached copy of the cluster map and clients get metadata from any broker." }
       ]
     },
     {
@@ -54315,7 +54896,7 @@ t6    B3 rejoins, asks B2 for end of epoch 5, truncates/fetches to match, catche
           ["acks=all, unclean=true", "May lose acked data on total ISR loss", "Always has a leader if any replica is alive", "Metrics where a gap beats an outage"]
         ], caption: "Durability versus availability is a configuration, not a fixed property." },
         { t: "h", text: "Failure detection and the controller" },
-        { t: "p", text: "Brokers heartbeat to the controller; a broker whose session expires (about 6-18 s depending on config, see [[failure-detection]]) is declared dead. The controller then computes new leaders for every partition the broker led (one bulk metadata record, not thousands of individual elections), appends it to the Raft metadata log, and brokers apply it. Clients that hit the old leader receive `NOT_LEADER_OR_FOLLOWER`, refresh metadata and retry. If the **controller** itself dies, the Raft quorum elects another in seconds ([[leader-election]]); partitions keep serving since leaders do not need the controller for the data path. This is the key architectural point: **the controller is on the control path only**." },
+        { t: "p", text: "Brokers heartbeat to the controller; a broker whose session expires (`broker.session.timeout.ms`, 9 s by default in KRaft, see [[failure-detection]]) is declared dead. The controller then computes new leaders for every partition the broker led (as a batch of metadata records, not thousands of separate election rounds), appends it to the Raft metadata log, and brokers apply it. Clients that hit the old leader receive `NOT_LEADER_OR_FOLLOWER`, refresh metadata and retry. If the **controller** itself dies, the Raft quorum elects another in seconds ([[leader-election]]); partitions keep serving since leaders do not need the controller for the data path. This is the key architectural point: **the controller is on the control path only**." },
         { t: "callout", kind: "warn", title: "Fsync is not what makes it durable", text: "Brokers usually do not fsync every write. Durability comes from the data being on **multiple machines' memory and disks**, with fsync happening in the background. A simultaneous power loss on all replicas (same rack, same AZ) can lose unflushed data. Spread replicas across racks and AZs (rack-aware placement) so correlated failures do not hit the whole ISR." }
       ]
     },
@@ -54328,13 +54909,13 @@ t6    B3 rejoins, asks B2 for end of epoch 5, truncates/fetches to match, catche
         { t: "steps", items: [
           { title: "Sequential I/O", text: "Appending to the end of a file is sequential. A disk streams hundreds of MB/s sequentially but serves only a few hundred to a few thousand random operations per second, and SSDs still prefer sequential writes (less write amplification). The log never seeks to write." },
           { title: "Page cache as the cache", text: "The broker writes through the OS page cache and does not maintain a JVM-heap copy. A write lands in memory and is flushed asynchronously; a fetch for recently written data is served from the same pages. No double caching, no GC pressure from millions of message objects, and the cache survives a broker process restart (the OS keeps it)." },
-          { title: "Batching and compression", text: "Producers batch many records per request, compress the whole batch (LZ4, Snappy, ZSTD), and the broker stores that batch unchanged. Network, disk and replication all move compressed batches. Typical text-ish payloads compress 2-5x, which is a 2-5x multiplier on every capacity number in the estimation." },
+          { title: "Batching and compression", text: "Producers batch many records per request, compress the whole batch (LZ4, Snappy, ZSTD), and the broker stores that batch unchanged. Network, disk and replication all move compressed batches. The ratio depends on the data. If your payloads compress 3x, network and disk needs drop by about that factor; the estimation above conservatively assumes no compression." },
           { title: "Zero-copy reads", text: "A fetch response is just a file range. With `sendfile`, the kernel moves bytes from the page cache straight to the socket without copying them through user space. That is why a broker can saturate a 10 GbE NIC with modest CPU. (Caveat: with TLS the bytes must pass through user space for encryption, so zero-copy is lost and CPU cost rises; plan for it.)" },
           { title: "Simple structure, no per-message state", text: "The broker does not track which consumer got which message. A consumer position is one integer per partition per group. Delivery bookkeeping, which dominates traditional brokers, costs nearly nothing." }
         ] },
         { t: "callout", kind: "tip", title: "One thing breaks it", text: "A consumer reading very old data pulls cold segments from disk into the page cache and can evict the hot tail that all the tailing consumers and followers need. Mitigations: quotas on fetch bandwidth per client, separating bulk-reprocessing onto a tier (read from object storage), and keeping an eye on page cache hit ratio as a first-class SLI." },
         { t: "h", text: "Retention" },
-        { t: "p", text: "Deletion is per segment: a background task deletes any closed segment whose newest record is older than the retention time, or deletes oldest segments while the partition is over its size limit. Because it removes whole files there is no compaction pause and no fragmentation. The active segment is never deleted, so a quiet partition can keep old data longer than the time limit." },
+        { t: "p", text: "Deletion is per segment: a background task deletes any closed segment whose newest record is older than the retention time, or deletes oldest segments while the partition is over its size limit. Because it removes whole files there is no compaction pause and no fragmentation. Deletion works on whole segments, so data can outlive the limit until its segment is closed. Kafka forces a roll after `segment.ms` (7 days by default) so that quiet partitions still age out." },
         { t: "h", text: "Log compaction" },
         { t: "p", text: "For changelog-style topics (latest user profile, latest config, the offsets topic itself), time-based deletion is wrong: you want the **latest record per key forever**. Compaction rewrites closed segments, keeping only the newest record for each key. A delete is a record with a null value (a **tombstone**), kept for `delete.retention.ms` so slow consumers see it, then removed." },
         { t: "code", lang: "text", code: `Before compaction (key:value):   After compaction:
@@ -54358,7 +54939,7 @@ Offsets are preserved (gaps appear); a consumer reading from offset 0 simply see
       title: "Deep dive 3: consumer groups, offsets and delivery semantics",
       blocks: [
         { t: "h", text: "Group membership and rebalancing" },
-        { t: "p", text: "Rule: within a group, **each partition is read by exactly one member at a time**. That gives per-partition order and no coordination between consumers. Corollary: parallelism is capped by partition count; a 101st consumer for 100 partitions sits idle. A **group coordinator**, the broker leading the offsets-topic partition for `hash(group)`, tracks members by heartbeat. A membership change (join, leave, session timeout) triggers a **rebalance**: partitions are redistributed and the group's **generation** increments." },
+        { t: "p", text: "Rule: within a group, **each partition is read by exactly one member at a time**. That gives per-partition order and no coordination between consumers. Corollary: parallelism is capped by partition count; a 101st consumer for 100 partitions sits idle. A **group coordinator**, the broker leading the offsets-topic partition for `hash(group)`, tracks members by heartbeat. A membership change (join, leave, session timeout) triggers a **rebalance**: partitions are redistributed and the group's **generation** increments. This describes Kafka's classic protocol. Kafka 4.0 made a newer one generally available (`group.protocol=consumer`), in which the coordinator computes assignments and rebalances incrementally." },
         { t: "compare", title: "Rebalance strategies", items: [
           { name: "Eager (stop the world)", pros: ["Simple: everyone revokes all partitions, then receives a fresh assignment"], cons: ["The entire group pauses during every join or leave; a rolling deploy of 100 consumers causes 100 pauses", "A flapping member stalls everyone"], useWhen: "Small groups; legacy clients." },
           { name: "Cooperative incremental", pros: ["Only partitions that move are revoked; others keep processing", "Rolling restarts barely disturb throughput"], cons: ["Needs two rounds of rebalance; more client complexity"], useWhen: "Default for large groups." },
@@ -54372,14 +54953,14 @@ Offsets are preserved (gaps appear); a consumer reading from offset 0 simply see
           ["Process and commit atomically in the same transaction (offset stored with the result in the same DB)", "Both or neither", "Exactly-once effect for that sink"],
           ["Kafka transactions: consume, produce results, and commit offsets in one atomic transaction", "Aborted transaction invisible to `read_committed` consumers", "Exactly-once for read-process-write pipelines inside the broker"]
         ], caption: "Delivery semantics are decided by the order of ack and side effect, not by a broker flag." },
-        { t: "p", text: "State it plainly in the interview: **exactly-once delivery over an unreliable network is impossible; exactly-once effect is achievable** with idempotent producers (dedup by producer id and sequence), idempotent or transactional consumers, and atomic offset commits ([[delivery-semantics]], [[idempotency-exactly-once]]). The idempotent producer window is bounded (it remembers the last five batches per producer-partition in Kafka), and it survives a leader change because the sequence state is part of the replicated log." },
+        { t: "p", text: "State it plainly in the interview: **exactly-once delivery over an unreliable network is impossible; exactly-once effect is achievable** with idempotent producers (dedup by producer id and sequence), idempotent or transactional consumers, and atomic offset commits ([[delivery-semantics]], [[idempotency-exactly-once]]). The idempotent producer window is bounded (Kafka brokers keep at most five batches per producer per partition), and it survives a leader change because the sequence state is part of the replicated log." },
         { t: "h", text: "Queue mode on top of the log" },
         { t: "p", text: "Task queues need things a log lacks: **per-message** acknowledgement, retry of one failed message without blocking the ones behind it, delays, priorities and dead-lettering. A log with a single offset per partition suffers **head-of-line blocking**: one poison message stalls the partition if you retry it in place." },
         { t: "compare", title: "Log mode vs queue mode", items: [
-          { name: "Log mode (Kafka)", pros: ["Replay, multiple groups, high throughput", "Ordering per partition", "Trivial broker state"], cons: ["Head-of-line blocking on a slow or poison message", "Parallelism capped by partition count, not by number of workers", "No per-message delay or priority"], useWhen: "Event streams, pipelines, CDC, anything you might replay." },
-          { name: "Queue mode (SQS, RabbitMQ)", pros: ["Per-message ack, visibility timeout, redelivery and dead-letter queue", "Worker count independent of partitions: add 500 workers instantly", "Delays and priorities supported"], cons: ["Per-message state limits throughput (SQS standard queues still scale very high, but by sharding internally)", "No replay after delete", "FIFO queues are throttled, because strict order serialises work per message group"], useWhen: "Background jobs, task distribution, where each message is a unit of work." }
+          { name: "Log mode (Kafka)", pros: ["Replay, multiple groups, high throughput", "Ordering per partition", "Trivial broker state"], cons: ["Head-of-line blocking on a slow or poison message", "With consumer groups, parallelism is capped by partition count, not by number of workers", "No per-message delay or priority"], useWhen: "Event streams, pipelines, CDC, anything you might replay." },
+          { name: "Queue mode (SQS, RabbitMQ)", pros: ["Per-message ack, visibility timeout, redelivery and dead-letter queue", "Worker count independent of partitions: add 500 workers instantly", "Delays and priorities supported"], cons: ["Per-message state limits throughput (SQS standard queues still scale very high, but by sharding internally)", "No replay after delete", "FIFO queues have lower throughput quotas, and strict order serialises work within a message group"], useWhen: "Background jobs, task distribution, where each message is a unit of work." }
         ] },
-        { t: "p", text: "To build queue semantics on our log: keep a per-queue index of **in-flight** messages `(offset, deadline)` and an **ack set**. On receive, mark the message in-flight until `now + visibility_timeout`; on ack, record it in an ack bitmap, and advance the committed 'floor' offset when the lowest contiguous range is acked; on timeout, make it visible again with a bumped delivery count; after N deliveries, republish to a DLQ topic. Delays use a timer wheel or a delay topic partitioned by minute. This is what Pulsar's shared subscription and RocketMQ's retry topics approximate. Pragmatically: **run a log, and layer a queue API on it where needed**; the reverse costs you throughput." },
+        { t: "p", text: "To build queue semantics on our log: keep a per-queue index of **in-flight** messages `(offset, deadline)` and an **ack set**. On receive, mark the message in-flight until `now + visibility_timeout`; on ack, record it in an ack bitmap, and advance the committed 'floor' offset when the lowest contiguous range is acked; on timeout, make it visible again with a bumped delivery count; after N deliveries, republish to a DLQ topic. Delays use a timer wheel or a delay topic partitioned by minute. The in-flight and ack state must itself be written to a replicated log, or a coordinator failover forgets acks and redelivers. Kafka now ships this idea as **share groups** (KIP-932, production-ready in 4.2): several consumers can read one partition, acknowledge records individually, and have delivery attempts counted. Pragmatically: **run a log, and layer a queue API on it where needed**; the reverse costs you throughput." },
         { t: "viz", id: "kafka-partitions", caption: "Add consumers to a group and watch partitions get assigned; add more consumers than partitions and see the extras idle. Try producing keyed messages and see per-partition order." },
         { t: "viz", id: "consumer-lag-backpressure", caption: "Slow the consumers and watch lag grow while the retained log keeps absorbing the burst. Lag is the number to alert on." }
       ]
@@ -54390,7 +54971,7 @@ Offsets are preserved (gaps appear); a consumer reading from offset 0 simply see
       blocks: [
         { t: "table", head: ["What breaks", "At what scale", "Mitigation"], rows: [
           ["One hot partition (a celebrity key, or a skewed hash)", "Single leader capped at about 10-50 MB/s", "Salt the key (key plus random suffix) when per-key order is not required; split hot keys into sub-partitions; custom partitioner; monitor per-partition bytes in"],
-          ["Too many partitions per broker", "Beyond roughly several thousand replicas per broker in older designs", "Cap partitions per broker (we used 235). Failover time and metadata size grow with the count; the KRaft controller made 100k+ partitions per cluster practical"],
+          ["Too many partitions per broker", "ZooKeeper-era guidance: about 4,000 partitions per broker and 200,000 per cluster", "Cap partitions per broker (we used 235). Failover time and metadata size grow with the count; KRaft was designed to support more partitions"],
           ["Controller failover time", "Seconds, scaling with partition count", "Metadata in a replicated log means a new controller starts hot; bulk leader election records"],
           ["Replication saturates NIC during rebalance or broker replacement", "Moving a 12 TB broker's data at 1 GB/s still takes hours", "Throttle reassignment bandwidth; use tiered storage so there is less to copy; add brokers early"],
           ["Cold consumer evicts page cache", "A single backfill job", "Fetch quotas, dedicated read replicas or serve from tiered storage"],
@@ -54399,7 +54980,7 @@ Offsets are preserved (gaps appear); a consumer reading from offset 0 simply see
           ["Rack or AZ loss", "Whole AZ down", "Rack-aware replica placement with RF 3 over 3 AZs and `min.isr=2` keeps writes available through one AZ loss"]
         ] },
         { t: "h", text: "10x and 100x" },
-        { t: "p", text: "**10x (10M msg/s):** partitions and brokers scale roughly linearly because partitions are independent; the architecture does not change but the operational envelope does: bulk reassignments, tiered storage becomes mandatory, and the cluster is probably split by workload class. **100x:** a single cluster becomes a blast-radius problem more than a technical one. Companies running trillions of messages a day operate **many clusters** (per region, per use case) with a federation layer, topic-to-cluster routing and mirroring. The design question changes from 'how big can one cluster get' to 'how do we isolate failures'." },
+        { t: "p", text: "**10x (10M msg/s):** partitions and brokers scale roughly linearly because partitions are independent; the architecture does not change but the operational envelope does: bulk reassignments, tiered storage becomes mandatory, and the cluster is probably split by workload class. **100x:** a single cluster becomes a blast-radius problem more than a technical one. Very large users run **many clusters** (LinkedIn reported over 100, handling 7 trillion messages a day, in 2019), split by region and use case, with mirroring between them. The design question changes from 'how big can one cluster get' to 'how do we isolate failures'." },
         { t: "h", text: "Backpressure" },
         { t: "list", ordered: false, items: [
           "**Producer side:** per-client byte-rate quotas; when exceeded the broker delays the response (throttle time) rather than rejecting, so clients slow down without dropping data. A bounded in-memory buffer in the client blocks or errors the application instead of growing without limit.",
@@ -54415,16 +54996,16 @@ Offsets are preserved (gaps appear); a consumer reading from offset 0 simply see
       title: "Trade-offs and alternatives",
       blocks: [
         { t: "table", head: ["Decision", "We chose", "Alternative", "Why not the alternative"], rows: [
-          ["Storage structure", "Segmented append-only log on local disk", "Database table or per-message store", "Cannot reach 1M msg/s per cluster; per-message index cost and delete bloat"],
+          ["Storage structure", "Segmented append-only log on local disk", "Database table or per-message store", "Very hard to reach 1M msg/s; per-message index cost and delete bloat"],
           ["Replication", "Leader plus follower pull, ISR", "Per-partition Raft (Redpanda) or quorum writes (BookKeeper)", "Valid alternatives. Raft per partition gives simpler reasoning but means many groups and needs RF 5 to tolerate 2 failures; BookKeeper decouples storage from serving at the price of an extra component and hop"],
           ["Delivery", "Pull with long poll", "Push to consumers", "Push needs per-consumer flow control, drops slow consumers or overruns them"],
-          ["Metadata", "Raft quorum inside the cluster (KRaft)", "External ZooKeeper/etcd", "External store is one more system to run and caps partition counts; but it is the simpler thing to build on day one"],
+          ["Metadata", "Raft quorum inside the cluster (KRaft)", "External ZooKeeper/etcd", "External store is one more system to run and slows metadata at high partition counts; but it is the simpler thing to build on day one"],
           ["Ordering", "Per partition, key based", "Global total order", "A global order serialises all writes through one node"],
           ["Semantics", "At-least-once default, idempotent producer, optional transactions", "Claim exactly-once always", "Cannot be provided across arbitrary side effects; costs latency and complexity"],
           ["Mode", "Log, with a queue API layered on if needed", "Pure queue (RabbitMQ/SQS style)", "Loses replay and multi-group reads; fine for task queues"],
           ["Brokers store everything locally", "Hot tail local, cold on object storage (tiering)", "All local", "Disk-bound sizing, slow broker replacement"]
         ] },
-        { t: "p", text: "**Managed alternatives.** SQS is a queue-mode service with at-least-once standard queues and FIFO queues with deduplication and per-group ordering; Amazon Kinesis and Google Pub/Sub sit nearer to the log model; Pulsar separates stateless serving brokers from BookKeeper storage nodes, which makes scaling compute and storage independent and rebalancing instant, at the cost of an extra layer. In an interview, choosing 'use Kafka' for event streams and 'use SQS' for task queues is a perfectly good answer; the point of this design is to know what you bought." },
+        { t: "p", text: "**Managed alternatives.** SQS is a queue-mode service with at-least-once standard queues and FIFO queues with deduplication and per-group ordering; Amazon Kinesis is a sharded log close to this design; Google Pub/Sub acknowledges messages individually but can replay retained ones with seek, so it sits between the two. Pulsar separates stateless serving brokers from BookKeeper storage nodes, so compute and storage scale independently and moving a topic between brokers copies no data, at the cost of an extra layer. In an interview, choosing 'use Kafka' for event streams and 'use SQS' for task queues is a perfectly good answer; the point of this design is to know what you bought." },
         { t: "p", text: "**What breaks the pure-log answer.** Per-message delays, priorities, very large worker pools and poison-message isolation are queue features. If the requirement list leans there, start from queue mode and say you would give up replay. See also [[pub-sub]] for fan-out semantics and [[event-sourcing]] for treating the log as the source of truth." }
       ]
     },
@@ -54439,11 +55020,11 @@ Offsets are preserved (gaps appear); a consumer reading from offset 0 simply see
         { t: "h", text: "3. How do you add a broker, and how do you move data?" },
         { t: "p", text: "A new broker holds nothing until the controller reassigns replicas to it. A reassignment adds the new broker as a follower of a partition, waits until it has caught up and joined the ISR, then removes the old replica and optionally moves leadership. Throttle the replication bandwidth so foreground traffic survives. Cruise-control style tools compute balanced moves by disk, bytes in, and leader count. Tiered storage makes this far faster." },
         { t: "h", text: "4. How would you implement a delayed message, 'deliver in 10 minutes'?" },
-        { t: "p", text: "A log cannot reorder, so put delayed messages in separate **delay buckets** (topics per delay tier, or per minute), have a scheduler consume the bucket, hold until due time, and republish to the target topic. For large delay ranges use a time-wheel or sorted store keyed by due time ([[cs-job-scheduler]] covers this in depth). RocketMQ supports fixed delay levels or timer messages; SQS supports up to 15 minutes natively." },
+        { t: "p", text: "A log cannot reorder, so put delayed messages in separate **delay buckets** (topics per delay tier, or per minute), have a scheduler consume the bucket, hold until due time, and republish to the target topic. For large delay ranges use a time-wheel or sorted store keyed by due time ([[cs-job-scheduler]] covers this in depth). RocketMQ 5 accepts a delivery timestamp, up to 24 hours ahead by default; SQS delay queues go up to 15 minutes." },
         { t: "h", text: "5. How do you handle a poison message?" },
         { t: "p", text: "Do not block the partition forever. After N failed attempts, publish the message plus error metadata to a dead-letter topic, commit past it, alert, and provide tooling to inspect and replay. Retry with backoff using separate retry topics (retry-1m, retry-10m) so the main partition keeps moving ([[dead-letter-backpressure]], [[retries-backoff-jitter]])." },
         { t: "h", text: "6. How do you do cross-region replication?" },
-        { t: "p", text: "Run a cluster per region and a mirroring service (MirrorMaker 2, Cluster Linking) that consumes from the source and produces to the target, usually asynchronously. Offsets differ between clusters, so the mirror must translate consumer group offsets for failover. Active-active needs topic naming (`us.orders`) to avoid loops and idempotent consumers, since failover replays some data ([[multi-region-architecture]], [[disaster-recovery]]). A single cluster stretched over a WAN would add 50-100 ms to every acks=all produce." },
+        { t: "p", text: "Run a cluster per region and mirror topics asynchronously. MirrorMaker 2 consumes from the source and produces to the target, so offsets can differ and it has to translate consumer group offsets for failover. Confluent's Cluster Linking instead copies topics byte for byte and preserves offsets. Active-active needs topic naming (`us.orders`) to avoid loops and idempotent consumers, since failover replays some data ([[multi-region-architecture]], [[disaster-recovery]]). A single cluster stretched over a WAN would add 50-100 ms to every acks=all produce." },
         { t: "h", text: "7. Why can't I just use a database table as a queue?" },
         { t: "p", text: "You can, up to tens of thousands of messages per second, and it gives you transactional enqueue with business data, which Kafka cannot. It breaks when polling queries contend on hot rows (use `SELECT ... FOR UPDATE SKIP LOCKED`), when the table bloats with deleted rows, and when you need many independent consumers and replay. Use it for low volume, and use the [[outbox-pattern]] to bridge to a real broker." },
         { t: "h", text: "8. What would you monitor and alert on first?" },
@@ -54514,10 +55095,23 @@ Offsets are preserved (gaps appear); a consumer reading from offset 0 simply see
     { title: "Apache Kafka documentation: Design and Replication", url: "https://kafka.apache.org/documentation/#design", type: "docs", author: "Apache Kafka", why: "The authoritative description of the log, ISR, high watermark, and delivery semantics, written by the designers.", free: true },
     { title: "Exactly-once Semantics are Possible: Here's How Kafka Does it", url: "https://www.confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it/", type: "article", author: "Neha Narkhede, Confluent", why: "Explains idempotent producers and transactions and exactly what guarantee they provide.", free: true },
     { title: "Amazon SQS Developer Guide", url: "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html", type: "docs", author: "AWS", why: "The queue-mode counterpart: visibility timeout, standard versus FIFO queues, dead-letter queues.", free: true },
-    { title: "How Kafka Works (Confluent)", url: "https://www.confluent.io/blog/apache-kafka-intro-how-kafka-works/", type: "article", author: "Confluent", why: "Beginner-friendly tour of topics, partitions, brokers and consumer groups before the deep design details.", free: true },
+    { title: "How Kafka Works (Confluent)", url: "https://developer.confluent.io/what-is-apache-kafka/", type: "article", author: "Confluent", why: "Beginner-friendly tour of topics, partitions, brokers and consumer groups before the deep design details.", free: true },
     { title: "Apache RocketMQ repository", url: "https://github.com/apache/rocketmq", type: "repo", author: "Apache RocketMQ", why: "A production broker with delay messages, retry topics and transactional messages to compare against Kafka's choices.", free: true }
   ],
-  viz: ["kafka-partitions", "consumer-lag-backpressure", "estimation-calculator", "lsm-vs-btree"]
+  viz: ["kafka-partitions", "consumer-lag-backpressure", "estimation-calculator", "lsm-vs-btree"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Apache Kafka 4.3: Design", url: "https://kafka.apache.org/43/design/design/", supports: "ISR and replication, no fsync per write, page cache, sendfile not used with TLS, quotas delaying responses, share groups, static membership" },
+    { title: "Apache Kafka 4.3: Broker configs", url: "https://kafka.apache.org/43/configuration/broker-configs/", supports: "30 s replica lag limit, 9 s broker session timeout, 1 GiB segments, 7 day roll, 4 KiB index interval" },
+    { title: "Apache Kafka 4.3: Producer configs", url: "https://kafka.apache.org/43/configuration/producer-configs/", supports: "Idempotence needs acks=all and at most 5 in-flight requests; broker retains at most 5 batches per producer" },
+    { title: "Apache Kafka 4.0.0 release announcement", url: "https://kafka.apache.org/blog/2025/03/18/apache-kafka-4.0.0-release-announcement/", supports: "ZooKeeper removed; next-generation consumer rebalance protocol" },
+    { title: "Apache Kafka 4.2.0 release announcement", url: "https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/", supports: "Share groups (Queues for Kafka) are production-ready" },
+    { title: "Confluent: 200K partitions per cluster", url: "https://www.confluent.io/blog/apache-kafka-supports-200k-partitions-per-cluster/", supports: "ZooKeeper-era partition limits per broker and cluster" },
+    { title: "Confluent: Cluster Linking", url: "https://docs.confluent.io/platform/current/multi-dc-deployments/cluster-linking/index.html", supports: "Mirror topics preserve offsets" },
+    { title: "LinkedIn: Kafka at 7 trillion messages per day", url: "https://www.linkedin.com/blog/engineering/open-source/apache-kafka-trillion-messages", supports: "Over 100 clusters handling 7 trillion messages a day (2019)" },
+    { title: "Amazon SQS: Delay queues", url: "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html", supports: "Maximum delay of 15 minutes" },
+    { title: "Apache RocketMQ: Delay messages", url: "https://rocketmq.apache.org/docs/featureBehavior/02delaymessage/", supports: "Timestamp-based delayed delivery, 24 hour default maximum" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-message-queue.js:', e); } })();
@@ -54529,7 +55123,7 @@ SDH.addTopic({
   track: "case-studies",
   kind: "case-study",
   title: "Design Metrics & Monitoring",
-  subtitle: "Collect 5 million samples a second from 100,000 machines, store them at about a byte and a half each, answer dashboard queries in a second, and page the right human exactly once.",
+  subtitle: "Collect 5 million samples a second from 100,000 machines, store them at about a byte and a half each, answer dashboard queries in a second, and page the right human without paging them fifty times.",
   level: 3,
   minutes: 55,
   importance: 2,
@@ -54682,7 +55276,7 @@ POST /api/v2/alerts
         { t: "p", text: "A **series** is identified by its full label set (the metric name is the label `__name__`). Data points are `(timestamp, float64)`. Four metric types: **counter** (monotonic, query with `rate`), **gauge** (up and down), **histogram** (bucket counters, enables percentiles aggregated across instances), **summary** (client-side quantiles, cannot be aggregated across instances, avoid)." },
         { t: "h", text: "Why a purpose-built TSDB" },
         { t: "compare", title: "Where to store 5M samples/s", items: [
-          { name: "General relational DB (Postgres, MySQL)", pros: ["Familiar; SQL"], cons: ["One row per sample is 16+ bytes of data plus 30-50 bytes of row and index overhead: 100x worse than compressed TSDB chunks", "B-tree random writes do not sustain millions of inserts/s", "Label-filtered scans are slow"], useWhen: "Small scale (a few thousand series), or when the metrics are business data you already store (TimescaleDB narrows the gap with hypertables and columnar compression)." },
+          { name: "General relational DB (Postgres, MySQL)", pros: ["Familiar; SQL"], cons: ["One row per sample is 16+ bytes of data plus tens of bytes of row and index overhead: tens of times larger than compressed TSDB chunks", "B-tree random writes do not sustain millions of inserts/s", "Label-filtered scans are slow"], useWhen: "Small scale (a few thousand series), or when the metrics are business data you already store (TimescaleDB narrows the gap with hypertables and columnar compression)." },
           { name: "Wide-column / LSM store (Cassandra, HBase, Bigtable)", pros: ["Writes scale horizontally and are append-friendly", "Row key `(series id, hour)` with a wide row of samples works (OpenTSDB, KairosDB)"], cons: ["Generic compression is weak versus delta-of-delta and XOR", "Index of labels to series needs a separate system", "Compaction write amplification and operational weight"], useWhen: "You already run it and need scale-out writes without new components." },
           { name: "Purpose-built TSDB (Prometheus TSDB, Gorilla, VictoriaMetrics, M3DB, Mimir)", pros: ["Specialised chunk compression: about 1.4 B/sample", "Inverted index from labels to series built in", "Time-partitioned immutable blocks make retention and downsampling cheap"], cons: ["Operating a specialised system; limited support for ad hoc joins"], useWhen: "This system. The workload is append-only, time-ordered, and queried by label and time range." }
         ] },
@@ -54708,9 +55302,9 @@ values: 71.20  71.20  71.25  71.31
 xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 bytes shrink to about 1.5." },
         { t: "h", text: "The label index" },
         { t: "p", text: "A query such as `http_requests_total{service=\"cart\",code=~\"5..\"}` must find matching series without scanning all 50 million. The index is an **inverted index** ([[search-engines]]): for each `label=value` pair, a sorted **postings list** of series ids. `service=\"cart\"` AND `code=\"500\"` is an intersection of two sorted lists, a merge join, fast even for millions of ids. Regex matchers expand to the set of matching label values first, then union their lists. Cardinality directly sizes this index: 50M series means 50M ids in many lists, which is why label explosions hurt memory and query time before they hurt disk." },
-        { t: "viz", id: "bloom-filter", caption: "Systems that read many blocks use Bloom filters to skip blocks that cannot contain a series: a cheap membership test before touching disk or object storage." },
+        { t: "viz", id: "bloom-filter", caption: "Some time-series engines, M3DB for one, keep a Bloom filter per file set to skip files that cannot contain a series: a cheap membership test before touching disk. Prometheus-style blocks instead rely on each block's time range and index." },
         { t: "h", text: "Partitioning" },
-        { t: "p", text: "Primary partition: **hash of the series label set** (a stable series fingerprint) over the ingester ring via [[consistent-hashing]], with replication factor 2-3 to different AZs. Because a series always lands on the same shard, its samples stay contiguous and compress well. Secondary partition: **time**, in 2-hour blocks. A tenant's data is thus spread over all shards, so queries fan out; the alternative of sharding by tenant would create hot tenants and could not use all shards for one big tenant. Shard by tenant plus series hash with per-tenant shard-size limits (Mimir's shuffle sharding) isolates noisy tenants without losing parallelism." }
+        { t: "p", text: "Primary partition: **hash of the series label set** (a stable series fingerprint). In our Kafka-fed design it picks the partition, and each partition is consumed by 2 ingesters in different AZs. Direct-write designs instead place series on an ingester ring with [[consistent-hashing]] and replication factor 3. Because a series always lands on the same shard, its samples stay contiguous and compress well. Secondary partition: **time**, in 2-hour blocks. A tenant's data is thus spread over all shards, so queries fan out; the alternative of sharding by tenant would create hot tenants and could not use all shards for one big tenant. Shard by tenant plus series hash with per-tenant shard-size limits (Mimir's shuffle sharding) isolates noisy tenants without losing parallelism." }
       ]
     },
     {
@@ -54784,16 +55378,16 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
           { name: "Pull: collector scrapes targets", pros: ["Scrape failure is detected by the collector, so `up == 0` is a free health signal for every target", "The collector controls the rate: a misbehaving target cannot flood us", "Targets are stateless HTTP endpoints; easy to test by curl", "Central control of scrape interval and relabeling"], cons: ["Needs service discovery and network reachability to every target (firewalls, NAT, multi-cloud)", "Short-lived jobs (batch, Lambda) may die before the next scrape", "Collector is a scaling point: 100,000 targets at 10 s is 10,000 scrapes/s, so shard collectors by target hash"], useWhen: "Internal fleets with discovery, where health signal matters (default for infrastructure metrics)." },
           { name: "Push: targets send to an endpoint", pros: ["Works for short-lived jobs, edge devices and customers' networks behind NAT", "No discovery needed; firewall-friendly (outbound only)", "Targets control cadence; can send event-time precision"], cons: ["A silent target is indistinguishable from a healthy one without separate heartbeats", "Needs authentication and rate limiting at the front door; a runaway client can DoS ingestion", "Backpressure is harder: clients must buffer and retry sanely"], useWhen: "Serverless, batch, mobile, SaaS agents across untrusted networks." }
         ] },
-        { t: "p", text: "**Decision: hybrid.** Agents on every host pull from local exporters on `localhost` (cheap, reliable, discovery is trivial), then **push** batches upstream to regional collectors. Short-lived jobs push to a gateway that holds the last value until scraped or until a TTL expires (Prometheus Pushgateway pattern, used sparingly because it loses per-instance health)." },
+        { t: "p", text: "**Decision: hybrid.** Agents on every host pull from local exporters on `localhost` (cheap, reliable, discovery is trivial), then **push** batches upstream to regional collectors. Short-lived jobs push to a gateway that holds the last value for scrapers (the Prometheus Pushgateway pattern). It never expires pushed series on its own, so they must be deleted explicitly, and it loses per-instance health; use it sparingly." },
         { t: "h", text: "Why a Kafka buffer between collectors and TSDB" },
         { t: "list", ordered: false, items: [
           "**Burst absorption.** After a 10-minute ingester outage, the backlog is 10 minutes of 5M samples/s, 3 billion samples. Replaying that from Kafka is a catch-up job; without the buffer it is permanent data loss or a thundering herd of collector retries.",
           "**Multiple consumers.** The TSDB, a streaming alert evaluator for sub-5-second paging ([[stream-processing]]), an anomaly detector and a cold archive all read the same stream.",
           "**Rebalancing and upgrades** without dropping data: restart an ingester, it resumes from its offset after rebuilding from WAL.",
-          "**Cost**: another system to run, plus 1-2 seconds of latency. Prometheus-style single-binary setups skip it; at 5M samples/s it pays for itself. Some architectures (Mimir classic) instead make the distributor write directly to ingesters with replication factor 3 and a quorum of 2, which removes Kafka's latency and dependency but makes ingester outages visible to writers. Name this as an acceptable alternative."
+          "**Cost**: another system to run, plus 1-2 seconds of latency. Prometheus-style single-binary setups skip it; at 5M samples/s it pays for itself. Some architectures (Mimir's classic mode; Mimir 3.0 added a Kafka-based mode and now prefers it) instead make the distributor write directly to ingesters with replication factor 3 and a quorum of 2, which removes Kafka's latency and dependency but makes ingester outages visible to writers. Name this as an acceptable alternative."
         ] },
         { t: "h", text: "Partitioning ingestion: by series, not by target" },
-        { t: "p", text: "Partition key = hash(series fingerprint). This puts every sample of a series on one partition and so one ingester, which is mandatory for chunk compression and for per-series ordering. Partitioning by target would break when a target has 500 series that then land on one shard (hot shard for a big exporter such as a kube-state-metrics with 400,000 series). The cost is that a single scrape's 500 samples are scattered across many partitions, so distributors split batches by shard: fan-out of 1 to about 10 per scrape, cheap compared to a hot shard." },
+        { t: "p", text: "Partition key = hash(series fingerprint). This puts every sample of a series on one partition and so one ingester, which is mandatory for chunk compression and for per-series ordering. Partitioning by target would break on a very large target: an exporter with, say, 400,000 series (kube-state-metrics in a big cluster) would put all of them on one hot shard. The cost is that a single scrape's 500 samples are scattered across many partitions, so distributors split batches by shard: fan-out of 1 to about 10 per scrape, cheap compared to a hot shard." },
         { t: "h", text: "Out-of-order, duplicates and clock skew" },
         { t: "list", ordered: false, items: [
           "**Duplicates** (collector retried a batch, or two HA scrapers both wrote): ingesters drop a sample whose `(series, timestamp)` already exists with the same value. Two HA scrapers have slightly different timestamps, so we dedupe at query time using a replica label, or elect one active replica per cluster in the distributor (Cortex 'HA tracker').",
@@ -54811,12 +55405,12 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
         { t: "h", text: "Retention tiers" },
         { t: "table", head: ["Tier", "Resolution", "Retention", "Where", "Size (from estimate)"], rows: [
           ["Hot", "10 s raw", "6 hours", "Ingester memory and local SSD", "~15 GB RAM x 10 shards, 2x replicated"],
-          ["Warm", "10 s raw", "15 days", "Blocks on object storage with local index cache", "9.7 TB (19.4 TB replicated)"],
+          ["Warm", "10 s raw", "15 days", "Blocks on object storage with local index cache", "9.7 TB (19.4 TB until the compactor removes replica duplicates)"],
           ["Cool", "5 min rollups", "1 year", "Object storage", "~42 TB"],
           ["Cold", "1 hour rollups", "2 years", "Object storage (cheaper class)", "~7 TB"]
         ], caption: "Each tier trades resolution for retention, and each rollup tier is roughly 6-12x smaller per unit of time than the one above it." },
-        { t: "p", text: "**Downsampling math.** Going from 10 s to 5 minutes combines 30 raw samples into 1 point, a 30x reduction in point count; because we keep four aggregates (min, max, sum, count), the byte cost is 4 values per point so the net saving is about 5.6x per series per day versus raw (288 points x 8 B = 2.3 KB versus 8,640 samples x 1.5 B = 13 KB). One year of the 5-minute tier (42 TB) therefore costs about what 65 days of raw would. A **counter** downsamples by keeping the last value and the reset count (so `rate` still works); a **gauge** by min, max, sum and count (so avg = sum/count is exact); a **histogram** by summing bucket counters." },
-        { t: "p", text: "The query layer selects the tier automatically from the range and step: a 30-day graph at 1-hour step reads the 5-minute tier; a 1-hour graph at 10 s step reads raw. Averaging is only valid when you downsample sum and count separately; averaging averages is the classic mistake, and percentiles cannot be recovered from rolled-up percentiles, which is why we store histogram buckets, not per-instance p99s." },
+        { t: "p", text: "**Downsampling math.** Going from 10 s to 5 minutes combines 30 raw samples into 1 point, a 30x reduction in point count; because each point carries four aggregates (min, max, sum, count), which we assume compress to about 8 bytes together, the net saving is about 5.6x per series per day versus raw (288 points x 8 B = 2.3 KB versus 8,640 samples x 1.5 B = 13 KB). One year of the 5-minute tier (42 TB) therefore costs about what 65 days of raw would. A **counter** downsamples by keeping the last value and the reset count (so `rate` still works); a **gauge** by min, max, sum and count (so avg = sum/count is exact); a **histogram** by summing bucket counters." },
+        { t: "p", text: "The query layer selects the tier automatically from the range and step: a 30-day graph at 1-hour step reads the 1-hour tier; a 1-hour graph at 10 s step reads raw. A range function such as `rate` needs at least two points in its window, so windows must widen with coarser tiers. Averaging is only valid when you downsample sum and count separately; averaging averages is the classic mistake, and percentiles cannot be recovered from rolled-up percentiles, which is why we store histogram buckets, not per-instance p99s." },
         { t: "h", text: "The query path" },
         { t: "compare", title: "Executing `sum by (service)(rate(http_requests_total{code=~\"5..\"}[5m]))` over 7 days", items: [
           { name: "Single engine, scan everything", pros: ["Simple"], cons: ["One slow query reads billions of samples, serially; one tenant can hog it", "No caching of repeated panels"], useWhen: "Small deployments." },
@@ -54825,7 +55419,7 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
         { t: "list", ordered: true, items: [
           "**Frontend**: split a long range into day-sized sub-queries aligned to the step, look each up in the results cache (a [[cache-strategies]] read-through cache keyed by query, tenant and time slice), schedule misses fairly per tenant.",
           "**Querier**: use the label index to find matching series ids (postings intersection), then ask ingesters for recent chunks and the store gateway for block chunks, de-duplicate samples from replicas, and evaluate the expression.",
-          "**Store gateway**: keeps block indexes (and Bloom filters) in memory or on local SSD, fetches only the needed byte ranges of chunk files from object storage, and shards blocks across instances by a hash of the block time range.",
+          "**Store gateway**: keeps block indexes (and Bloom filters) in memory or on local SSD, fetches only the needed byte ranges of chunk files from object storage, and shards blocks across instances with a hash ring.",
           "**Merge**: apply rate, aggregate across series, return the matrix. Results are bounded by series and sample limits."
         ] },
         { t: "h", text: "Cardinality: the thing that actually kills metrics systems" },
@@ -54855,7 +55449,7 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
         ] },
         { t: "h", text: "The alert manager: dedup, group, route" },
         { t: "steps", items: [
-          { title: "Deduplicate", text: "Every ruler sends each alert to every alert manager instance. Alerts with identical label sets are one alert regardless of how many rulers sent it. State is replicated among alert manager instances by gossip ([[gossip-protocol]]): each notification is marked as sent in the cluster so two instances do not both page the same person. Gossip gives AP behaviour: if instances are partitioned, you may get duplicate pages but never a missed page. That is the right bias for alerting." },
+          { title: "Deduplicate", text: "Every ruler sends each alert to every alert manager instance. Alerts with identical label sets are one alert regardless of how many rulers sent it. State is replicated among alert manager instances by gossip ([[gossip-protocol]]): each notification is recorded as sent in the cluster so two instances do not normally both page the same person. Gossip gives AP behaviour: if instances are partitioned, they fail open and you may get duplicate pages instead of missing one. That is the right bias for alerting." },
           { title: "Group", text: "A node failure produces 400 alerts (every service on that host). Grouping by `(cluster, alertname)` sends one notification listing 400 instances, after `group_wait` (30 s) to collect them. Without grouping, the pager melts and the human stops trusting it." },
           { title: "Inhibit", text: "If `DatacenterDown` is firing, suppress `ServiceHighLatency` alerts with the same datacenter label: the cause is known, the symptoms are noise." },
           { title: "Silence", text: "Humans mute matching alerts for a time window during maintenance; silences are stored and replicated with expiry." },
@@ -54867,7 +55461,7 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
           "**Dead man's switch**: a rule `vector(1)` that always fires, sent to an *external* service (a hosted pager or a second cluster). If the external service stops receiving the heartbeat, it pages. This detects 'our entire monitoring pipeline is down', which cannot alert about itself.",
           "**Cross-monitoring**: each region's platform is scraped by the other region's, and by a small independent monitoring stack (different code path, different cloud account) for the platform's own SLIs.",
           "**Meta-alerts**: ingestion lag, rule evaluation failures and missed evaluations, alert manager notification failure rate, scrape success ratio. Rule evaluation failure must page; a rule that errors out is an alert that cannot fire.",
-          "**Alert on symptoms, not causes**: page on SLO burn rate ([[slo-sla-sli]]): 'error budget burning 14x too fast over 1 hour and 6x over 6 hours' beats 'CPU above 80%'. Multi-window burn-rate alerts give fast detection of big problems and slow detection of slow leaks with few false pages."
+          "**Alert on symptoms, not causes**: page on SLO burn rate ([[slo-sla-sli]]): 'error budget burning 14.4x too fast over 1 hour, or 6x over 6 hours' beats 'CPU above 80%'. Multi-window burn-rate alerts give fast detection of big problems and slow detection of slow leaks with few false pages."
         ] }
       ]
     },
@@ -54905,9 +55499,9 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
         { t: "table", head: ["Decision", "Chosen", "Alternative", "Why not"], rows: [
           ["Collection", "Pull from local exporters, push upstream", "Pure push (StatsD, OTLP) or pure pull", "Pure pull cannot reach NAT'ed or ephemeral sources; pure push loses the free `up` health signal"],
           ["Ingestion buffer", "Kafka between distributor and ingester", "Direct write with quorum to ingesters (Cortex classic)", "Direct is simpler and lower latency, but ingester outages and rollouts surface directly to writers; Kafka makes them transparent at the cost of an extra system"],
-          ["Storage", "Purpose-built TSDB with object-storage blocks", "Cassandra/Bigtable rows, ClickHouse, or TimescaleDB", "Generic stores compress worse (3-10x more disk) and lack native label indexing; ClickHouse is a legitimate choice for high-cardinality event-like metrics and ad hoc SQL"],
+          ["Storage", "Purpose-built TSDB with object-storage blocks", "Cassandra/Bigtable rows, ClickHouse, or TimescaleDB", "Generic stores usually compress float time series less well and lack native label indexing; ClickHouse is a legitimate choice for high-cardinality event-like metrics and ad hoc SQL"],
           ["Resolution tiers", "Raw 15 d, 5 m for 1 y, 1 h for 2 y", "Keep raw forever", "About 5.6x more storage per year (237 TB versus 42 TB) and slower long-range queries, for data nobody needs at 10 s granularity"],
-          ["Long-term architecture", "Sharded and replicated with object storage (Thanos, Mimir)", "Federation of independent Prometheus servers", "Federation gives no global dedup, brittle for large scale, but fine below roughly 10M series and much simpler"],
+          ["Long-term architecture", "Sharded and replicated with object storage (Thanos, Mimir)", "Federation of independent Prometheus servers", "Federation gives no global dedup and is brittle at large scale, but is much simpler and fine for modest setups"],
           ["Alert evaluation", "Ruler over the query tier plus edge fallback", "Streaming evaluation for everything", "Semantics diverge from dashboards; reserve streaming for a few SLO alerts"],
           ["Alert dedup", "Gossip-replicated alert manager (AP)", "Consensus-backed notification state (CP)", "Duplicate page beats missed page; CP adds unavailability on partition"],
           ["Histograms", "Bucket histograms (aggregatable)", "Client-side summaries (precomputed quantiles)", "Summaries cannot be averaged or merged across instances"]
@@ -54921,7 +55515,7 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
       title: "Follow-up questions interviewers ask",
       blocks: [
         { t: "h", text: "1. How do you compute a p99 latency across 500 instances?" },
-        { t: "p", text: "Not by averaging per-instance p99s, which is mathematically meaningless. Each instance exports a **histogram** (cumulative bucket counters). Sum the buckets across instances by `le`, take the `rate` over the window, and interpolate the 0.99 quantile within the bucket where cumulative count crosses 99%. Accuracy is limited by bucket boundaries (a p99 between 0.5 s and 1 s buckets is estimated linearly), so choose boundaries around your SLO. Alternatives are mergeable sketches such as t-digest or DDSketch, which give bounded relative error at the cost of a non-standard format." },
+        { t: "p", text: "Not by averaging per-instance p99s, which is mathematically meaningless. Each instance exports a **histogram** (cumulative bucket counters). Sum the buckets across instances by `le`, take the `rate` over the window, and interpolate the 0.99 quantile within the bucket where cumulative count crosses 99%. Accuracy is limited by bucket boundaries (a p99 between 0.5 s and 1 s buckets is estimated linearly), so choose boundaries around your SLO. Alternatives are mergeable sketches such as DDSketch (which guarantees bounded relative error) or t-digest, at the cost of a non-standard format." },
         { t: "h", text: "2. Why does rate() on a counter handle restarts?" },
         { t: "p", text: "Counters only increase. If a sample is lower than the previous one, the process restarted and the counter reset to zero; `rate` treats the drop as a reset and adds the post-reset value. This is why we store counters as cumulative values and not as per-interval deltas computed at the agent, which would lose data if a push was missed (a delta is lost forever, a cumulative value self-heals at the next sample)." },
         { t: "h", text: "3. How do you avoid alert fatigue?" },
@@ -54935,7 +55529,7 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
         { t: "h", text: "7. How do you make the query tier highly available while deduplicating HA replicas?" },
         { t: "p", text: "Run N stateless queriers behind a balancer. Each pulls from every replica of the ingesters and store gateways and merges, dropping duplicate `(series, timestamp)` pairs; for HA scrapers with slightly different timestamps, use a replica label and pick one replica's series per time window. The cost of HA is read amplification (each query touches several replicas). Our Kafka-fed design needs one healthy replica of each shard; quorum-write designs with RF 3 need responses from 2 of 3, not all." },
         { t: "h", text: "8. Why use a TSDB's own block format instead of Parquet in object storage?" },
-        { t: "p", text: "You can: newer designs store metric data as Parquet to reuse the query engines of the data lake. The trade-off is that purpose-built blocks provide per-series chunk compression and an inverted label index tailored to label-matching queries, giving faster point lookups for dashboards, while Parquet gives ecosystem integration and ad hoc SQL ([[olap-data-warehouse]]). Often both: blocks for operational queries, Parquet export for analytics." }
+        { t: "p", text: "You can: there are experiments that convert TSDB blocks to Parquet and serve PromQL from them (for example the Thanos parquet gateway proof of concept). The trade-off is that purpose-built blocks provide per-series chunk compression and an inverted label index tailored to label-matching queries, giving faster point lookups for dashboards, while Parquet gives ecosystem integration and ad hoc SQL ([[olap-data-warehouse]]). Often both: blocks for operational queries, Parquet export for analytics." }
       ]
     },
     {
@@ -54972,15 +55566,15 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
   interviewQuestions: [
     { q: "Why can't you store 5 million samples per second in PostgreSQL, and what do purpose-built TSDBs do differently?", level: "SDE-2", hint: "Per-row overhead, random B-tree writes, compression.", answer: ["A row per sample costs tens of bytes of overhead and B-tree index maintenance; random inserts at millions per second do not sustain.", "A TSDB appends to a WAL and in-memory chunks, flushes immutable time-bounded blocks, and compresses with delta-of-delta timestamps and XOR floats (about 1.4 B per sample).", "It also keeps an inverted index from labels to series so label-filtered queries do not scan everything."] },
     { q: "A team adds a `request_id` label to a metric. What happens and how does your design protect the system?", level: "SDE-2", hint: "Series count multiplies per distinct value.", answer: ["Every distinct request id creates a new series, exploding memory, index size and compaction cost, and the label values never repeat so series churn is maximal.", "The distributor enforces per-tenant active series caps and label limits, returning 429 for new series while existing ones keep working; shuffle sharding confines the damage.", "Detect via per-metric cardinality reports, drop the label with collector relabeling, and move request-level detail to logs or traces."] },
-    { q: "Design the alert pipeline so a single failing service pages exactly once, yet no page is ever lost.", level: "SDE-2", hint: "Idempotent evaluators plus dedup downstream, AP alert manager.", answer: ["Replicated rulers evaluate and send firing alerts with identical label sets every interval; the alert manager dedups by labels and groups by alertname and team.", "Alert managers form a gossip cluster that shares notification state; under partition they may duplicate a page but will not miss one.", "A dead man's switch to an external pager detects a total pipeline failure."] },
-    { q: "Dashboards for the last year are slow and expensive. How do you fix it?", level: "SDE-2", hint: "Tiers and recording rules.", answer: ["Serve ranges beyond 15 days from 5-minute and 1-hour rollups chosen automatically by step.", "Downsample counters with last value and reset count, gauges with min, max, sum, count, and histograms with summed buckets so results stay correct.", "Add recording rules for expensive aggregations and cache completed-day query slices in the query frontend."] }
+    { q: "Design the alert pipeline so a single failing service pages once in normal operation, without risking a lost page.", level: "SDE-2", hint: "Idempotent evaluators plus dedup downstream, AP alert manager.", answer: ["Replicated rulers evaluate and send firing alerts with identical label sets every interval; the alert manager dedups by labels and groups by alertname and team.", "Alert managers form a gossip cluster that shares notification state; under partition they may duplicate a page but will not miss one.", "A dead man's switch to an external pager detects a total pipeline failure."] },
+    { q: "Dashboards for the last year are slow and expensive. How do you fix it?", level: "SDE-2", hint: "Tiers and recording rules.", answer: ["Serve long ranges from 5-minute and 1-hour rollups chosen automatically by step (beyond 15 days there is no raw data).", "Downsample counters with last value and reset count, gauges with min, max, sum, count, and histograms with summed buckets so results stay correct.", "Add recording rules for expensive aggregations and cache completed-day query slices in the query frontend."] }
   ],
   quiz: [
     { q: "A service exports a p99 latency gauge from each of 300 instances. A dashboard averages them to show overall p99. What is wrong?", options: ["Percentiles cannot be averaged; export histogram buckets and compute the quantile after summing buckets", "Nothing; the mean of p99s is the overall p99", "It should use the max of the p99s instead, which is always exact", "It should be a counter, not a gauge"], answer: 0, explain: "A quantile is not linear; the average of per-instance p99s has no defined relationship to the fleet-wide p99, and instances with little traffic get equal weight. Summing bucket counters across instances and then interpolating gives a valid aggregate. The max of p99s overstates and is also not the fleet p99." },
     { q: "Which change adds the most risk to ingester memory?", options: ["Doubling the number of dashboards", "Increasing the scrape interval from 10 s to 5 s", "Adding a `customer_id` label with 200,000 values to a request-count metric that has 500 series", "Extending raw retention from 15 to 30 days"], answer: 2, explain: "Memory in the head scales with active series; the label multiplies 500 series by up to 200,000 values. Halving the interval doubles samples/s (CPU and storage) but not series. Dashboards affect the query tier, and longer retention affects object storage, not the in-memory head." },
     { q: "Why does the design store counters as cumulative values rather than per-interval deltas computed by the agent?", options: ["Cumulative values compress worse but are easier to read", "A lost delta is gone forever, while a cumulative value self-corrects at the next sample and rate() handles resets", "Deltas cannot be stored as floats", "Cumulative values make histograms unnecessary"], answer: 1, explain: "If a push or scrape fails, a delta-based pipeline permanently loses that interval's count. With cumulative counters the next sample carries the full total, so a gap only reduces resolution, and rate() detects a decrease as a counter reset. Compression is not the reason." },
     { q: "Two alert manager instances lose connectivity to each other during an outage. Both keep receiving the firing alert. What is the intended behaviour?", options: ["Both stop sending notifications until the partition heals", "Only the instance with the lowest id notifies, guaranteed by consensus", "Both send notifications, so the on-call may get a duplicate page but no alert is missed", "Both drop the alert after the group wait"], answer: 2, explain: "The alert manager chooses availability: gossip-shared notification state is best effort, so under a partition each side notifies independently. Duplicate pages are annoying; a missed page during an outage is far worse. A consensus design would risk stopping notifications precisely when the system is degraded." },
-    { q: "A query for the last 90 days with a 1-hour step is slow because it reads raw 10 s data. What is the best structural fix?", options: ["Add more RAM to ingesters", "Increase the scrape interval to 60 s globally", "Switch the TSDB to a relational database", "Select the 5-minute rollup tier automatically from the range and step, and cache completed day slices"], answer: 3, explain: "A 90-day range at 1-hour step needs only 2,160 points per series, which the 5-minute tier can serve by reading 25,920 points per series (90 days x 288) instead of 777,600 raw samples (90 x 8,640). Ingester RAM does not help historical block reads, and a global scrape interval change throws away resolution for everything." },
+    { q: "A query for the last 90 days with a 1-hour step is slow because it reads raw 10 s data. What is the best structural fix?", options: ["Add more RAM to ingesters", "Increase the scrape interval to 60 s globally", "Switch the TSDB to a relational database", "Select a rollup tier (here 1-hour) automatically from the range and step, and cache completed day slices"], answer: 3, explain: "A 90-day range at 1-hour step needs only 2,160 points per series, which the 1-hour tier holds exactly, instead of 777,600 raw samples (90 x 8,640). Ingester RAM does not help historical block reads, and a global scrape interval change throws away resolution for everything." },
     { q: "Your whole monitoring cluster loses power. Which mechanism tells you?", options: ["An alert rule `up == 0` on the cluster", "A dead man's switch heartbeat sent to an external system that pages when it stops", "The alert manager's resolved notification", "A dashboard turning red"], answer: 1, explain: "A system cannot alert about its own total failure: the rule evaluator and alert manager are down too. An always-firing heartbeat received by an independent external service converts silence into a page. Dashboards and rules both depend on the failed cluster." }
   ],
   flashcards: [
@@ -55003,7 +55597,18 @@ xor:    -      0 (1 bit)  meaningful bits only (few)   ...`, caption: "Why 16 by
     { title: "Prometheus Alertmanager", url: "https://prometheus.io/docs/alerting/latest/alertmanager/", type: "docs", author: "Prometheus authors", why: "Grouping, inhibition, silencing, routing and the HA gossip cluster described in detail.", free: true },
     { title: "Thanos design", url: "https://thanos.io/tip/thanos/design.md/", type: "docs", author: "Thanos project", why: "A concrete long-term storage design: sidecar upload to object storage, store gateway, querier, compactor and downsampling.", free: true }
   ],
-  viz: ["estimation-calculator", "bloom-filter"]
+  viz: ["estimation-calculator", "bloom-filter"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Gorilla: A Fast, Scalable, In-Memory Time Series Database", url: "https://www.vldb.org/pvldb/vol8/p1816-teller.pdf", supports: "Delta-of-delta and XOR compression, 1.37 bytes per point, about 96% of timestamps in one bit" },
+    { title: "Prometheus: Storage", url: "https://prometheus.io/docs/prometheus/latest/storage/", supports: "Write-ahead log, in-memory head and two-hour blocks" },
+    { title: "Prometheus source: HTTP API", url: "https://raw.githubusercontent.com/prometheus/prometheus/main/web/api/v1/api.go", supports: "Range queries are capped at 11,000 points per series" },
+    { title: "Prometheus: Alerting high availability", url: "https://prometheus.io/docs/alerting/latest/high_availability/", supports: "Gossiped notification log, duplicates preferred over missed alerts, at-least-once delivery" },
+    { title: "Grafana Mimir architecture", url: "https://grafana.com/docs/mimir/latest/get-started/about-grafana-mimir-architecture/", supports: "Kafka ingest storage is preferred from 3.0; classic mode writes to stateful ingesters" },
+    { title: "Thanos: Compactor", url: "https://thanos.io/tip/components/compact.md/", supports: "Downsampling to 5 minute and 1 hour resolution with count, sum, min, max and counter aggregates" },
+    { title: "Monarch: Google's Planet-Scale In-Memory Time Series Database", url: "https://www.vldb.org/pvldb/vol13/p3181-adams.pdf", supports: "Regional zones with global query and configuration planes" },
+    { title: "Google SRE Workbook: Alerting on SLOs", url: "https://sre.google/workbook/alerting-on-slos/", supports: "Burn rates of 14.4 over 1 hour and 6 over 6 hours for paging" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-metrics-monitoring.js:', e); } })();
@@ -55178,7 +55783,7 @@ ORDER BY (advertiser_id, ad_id, window_start, country, device);
         { t: "compare", title: "Serving the aggregates", items: [
           { name: "Relational DB (Postgres/MySQL) with upserts", pros: ["Simple, transactional, familiar"], cons: ["Group-by scans across billions of rows for flexible dimensions are slow", "5,800 upserts/s of a hot ad row contend on the same index pages", "Retention and rollups need extra jobs"], useWhen: "Small scale or fixed queries." },
           { name: "Key-value store (Redis, DynamoDB, Cassandra) with counters", pros: ["Very fast lookups of a known (ad, minute)", "Linear write scaling"], cons: ["No ad hoc group-by across dimensions or top-K without extra structures", "Counter increments are not idempotent: a retry double counts, the bug we are trying to avoid"], useWhen: "Single fixed query pattern and approximate counts." },
-          { name: "Columnar OLAP (Druid, Pinot, ClickHouse)", pros: ["Time-partitioned, compressed, vectorised group-by and top-N over billions of rows in under a second", "Streaming ingestion from Kafka with segment-level atomicity", "Built-in rollup at ingestion"], cons: ["Poor at single-row updates (use versioned inserts, Pinot upsert or segment replacement instead)", "Druid streaming ingestion is append-only, so re-emitted versions would be summed; it does not fit this sink without extra work", "Operationally heavier"], useWhen: "This system: write pre-aggregated rows, query by slices. See [[olap-data-warehouse]]." }
+          { name: "Columnar OLAP (Druid, Pinot, ClickHouse)", pros: ["Time-partitioned, compressed, vectorised group-by and top-N over billions of rows in under a second", "Streaming ingestion from Kafka with segment-level atomicity", "Built-in rollup at ingestion"], cons: ["Poor at single-row updates (use versioned inserts, Pinot upsert or segment replacement instead)", "Druid does not update single rows by key, and new rows with the same dimensions are combined at query time, so re-emitted versions would be summed; it does not fit this sink without extra work", "Operationally heavier"], useWhen: "This system: write pre-aggregated rows, query by slices. See [[olap-data-warehouse]]." }
         ] },
         { t: "h", text: "Partitioning" },
         { t: "list", ordered: false, items: [
@@ -55199,7 +55804,7 @@ ORDER BY (advertiser_id, ad_id, window_start, country, device);
           { title: "Version 2: a real stream processor", text: "Flink (or Spark Structured Streaming / Kafka Streams) provides partitioned state, event-time windows, watermarks and checkpoints. Consumer crashes are recovered from checkpoint plus Kafka offsets." },
           { title: "Version 3: dedup and fraud filter in the pipeline", text: "Before windowing, drop duplicates by click id (keyed state with TTL) and flag clicks that fail validation, producing both valid and invalid counts." },
           { title: "Version 4: OLAP sink and idempotent writes", text: "Window results are written as versioned rows to Kafka and loaded into the OLAP store, which makes the sink idempotent." },
-          { title: "Version 5: batch reconciliation", text: "The raw log is archived to object storage; a nightly Spark job recomputes the day's aggregates from scratch with full dedup and publishes final numbers that supersede streaming results ([[lambda-kappa]])." }
+          { title: "Version 5: batch reconciliation", text: "The raw log is archived to object storage; a nightly Spark job recomputes the day's aggregates from scratch with full dedup (reading the neighbouring days too, so a retry across midnight is counted once) and publishes final numbers that supersede streaming results ([[lambda-kappa]])." }
         ] },
         { t: "diagram", dir: "LR", caption: "Full architecture: a kappa-style streaming path for freshness plus a batch path for finality.", nodes: [
           { id: "u", label: "Users / browsers", kind: "user" },
@@ -55230,7 +55835,7 @@ ORDER BY (advertiser_id, ad_id, window_start, country, device);
         { t: "sequence", caption: "The click path is synchronous only up to Kafka; everything after is asynchronous and replayable.", actors: [{ id: "b", label: "Browser" }, { id: "t", label: "Tracker" }, { id: "k", label: "Kafka" }, { id: "f", label: "Flink" }, { id: "o", label: "OLAP" }], steps: [
           { from: "b", to: "t", text: "GET /c?t=signed-token" },
           { from: "t", to: "t", text: "Verify HMAC, check token age, derive click_id = H(impression_id)", note: "Reject forged tokens here, cheaply, before they reach the pipeline" },
-          { from: "t", to: "k", text: "Produce click event (acks=all, key=click_id)", note: "If Kafka is slow, spill to local disk queue; never block the redirect beyond a few ms" },
+          { from: "t", to: "k", text: "Produce click event (acks=all, key=click_id)", note: "Run with min.insync.replicas=2. If Kafka is slow, spill to a local disk queue rather than block the redirect; a tracker host lost before that queue drains loses those clicks" },
           { from: "t", to: "b", text: "302 to advertiser landing page", dashed: true },
           { from: "f", to: "k", text: "Consume partition (read offsets from checkpoint)" },
           { from: "f", to: "f", text: "Dedup by click_id (last hour), then fraud filter", note: "Dedup first, so client retries do not inflate invalid-click counts or per-IP rates. Keyed state in RocksDB, TTL 1 h" },
@@ -55244,8 +55849,8 @@ ORDER BY (advertiser_id, ad_id, window_start, country, device);
           { from: "f", to: "o", text: "Re-emit window 12:03 with version=2 (updated count)", note: "ReplacingMergeTree (read with FINAL) or Pinot upsert keeps only the highest version" },
           { from: "f", to: "f", text: "A click arrives 3 hours late: beyond lateness, send to side output 'late-clicks'", note: "Not silently dropped: counted in a metric and archived" },
           { from: "s", to: "a", text: "02:00 UTC: read yesterday's raw clicks (includes the very late ones)" },
-          { from: "s", to: "s", text: "Full recompute: strict dedup by click_id over the whole day, re-run fraud rules (newest model), aggregate by minute" },
-          { from: "s", to: "o", text: "Overwrite the day's partitions with finalized=true, version=max", dashed: true },
+          { from: "s", to: "s", text: "Full recompute: strict dedup by click_id over the day plus neighbouring days (retries can straddle midnight), re-run fraud rules (newest model), aggregate by minute" },
+          { from: "s", to: "o", text: "Overwrite the day's partitions with finalized=true, version above any streaming value", dashed: true },
           { from: "s", to: "s", text: "Diff against streaming numbers; alert if discrepancy exceeds 0.1%", note: "A persistent diff means a bug in one of the two paths" }
         ] },
         { t: "p", text: "**Narrative.** The tracker is deliberately thin: verify, derive an id, append to Kafka, redirect. Everything else happens off the user's critical path. Flink performs the three jobs that cannot be done per event in isolation: dedup (needs memory of the past), windowing (needs grouping by time) and counting (needs state). Its output is not a mutation (`count += 1`) but a **fact about a window** (`ad 8841, 12:03-12:04, 41 clicks, version 2`), and facts can be written repeatedly without harm. That one design choice, emitting idempotent facts rather than increments, is what makes retries safe at every stage." }
@@ -55258,14 +55863,14 @@ ORDER BY (advertiser_id, ad_id, window_start, country, device);
         { t: "p", text: "The headline claim 'exactly once' is a trap phrase: networks, producers and consumers all retry, so **delivery** is at least once. What we can achieve is that the **effect on the aggregates is as if each click were counted exactly once** ([[idempotency-exactly-once]], [[delivery-semantics]]). Duplicates enter at five places, and each needs a defence." },
         { t: "table", head: ["Where duplicates come from", "Why", "Defence"], rows: [
           ["User double-clicks or refreshes", "Same impression, multiple HTTP requests", "click_id derived from impression_id; first wins in dedup; rate limit per impression"],
-          ["Tracker retries produce to Kafka", "Timeout after broker wrote it", "Idempotent Kafka producer (producer id + sequence) removes broker-level duplicates; click_id handles the rest ([[cs-message-queue]])"],
+          ["Tracker retries produce to Kafka", "Timeout after broker wrote it", "Idempotent Kafka producer (producer id + sequence) removes duplicates from its own retries within one producer session; a re-send by the application or a restarted tracker is caught by click_id ([[cs-message-queue]])"],
           ["Client or CDN retry of the HTTP request", "Network error, mobile resend", "Same click_id, caught by dedup stage"],
           ["Flink task fails and replays from checkpoint", "Reprocesses events since the last checkpoint", "Checkpointed state rolls back with offsets (consistent snapshot), so replay does not double count"],
           ["Sink write retried", "OLAP write acknowledged late", "Idempotent upsert keyed by (dimensions, window), versioned"]
         ] },
         { t: "h", text: "Dedup options" },
         { t: "compare", title: "How to detect 'seen this click id before'", items: [
-          { name: "Exact keyed state inside the stream job (chosen)", pros: ["State is part of the checkpoint, so offsets and dedup memory stay consistent after failure", "Partitioned by click_id: scales linearly, no network hop per event", "Exact: no false drops"], cons: ["Large state (67 GB at peak for a one-hour window): needs RocksDB and incremental checkpoints", "Window bounded: duplicates later than one hour pass through (batch catches them)"], useWhen: "Default for billing-critical counts." },
+          { name: "Exact keyed state inside the stream job (chosen)", pros: ["State is part of the checkpoint, so offsets and dedup memory stay consistent after failure", "Partitioned by click_id: scales linearly, no network hop per event", "Exact: no false drops"], cons: ["Large state (67 GB at peak for a one-hour window): needs RocksDB and incremental checkpoints", "Window bounded: duplicates later than one hour pass through (batch catches them)", "Flink state TTL runs on processing time, so the hour is measured on the job's clock, not event time"], useWhen: "Default for billing-critical counts." },
           { name: "External store (Redis SETNX with TTL)", pros: ["Shared across jobs; easy to inspect", "Decouples state from job restarts"], cons: ["A network round trip per event (580k/s of calls); failover of Redis loses recent keys", "Not atomic with the stream checkpoint: a replay after Flink recovery can re-check keys that were already set by the failed attempt and wrongly **drop** a click that was never counted"], useWhen: "Dedup must be shared by multiple independent consumers." },
           { name: "Bloom filter in the stream job", pros: ["Tiny memory: about 2.5 GB for 2 billion ids at 1% false positives"], cons: ["False positives discard real clicks: for billing this undercounts and cannot be repaired", "Cannot remove entries; needs rotation of filters"], useWhen: "Approximate metrics, or as a pre-filter before an exact check (a negative answer is definite, so only positives need the exact lookup). See [[probabilistic-structures]]." },
           { name: "Dedup only in batch", pros: ["Simplest; fully exact over the whole day"], cons: ["Streaming numbers are inflated by duplicates until the batch runs"], useWhen: "Dashboards tolerant of 1-3% error plus an exact nightly invoice." }
@@ -55275,14 +55880,14 @@ ORDER BY (advertiser_id, ad_id, window_start, country, device);
         { t: "steps", items: [
           { title: "Consistent checkpoints", text: "Flink periodically injects barriers into the stream. When a task has seen the barrier on all inputs, it snapshots its state (dedup keys, open window counts) and its Kafka offsets together, writing to object storage. All tasks' snapshots with the same barrier form one globally consistent cut (Chandy-Lamport style). We use about 30 seconds, because transactional output only becomes visible when a checkpoint completes." },
           { title: "Recovery", text: "On failure, restart tasks from the latest completed checkpoint: restore state and rewind Kafka offsets. Events between the checkpoint and the crash are reprocessed, but because state was also rewound, reprocessing produces the same state as if the crash never happened." },
-          { title: "Transactional sink", text: "Outputs to Kafka are written in a transaction that commits **only when the checkpoint completes** (two-phase commit coordinated with the checkpoint). Downstream consumers read with `read_committed`, so they never see output from an attempt that later rolled back." },
+          { title: "Transactional sink", text: "Outputs to Kafka are written in a transaction that commits **only when the checkpoint completes** (two-phase commit coordinated with the checkpoint). Downstream consumers read with `read_committed`, so they never see output from an attempt that later rolled back. Set the producer `transaction.timeout.ms` above the longest checkpoint plus the longest restart, otherwise Kafka can abort the transaction first and that output is lost." },
           { title: "Idempotent downstream", text: "The OLAP load keys rows by (advertiser, ad, window, dimensions) with a version. Applying the same row twice yields one row. This second line of defence means we do not depend on the transactional machinery being perfect." }
         ] },
         { t: "callout", kind: "warn", title: "The trap in 'we use Kafka exactly-once'", text: "Kafka's exactly-once guarantees apply to read-process-write **inside Kafka**. The moment the sink is something else (OLAP store, database, an HTTP call), you need either a transaction that includes the sink, or an idempotent write. We choose idempotent writes keyed by window and version. Never use `INCREMENT` as the sink operation." },
         { t: "h", text: "Click validity and fraud filtering (high level)" },
-        { t: "p", text: "Invalid traffic (bots, click farms, accidental double taps, competitor drain attacks) can be a large fraction of clicks, and advertisers must not pay for it. The pipeline has two layers." },
+        { t: "p", text: "Invalid traffic (bots, click farms, accidental double taps, competitor drain attacks) must not be billed; Google Ads, for example, says it does not charge for the invalid clicks it detects. The pipeline has two layers." },
         { t: "list", ordered: false, items: [
-          "**Inline rules** (milliseconds, in Flink, before dedup): signature and token age valid; click-to-impression delay at least 100 ms and at most a day; IP or user in a blocklist; known bot user agent; per-IP and per-device click rate above a threshold (sliding window counters in keyed state); geo or device mismatch with the impression. Failing events are not dropped: they flow to `invalid_clicks` counts with a reason, which supports audits and advertiser refunds.",
+          "**Inline rules** (milliseconds, in Flink, after dedup so client retries do not inflate counts): signature and token age valid; click-to-impression delay at least 100 ms and at most a day; IP or user in a blocklist; known bot user agent; per-IP and per-device click rate above a threshold (sliding window counters in keyed state, which needs its own shuffle keyed by ip_hash or device id); geo or device mismatch with the impression. Failing events are not dropped: they flow to `invalid_clicks` counts with a reason, which supports audits and advertiser refunds.",
           "**Offline scoring** (hours, in the batch job): ML models over long windows, graph clustering of devices, cross-advertiser patterns. The nightly reconciliation re-applies the newest model and reclassifies clicks, which can lower already-published counts. Therefore invoices are generated only from finalized data (after a settlement delay) and dashboards label fresh data as provisional."
         ] }
       ]
@@ -55301,7 +55906,7 @@ ORDER BY (advertiser_id, ad_id, window_start, country, device);
         ] },
         { t: "p", text: "We compute **1-minute tumbling windows** only, store them, and derive hourly, daily and 'last 5 minutes' views by summing the stored minutes in the OLAP query. That avoids running separate hopping windows and keeps a single source of numbers." },
         { t: "h", text: "Watermarks: when is a window complete?" },
-        { t: "p", text: "A **watermark** is the system's claim 'no events with event time earlier than W will arrive anymore'. A common strategy is bounded out-of-orderness: `watermark = max event time seen − 30 s`. When the watermark passes the end of a window, the window fires and emits its result. A larger delay means more complete but staler results; a smaller one is fresher but sends more events to the late path." },
+        { t: "p", text: "A **watermark** is the system's claim 'no events with event time earlier than W will arrive anymore'. A common strategy is bounded out-of-orderness: `watermark = max event time seen − 30 s`. When the watermark passes the end of a window, the window fires and emits its result. Flink's default allowed lateness is zero, so late events are dropped unless you configure it or a side output. A larger delay means more complete but staler results; a smaller one is fresher but sends more events to the late path." },
         { t: "code", lang: "text", code: `Window [12:03:00, 12:04:00).  Out-of-orderness bound = 30 s.  Allowed lateness = 10 min.
 
 Arrival order of events (event time):  12:03:10  12:03:55  12:04:05  12:03:58  12:04:40  12:03:30
@@ -55337,7 +55942,7 @@ After the watermark passes 12:14:00 the state is dropped; later events go to a s
         { t: "p", text: "Aggregation groups by ad. If a Super Bowl ad receives 5% of all clicks, 5% of 580k/s is 29,000 events/s on one key, while the average ad sees almost nothing. If we partition by `ad_id`, one task (capable of 20,000 events/s) is overloaded, the whole job back-pressures, watermarks stall because that partition lags, and every other ad's results get late. This is a classic [[resharding-hotspots]] problem." },
         { t: "compare", title: "Mitigations", items: [
           { name: "Do not key the first stage by ad (chosen)", pros: ["Ingestion and dedup keyed by click_id are balanced regardless of ad popularity"], cons: ["Aggregation still needs grouping by ad at some point"], useWhen: "Always, as the first step." },
-          { name: "Two-phase (local then global) aggregation", pros: ["Stage 1: each task keeps a local partial count per (ad, window) over its balanced input and emits one record per ad per window (or every few seconds). An ad at 29,000 events/s, spread over 64 tasks, reaches stage 2 as at most 64 partial rows per flush instead of 29,000 events every second. Stage 2: shuffle partial counts by ad_id and sum.", "Reduces shuffle volume 20:1 or more and removes the hot key from the network entirely"], cons: ["Two operators; partial emissions add latency up to the flush interval", "Not applicable to non-decomposable aggregates (distinct counts need sketches)"], useWhen: "Count, sum, min, max: all decomposable. This is the default for counting." },
+          { name: "Two-phase (local then global) aggregation", pros: ["Stage 1: each task keeps a local partial count per (ad, window) over its balanced input and emits one record per ad per window (or every few seconds). An ad at 29,000 events/s, spread over 64 tasks, reaches stage 2 as at most 64 partial rows per flush instead of 29,000 events every second. Stage 2: shuffle partial counts by ad_id and sum.", "Reduces shuffle volume 20:1 or more and removes the hot key from the network entirely"], cons: ["Two operators; partial emissions add latency up to the flush interval", "Only the second stage owns the event-time window and the version: a re-fire must emit the full window total, never a delta, so it can replace the stored row", "Not applicable to non-decomposable aggregates (distinct counts need sketches)"], useWhen: "Count, sum, min, max: all decomposable. This is the default for counting." },
           { name: "Key salting for stage 2", pros: ["For extremely hot ads, split (ad_id, window) into `(ad_id, salt in 0..S-1)`, aggregate partials, then merge S partials in a final tiny step"], cons: ["Adds a third stage; S must be tuned or adaptive"], useWhen: "When even the post-local-combine rate for one ad exceeds a task; rarely needed after local aggregation." },
           { name: "Dedicated lane for known hot ads", pros: ["Detect heavy hitters (Count-Min Sketch plus heap) and route them through a salted path automatically"], cons: ["Detection logic and routing complexity"], useWhen: "Very skewed traffic with unpredictable viral ads." }
         ] },
@@ -55397,7 +56002,7 @@ After the watermark passes 12:14:00 the state is dropped; later events go to a s
           ["Dedup", "Exact keyed state, 1 hour, plus batch", "Bloom filter only; Redis SETNX", "Bloom drops real clicks; Redis is not atomic with checkpoints"],
           ["Windowing", "1-minute tumbling, derive larger", "Hopping windows for every view", "Multiplies state and writes, creates multiple sources of truth"],
           ["Correctness path", "Stream plus nightly batch reconciliation", "Pure kappa (replay only), or pure batch", "Pure batch is too stale for dashboards; pure kappa lacks an independent check on money"],
-          ["Query store", "Columnar OLAP with versioned rows", "Postgres, Cassandra, Elasticsearch", "Row stores scan slowly for ad hoc slices; Cassandra lacks group-by; Elasticsearch is workable but costlier per row for numeric aggregation"],
+          ["Query store", "Columnar OLAP with versioned rows", "Postgres, Cassandra, Elasticsearch", "Row stores scan slowly for ad hoc slices; Cassandra can group only by primary key columns; Elasticsearch is workable but costlier per row for numeric aggregation"],
           ["First-stage key", "click_id", "ad_id", "ad_id concentrates a viral ad on one task"],
           ["Late data", "Bounded lateness plus batch finalization", "Wait indefinitely before emitting", "Unbounded state and no freshness"]
         ] },
@@ -55414,7 +56019,7 @@ After the watermark passes 12:14:00 the state is dropped; later events go to a s
         { t: "h", text: "2. A click arrives three days late. What happens?" },
         { t: "p", text: "It is beyond allowed lateness so streaming routes it to the late side output and archive. The nightly batch recompute for its event-time day (we re-run the previous few days) includes it, produces the corrected aggregate, and overwrites the day's partition with a higher version. For invoicing, the period is closed after a settlement delay; clicks later than that are either rejected by policy or billed as an adjustment on the next invoice. State this policy in the API contract." },
         { t: "h", text: "3. How would you change the system to support unique clickers per ad (distinct users)?" },
-        { t: "p", text: "Distinct counts are not decomposable: you cannot sum per-window uniques. Use HyperLogLog sketches per (ad, window) stored in the OLAP store (Druid and ClickHouse have sketch columns); sketches **merge** across minutes and shards with bounded error (about 1% with a 12 KB sketch). Use exact distinct only for small cohorts. Document that unique counts are approximate ([[probabilistic-structures]])." },
+        { t: "p", text: "Distinct counts are not decomposable: you cannot sum per-window uniques. Use HyperLogLog sketches per (ad, window) stored in the OLAP store (Druid and ClickHouse have sketch columns); sketches **merge** across minutes and shards with a small, known error (Redis's implementation, for example, has 0.81% standard error in at most 12 KB). Use exact distinct only for small cohorts. Document that unique counts are approximate ([[probabilistic-structures]])." },
         { t: "h", text: "4. How would you detect click fraud such as a bot clicking one ad 10,000 times?" },
         { t: "p", text: "Inline: per (ip_hash, device, ad) sliding counters in keyed state with a threshold and an exponential penalty, a blocklist from threat feeds, impossible click-to-impression timings, and token reuse detection (same signed token used from many IPs). Offline: clustering and ML over longer windows, then reclassification in the nightly batch. Mark, do not delete: invalid clicks stay in the raw log with a reason code so advertisers can audit and refunds are possible." },
         { t: "h", text: "5. Why not just write each click to a database and run COUNT(*)?" },
@@ -55493,7 +56098,18 @@ After the watermark passes 12:14:00 the state is dropped; later events go to a s
     { title: "Apache Druid design", url: "https://druid.apache.org/docs/latest/design/", type: "docs", author: "Apache Druid", why: "How a real-time OLAP store ingests streams, rolls up and segments data by time.", free: true },
     { title: "Apache Pinot documentation", url: "https://docs.pinot.apache.org/", type: "docs", author: "Apache Pinot", why: "An alternative real-time OLAP store with upsert support and star-tree indexes for aggregation queries.", free: true }
   ],
-  viz: ["estimation-calculator", "bloom-filter"]
+  viz: ["estimation-calculator", "bloom-filter"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "Apache Flink: Windows", url: "https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/", supports: "Tumbling, sliding and session windows; default allowed lateness of zero, late firings and side output" },
+    { title: "Apache Flink: Stateful stream processing", url: "https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/stateful-stream-processing/", supports: "Checkpoint barriers, source offsets in snapshots, recovery and unaligned checkpoints" },
+    { title: "Apache Flink: Kafka connector", url: "https://nightlies.apache.org/flink/flink-docs-stable/docs/connectors/datastream/kafka/", supports: "Transactions committed on checkpoint, read_committed, transaction timeout data-loss risk, idle partitions and withIdleness" },
+    { title: "Apache Flink: Working with state (TTL)", url: "https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/fault-tolerance/state/", supports: "State TTL supports processing time only" },
+    { title: "Apache Kafka: KafkaProducer javadoc", url: "https://kafka.apache.org/43/javadoc/org/apache/kafka/clients/producer/KafkaProducer.html", supports: "Idempotent producer only deduplicates within a single session, not application re-sends" },
+    { title: "ClickHouse: ReplacingMergeTree", url: "https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree", supports: "Versions collapse by sorting key only at merges; FINAL at query time" },
+    { title: "Apache Druid: Data updates", url: "https://druid.apache.org/docs/latest/data-management/update/", supports: "No single-record updates by primary key; atomic replacement by time chunk" },
+    { title: "Google Ads Help: About invalid clicks", url: "https://support.google.com/google-ads/answer/42995", supports: "Invalid clicks are filtered and not charged" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-ad-click-aggregator.js:', e); } })();
@@ -55949,7 +56565,7 @@ SDH.addTopic({
           ["Functional", "Partial fills, and execution reports to both sides for every state change", "A 1,000-share order may fill in ten pieces"],
           ["Functional", "Pre-trade risk checks: sufficient funds or holdings, position and order size limits, price collars", "A single bad order can move the market"],
           ["Functional", "Publish market data: trades, top of book and depth, with sequence numbers", "Every participant needs the same view"],
-          ["Functional", "Recover without losing or altering any acknowledged order or trade", "Regulatory and financial integrity"],
+          ["Functional", "Recover without losing or altering any acknowledged order or trade (after any single machine failure in the primary site)", "Regulatory and financial integrity"],
           ["Non-functional", "Median order-to-ack latency in the tens of microseconds inside the exchange, p99 under 1 ms", "The product competes on latency"],
           ["Non-functional", "Throughput: 500k inbound messages/s at peak across all symbols", "Sizing"],
           ["Non-functional", "Determinism: same input sequence produces identical output", "Replay, audit, hot standby"],
@@ -56027,7 +56643,7 @@ SDH.addTopic({
   "leaves_qty": 700, "cum_qty": 300, "trade_id": 5512, "exch_seq": 991100232 }
 { "msg": "Reject", "client_order_id": "BRK7-000393", "reason": "PRICE_COLLAR" }` },
         { t: "list", ordered: false, items: [
-          "**Idempotency**: `(session, client_order_id)` is unique for the day. A client that reconnects after a timeout resends the same id; the gateway or engine recognises it and returns the original outcome instead of creating a second order ([[idempotency-exactly-once]]). Prices are integers in ticks internally, never floating point.",
+          "**Idempotency**: `(session, client_order_id)` is unique for the day. A client that reconnects after a timeout resends the same id; the gateway or engine recognises it and returns the original outcome instead of creating a second order ([[idempotency-exactly-once]]). Check for the duplicate before risk reserves anything; the engine's own record, rebuilt by replay, has the final say, and a rejected duplicate releases any reservation. Prices are integers in ticks internally, never floating point.",
           "**Sequence numbers both ways**: each session numbers its messages; after a reconnect, the client asks for a resend from the last number it saw. This is how FIX sessions recover.",
           "**Acks mean sequenced and durable**, not merely received: the ack is sent only after the order is in the replicated journal."
         ] },
@@ -56054,7 +56670,7 @@ Recovery:  client buffers increments, requests snapshot, discards increments wit
           { name: "Array indexed by price in ticks", pros: ["O(1) access to any level; contiguous memory, cache friendly", "No allocation per level"], cons: ["Needs a bounded price range (price collars give one); wastes space for wide, sparse books", "Finding the next best level after the best empties requires a scan (cheap in practice; a bitmap helps)"], useWhen: "Low latency venues with tick-bounded prices. Our choice." },
           { name: "Heap (priority queue) of orders", pros: ["Easy to get the best order"], cons: ["Cancel by id is O(n) or needs lazy deletion that bloats", "No efficient depth view per price"], useWhen: "Avoid. It is the common beginner answer." }
         ] },
-        { t: "p", text: "Inside a level, use an **intrusive doubly linked list** of order objects (FIFO: append at tail, match from head), and keep a hash map `order_id -> order node` so **cancel is O(1)**: look up, unlink, adjust the level total. Most orders in real markets are cancelled, not filled, so cancel performance matters as much as matching." },
+        { t: "p", text: "Inside a level, use an **intrusive doubly linked list** of order objects (FIFO: append at tail, match from head), and keep a hash map `order_id -> order node` so **cancel is O(1)**: look up, unlink, adjust the level total. In US equity markets far more displayed orders are cancelled than executed, so cancel performance matters as much as matching." },
         { t: "code", lang: "java", code: `final class Order {
     long id; long account; int qtyLeft; int priceTicks; boolean buy;
     Order prev, next;              // position inside its price level (FIFO)
@@ -56203,8 +56819,8 @@ void onBuy(Order in, Book book, Out out) {
         { t: "list", ordered: false, items: [
           "**Market orders** are dangerous in a thin book, so convert them into limit orders at a protective collar (for example a few percent from the last trade).",
           "**Modify**: increasing quantity or changing price loses time priority (cancel plus new); decreasing quantity usually keeps it. State the rule; it affects fairness.",
-          "**Self-trade prevention**: if the incoming order would match the same account or firm, cancel one side. Wash trades are illegal in many markets.",
-          "**Halts and collars** are sequenced events: once halted, new orders are rejected and cancels are still allowed."
+          "**Self-trade prevention**: if the incoming order would match the same account or firm, cancel one side. Trading with yourself can be an unlawful wash sale (US commodity law, for example, bans wash sales).",
+          "**Halts and collars** are sequenced events: in our design, once halted, new orders are rejected and cancels are still allowed."
         ] },
         { t: "callout", kind: "warn", title: "Determinism killers", text: "Reading the system clock, iterating an unordered hash map to decide priority, using floating point prices, or calling an external service from inside the engine all make replay diverge. Timestamps come from the sequencer in the event; prices are integer ticks; any iteration that affects output uses ordered structures." }
       ]
@@ -56218,17 +56834,17 @@ void onBuy(Order in, Book book, Out out) {
         { t: "p", text: "The sequencer is a process per shard that receives accepted messages from gateways, stamps each with a monotonically increasing `exch_seq` and a timestamp, appends it to the journal and forwards it. It is a serialisation point by design: **the order it chooses is the order of the market**. Keep it minimal so it is fast and hard to break, and ensure only one is active per shard with an epoch number for fencing ([[distributed-locks]], [[leader-election]])." },
         { t: "h", text: "Making the journal durable fast" },
         { t: "compare", title: "When is an order safe to act on?", items: [
-          { name: "fsync to local disk before processing", pros: ["Survives a process or power failure on that box"], cons: ["An fsync costs from tens of microseconds on NVMe with power-loss protection to milliseconds on ordinary disks, per message unless grouped", "Still lost if the machine is destroyed"], useWhen: "Low-volume systems with group commit." },
-          { name: "Replicate to another machine's memory, then act (chosen)", pros: ["A round trip over a fast local network costs about 5-20 microseconds with kernel bypass", "Survives single machine failure", "Disk persistence happens asynchronously"], cons: ["A simultaneous loss of both machines' power can lose the unflushed tail; use separate power and racks", "Needs a protocol for which replica is authoritative on failover"], useWhen: "Low-latency venues." },
-          { name: "Consensus (Raft) across three nodes", pros: ["Well-defined leader election and no split brain; tolerates one failure"], cons: ["Each commit waits for a majority round trip; typical implementations cost tens of microseconds or more", "Implementation complexity on the hot path"], useWhen: "A strong choice when you can afford the extra microseconds; see [[consensus-raft-paxos]]." }
+          { name: "fsync to local disk before processing", pros: ["Survives a process or power failure on that box"], cons: ["Adds a disk flush to every message unless writes are grouped; we plan on tens of microseconds on a fast NVMe drive and milliseconds on a slow disk (measure your own hardware)", "Still lost if the machine is destroyed"], useWhen: "Low-volume systems with group commit." },
+          { name: "Replicate to another machine's memory, then act (chosen)", pros: ["We budget about 5-20 microseconds for the round trip on a local network with kernel bypass (a planning assumption)", "Survives single machine failure", "Disk persistence happens asynchronously"], cons: ["A simultaneous loss of both machines' power can lose the unflushed tail; use separate power and racks", "Needs a protocol for which replica is authoritative on failover", "If the replica is unreachable, stop accepting orders or bring in another replica; never acknowledge with a single copy"], useWhen: "Low-latency venues." },
+          { name: "Consensus (Raft) across three nodes", pros: ["Well-defined leader election and no split brain; tolerates one failure"], cons: ["Each commit waits for a majority round trip; we would expect tens of microseconds or more", "Implementation complexity on the hot path"], useWhen: "A strong choice when you can afford the extra microseconds; see [[consensus-raft-paxos]]." }
         ] },
         { t: "p", text: "Several real systems use purpose-built low-latency messaging for this (Aeron is one open-source example, including a clustered Raft mode). The interview point is the principle: **an order is acknowledged only after a second machine has it**." },
         { t: "h", text: "Replay, snapshots and hot standby" },
         { t: "list", ordered: false, items: [
-          "**Replay**: restart from an empty book, apply journal events in order. At a few million events per second of replay speed, a full day of about 1e9 events would take several minutes, so also take **snapshots** (book plus risk state plus last applied seq) every few minutes. Recovery = load latest snapshot, replay the tail.",
+          "**Replay**: restart from an empty book, apply journal events in order. Assuming replay runs at a few million events per second, a full day of about 1e9 events would take several minutes, so also take **snapshots** (book plus risk state plus last applied seq) every few minutes. Recovery = load latest snapshot, replay the tail.",
           "**Hot standby**: a second engine applies the same events continuously and suppresses its outputs. Compare state hashes periodically to prove they agree. Promotion is sub-second.",
           "**Outputs after failover**: the new primary must not skip or duplicate reports. One input can produce several outputs, so identify each output by `(input exch_seq, index within that input)`, which a deterministic engine reproduces exactly. Keep the last published position, republish from there, and let consumers deduplicate on that pair. (Each market data feed also carries its own gap-free message number, derived inside the same deterministic state, for gap detection.) That is at-least-once delivery with idempotent consumers ([[delivery-semantics]]).",
-          "**Fencing**: an old primary that was merely paused (GC, kernel stall) must not keep publishing. Epoch numbers checked by gateways and publishers discard its messages."
+          "**Fencing**: an old primary that was merely paused (GC, kernel stall) must not keep publishing. Epoch numbers checked by gateways and publishers discard its messages. The journal replica must also refuse appends that carry an old epoch, and the promotion decision needs a third party (a small consensus-backed coordinator), because two machines alone cannot tell a dead peer from a broken link."
         ] },
         { t: "p", text: "**Deploying a new engine version** is itself a determinism hazard: replaying yesterday's journal with today's code must give yesterday's trades, or your audit trail lies. Gate logic changes behind versioned rules that activate at a specific sequence number, and replay-test new builds against recorded days before release ([[deployment-strategies]])." },
         { t: "h", text: "What we deliberately do not do" },
@@ -56243,7 +56859,7 @@ void onBuy(Order in, Book book, Out out) {
         { t: "steps", items: [
           { title: "Remove work from the path", text: "No database, no synchronous logging, no JSON parsing, no TLS termination in the engine. Do it in the gateway or afterwards." },
           { title: "Pin and isolate", text: "Dedicate CPU cores to the sequencer and engine, avoid context switches, keep data in cache, use huge pages; busy-poll the network card instead of sleeping." },
-          { title: "Bypass the kernel where it matters", text: "Kernel-bypass networking cuts the network stack's overhead from tens of microseconds to a few." },
+          { title: "Bypass the kernel where it matters", text: "Kernel-bypass networking skips most of the operating system's network stack; we budget a few microseconds of overhead instead of tens (measure it)." },
           { title: "Avoid allocation and GC pauses", text: "Pre-allocate and pool objects (or write in C++/Rust). A 50 ms garbage-collection pause is a market outage in slow motion." },
           { title: "Mechanical sympathy", text: "The LMAX Disruptor pattern passes messages between stages through a preallocated ring buffer with single-writer sequence counters, avoiding locks and false sharing. LMAX reported millions of orders per second on a single business logic thread, the point being that one well-designed thread is enough." }
         ] },
@@ -56264,7 +56880,7 @@ void onBuy(Order in, Book book, Out out) {
         { t: "h", text: "Fairness" },
         { t: "list", ordered: false, items: [
           "**First come, first served at the sequencer**, with gateways designed so no gateway is systematically faster (load clients fairly, do not queue some behind batch work).",
-          "**Physical equalisation**: venues offering colocation give participants equal-length network paths, so nobody wins by cable length.",
+          "**Physical equalisation**: some venues that offer colocation use equal-length cabling to the matching engine, so nobody wins by cable length.",
           "**Publish market data only after the engine has processed and the data is durable**, and to all subscribers simultaneously.",
           "**Order rate limits** per session protect the venue and keep one participant from crowding the gateway ([[rate-limiting-algorithms]])."
         ] },
@@ -56315,7 +56931,7 @@ void onBuy(Order in, Book book, Out out) {
       title: "Follow-up questions interviewers ask",
       blocks: [
         { t: "h", text: "1. Why not just use Kafka as the order log?" },
-        { t: "p", text: "Kafka gives an ordered, replicated log, which is the right concept, but its latency is in milliseconds with `acks=all`, far above a tens-of-microseconds budget. Use a specialised in-memory replicated log on the hot path, then feed Kafka asynchronously for downstream systems (reporting, clearing, analytics) where milliseconds are fine." },
+        { t: "p", text: "Kafka gives an ordered, replicated log, which is the right concept, but it is a general-purpose batched, disk-backed log, and we do not expect `acks=all` writes to fit a tens-of-microseconds budget. Use a specialised in-memory replicated log on the hot path, then feed Kafka asynchronously for downstream systems (reporting, clearing, analytics) where milliseconds are fine." },
         { t: "h", text: "2. How do you guarantee the two sides of a trade are both updated?" },
         { t: "p", text: "Within the engine a match is a single step in a single thread, so both sides update atomically in memory, and the trade is one output event carrying both order ids. Downstream (positions, balances) consume that one event idempotently by trade id. There is no distributed transaction between buyer and seller on the hot path." },
         { t: "h", text: "3. A client sends an order, the network drops, and they resend. What happens?" },
@@ -56347,7 +56963,7 @@ void onBuy(Order in, Book book, Out out) {
           "Synchronous database writes inside the matching loop.",
           "Engine reads the clock or external services while matching.",
           "No idempotency for resent orders.",
-          "Ignoring that most orders are cancelled, not filled."
+          "Ignoring that cancels far outnumber fills."
         ] },
         { t: "callout", kind: "sde2", title: "The 60-second pitch", text: "'Gateways authenticate and parse orders, a risk engine reserves exposure by account, and a per-shard sequencer numbers each message and replicates it to a journal before anything acts. A single-threaded in-memory engine per symbol group matches with price levels in a tick array, FIFO lists per level and an id map for O(1) cancel. Because it is deterministic, a hot standby consumes the same journal and takes over with fencing; recovery is snapshot plus replay. Outputs go to execution reports, multicast market data with sequence numbers and snapshots, and trade capture feeding clearing. Scale by symbol, never split a book, and halt rather than diverge.'" }
       ]
@@ -56392,10 +57008,22 @@ void onBuy(Order in, Book book, Out out) {
   resources: [
     { title: "The LMAX Architecture", url: "https://martinfowler.com/articles/lmax.html", type: "article", author: "Martin Fowler", why: "A real exchange built as a single-threaded in-memory business logic processor with an event-sourced journal; read this first.", free: true },
     { title: "LMAX Disruptor", url: "https://lmax-exchange.github.io/disruptor/", type: "docs", author: "LMAX Exchange", why: "The ring-buffer pattern for passing messages between stages with low latency and why locks and false sharing cost so much.", free: true },
-    { title: "Aeron", url: "https://github.com/real-logic/aeron", type: "repo", author: "Real Logic", why: "Open-source low-latency messaging with an archive and a clustered Raft mode used to build sequencer-style systems.", free: true },
+    { title: "Aeron", url: "https://github.com/aeron-io/aeron", type: "repo", author: "Real Logic", why: "Open-source low-latency messaging with an archive and a clustered Raft mode used to build sequencer-style systems.", free: true },
     { title: "How to Build a Fast Limit Order Book", url: "https://web.archive.org/web/20110314134116/http://howtohft.wordpress.com/2011/02/15/how-to-build-a-fast-limit-order-book/", type: "article", author: "WK Selph (archived)", why: "A concrete discussion of order book data structures and the cost of each operation.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "The LMAX Architecture (Martin Fowler)", url: "https://martinfowler.com/articles/lmax.html", supports: "Single-threaded in-memory business logic processor at 6 million orders per second, event replay with snapshots, replicas, Disruptor ring buffer" },
+    { title: "Aeron", url: "https://github.com/aeron-io/aeron", supports: "Open-source low-latency UDP transport with an archive and a Raft-based cluster" },
+    { title: "FIX Session Layer specification", url: "https://www.fixtrading.org/wp-content/uploads/download-manager-files/FIX_Session_Layer_June_2020.pdf", supports: "Per-message sequence numbers, gap detection and resend requests" },
+    { title: "Nasdaq MoldUDP64 protocol", url: "https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/moldudp64.pdf", supports: "Market data over UDP multicast with sequence numbers and re-request servers" },
+    { title: "CME Globex supported matching algorithms", url: "https://cmegroupclientsite.atlassian.net/wiki/spaces/EPICSANDBOX/pages/457218479/Supported+Matching+Algorithms", supports: "Price-time (FIFO) priority, loss of priority on price change or size increase, pro-rata matching" },
+    { title: "SR-NASDAQ-2017-031 rule text (opening cross)", url: "https://www.sec.gov/file/exhibit-5-4415", supports: "Auction price maximises executed shares, then minimises imbalance" },
+    { title: "SEC T+1 settlement FAQ", url: "https://www.sec.gov/exams/educationhelpguidesfaqs/t1-faq", supports: "US T+1 compliance date of May 28, 2024" },
+    { title: "DTCC: Continuous Net Settlement", url: "https://www.dtcc.com/clearing-and-settlement-services/equities-clearing-services/cns", supports: "NSCC acts as central counterparty through novation and nets obligations" },
+    { title: "SEC data highlight on order cancellations", url: "https://sec.gov/marketstructure/research/highlight-2014-03.html", supports: "Roughly 20 displayed orders cancelled per order executed in US equities (2012-2013 data)" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-stock-exchange.js:', e); } })();
@@ -56689,7 +57317,7 @@ k1 ~ 1.2 (term-frequency saturation)      b ~ 0.75 (length normalisation)`, capt
         { t: "p", text: "Text relevance alone is trivially gamed by stuffing keywords. **PageRank** scores a page by how much the link graph points to it: a page is important if important pages link to it." },
         { t: "code", lang: "text", code: `PR(p) = (1 - d) / N  +  d * sum over q linking to p of  PR(q) / outlinks(q)       d ~ 0.85
 
-Computed iteratively: start equal, repeat until change is tiny (tens of iterations).
+Computed iteratively: start equal and repeat until the change between rounds is tiny.
 It is a batch job over billions of edges, run periodically, not per query.`, caption: "The damping factor models a surfer who sometimes jumps to a random page, which also keeps the computation well defined." },
         { t: "p", text: "Real rankers combine many signals: anchor text, title and URL matches, proximity of query terms, freshness, page quality and spam scores, mobile-friendliness, locale, and behaviour signals such as clicks (with care about position bias and manipulation). The usual architecture is **multi-stage**." },
         { t: "table", head: ["Stage", "Where", "Candidates", "Cost per doc", "Model"], rows: [
@@ -56749,7 +57377,7 @@ It is a batch job over billions of edges, run periodically, not per query.`, cap
           ["Index build time", "More documents", "Parallel MapReduce, incremental segments, update only changed shards"],
           ["Index rollout", "Loading 20 TB into thousands of servers", "Stagger replicas, peer-to-peer distribution, keep old generation until healthy ([[deployment-strategies]])"],
           ["Replica or region loss", "Hardware or AZ failure", "Replicas across racks and zones; each region has a full index; reroute queries"],
-          ["Query of death", "A query that crashes leaves", "Canary it on one replica first before fanning out (Google's technique), and blocklist it"]
+          ["Query of death", "A query that crashes leaves", "Canary it on one or two leaf servers before fanning out (a technique Google has described), and blocklist it"]
         ] },
         { t: "h", text: "10x and 100x" },
         { t: "p", text: "**10x corpus (100B docs):** 4,000 shards without tiering; deeper tiering (three tiers), smarter shard selection (route a query only to shards whose documents match its topic or site cluster, trading recall for cost), and more aggressive early termination. **10x QPS:** more replicas, better caching, smaller candidate sets. Serving is read-only, so it scales by adding replicas with no coordination." },
@@ -56856,9 +57484,20 @@ It is a batch job over billions of edges, run periodically, not per query.`, cap
     { title: "Web Search for a Planet: The Google Cluster Architecture", url: "https://research.google/pubs/web-search-for-a-planet-the-google-cluster-architecture/", type: "paper", author: "Barroso, Dean, Holzle", why: "How query serving is partitioned and replicated over commodity machines.", free: true },
     { title: "Challenges in Building Large-Scale Information Retrieval Systems (WSDM 2009 keynote)", url: "https://static.googleusercontent.com/media/research.google.com/en//people/jeff/WSDM09-keynote.pdf", type: "paper", author: "Jeff Dean", why: "Slides on index partitioning, compression, caching and serving evolution with real trade-offs.", free: true },
     { title: "Apache Lucene", url: "https://lucene.apache.org/core/", type: "docs", author: "Apache", why: "The segment-based index library under Elasticsearch and Solr; a concrete implementation of these ideas.", free: true },
-    { title: "Elasticsearch: scalability and resilience", url: "https://www.elastic.co/guide/en/elasticsearch/reference/current/scalability.html", type: "docs", author: "Elastic", why: "Shards, replicas and how a packaged search engine scales, useful for the build-versus-buy answer.", free: true }
+    { title: "Elasticsearch in production environments", url: "https://www.elastic.co/docs/deploy-manage/production-guidance/elasticsearch-in-production-environments", type: "docs", author: "Elastic", why: "Shards, replicas and how a packaged search engine scales, useful for the build-versus-buy answer.", free: true }
   ],
-  viz: ["estimation-calculator", "cache-eviction"]
+  viz: ["estimation-calculator", "cache-eviction"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "The Tail at Scale (Dean and Barroso, CACM 2013)", url: "https://www.barroso.org/publications/TheTailAtScale.pdf", supports: "Hedged requests after the 95th percentile with about 5% extra load, many small partitions per machine, good-enough partial results, canary requests" },
+    { title: "Web Search for a Planet: The Google Cluster Architecture", url: "https://storage.googleapis.com/gweb-research2023-media/pubtools/4448.pdf", supports: "Index split into shards by document, replicated pool per shard, separate document servers for titles and snippets" },
+    { title: "Challenges in Building Large-Scale Information Retrieval Systems (Jeff Dean, WSDM 2009)", url: "https://static.googleusercontent.com/media/research.google.com/en//people/jeff/WSDM09-keynote.pdf", supports: "Trade-offs of partitioning by document versus by word, and caching in front of index servers" },
+    { title: "The Anatomy of a Large-Scale Hypertextual Web Search Engine", url: "https://snap.stanford.edu/class/cs224w-readings/Brin98Anatomy.pdf", supports: "PageRank definition, the random surfer model and a damping factor of 0.85" },
+    { title: "Lucene BM25Similarity", url: "https://lucene.apache.org/core/9_12_0/core/org/apache/lucene/search/similarities/BM25Similarity.html", supports: "BM25 defaults k1 = 1.2 and b = 0.75 and the IDF formula" },
+    { title: "Lucene 9.12 postings format", url: "https://lucene.apache.org/core/9_12_0/core/org/apache/lucene/codecs/lucene912/Lucene912PostingsFormat.html", supports: "Postings packed in blocks of 128 with skip data and per-block impacts" },
+    { title: "Elastic: How shards affect relevance scoring", url: "https://www.elastic.co/blog/practical-bm25-part-1-how-shards-affect-relevance-scoring-in-elasticsearch", supports: "Term statistics are per shard by default, dfs_query_then_fetch gathers global ones, differences shrink with more data" },
+    { title: "Detecting Near-Duplicates for Web Crawling (Manku, Jain, Das Sarma)", url: "https://research.google.com/pubs/archive/33026.pdf", supports: "SimHash fingerprints of near-duplicate pages differ in few bits" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-search-engine.js:', e); } })();
@@ -57404,7 +58043,7 @@ SDH.addTopic({
           { label: "Database reads at 95% hit", expr: "9e6 reads/s x 5%", result: "450,000 reads/s reach the database" },
           { label: "Database reads at 99% hit", expr: "9e6 x 1%", result: "90,000 reads/s" },
           { label: "Extra database load from losing one of 128 shards", expr: "9e6 x 1/128, and hit ratio drops from 95% to 0% for those keys", result: "~70,000 reads/s of new misses" }
-        ], note: "Throughput, not memory, sets the shard count here. Hit ratio is the most sensitive number in the system: each percentage point is 90,000 database reads per second, and a 4 point drop is the difference between a healthy database and an outage." },
+        ], note: "Throughput, not memory, sets the shard count here. Place each replica on a different host from its primary, or one host failure takes both. Hit ratio is the most sensitive number in the system: each percentage point is 90,000 database reads per second, and a 4 point drop is the difference between a healthy database and an outage." },
         { t: "viz", id: "estimation-calculator", caption: "Change value size or QPS and watch whether memory or throughput becomes the binding constraint." },
         { t: "h", text: "Design consequences" },
         { t: "list", ordered: false, items: [
@@ -57552,11 +58191,11 @@ Errors: -MOVED 8712 10.0.3.9:6379   (slot lives elsewhere now; update your map)
           { title: "Flip", text: "When empty, assign the slot to the target in the map, bump the epoch; old clients get MOVED and refresh." },
           { title: "Throttle", text: "Limit migration rate so copying does not starve normal traffic; large values are moved carefully or left to expire." }
         ] },
-        { t: "p", text: "A simpler alternative for pure caches: **add the node cold** and let misses fill it, but warm it gently: route a small percentage of traffic first, or let a miss on the new owner fall back to the old owner for a while (Facebook's 'cold cluster warm-up' does this between clusters). Migration keeps the hit ratio; cold start costs database load. With 128 shards and a 9 GB shard size, both are fast." },
+        { t: "p", text: "A simpler alternative for pure caches: **add the node cold** and let misses fill it, but warm it gently: route a small percentage of traffic first, or let a miss on the new owner fall back to the old owner for a while (Meta's mcrouter has a cold cache warmup feature that refills a new cache from a warm one). Migration keeps the hit ratio; cold start costs database load. With 128 shards and a 9 GB shard size, both are fast." },
         { t: "h", text: "Persistence" },
         { t: "table", head: ["Option", "What you get", "Cost", "When"], rows: [
           ["None", "Fastest, simplest", "Cold restart, database load spike", "Pure cache with cheap rebuild"],
-          ["Snapshots (Redis RDB)", "Compact point-in-time file; fast reload", "Loses writes since last snapshot; fork can double memory under heavy writes", "Warm restarts"],
+          ["Snapshots (Redis RDB)", "Compact point-in-time file; fast reload", "Loses writes since last snapshot; the fork can stall serving briefly and needs extra copy-on-write memory under heavy writes", "Warm restarts"],
           ["Append-only log (AOF, everysec)", "Loses about a second on crash", "More disk I/O, longer replay, rewrite needed", "Cache-as-buffer use cases that hate loss"],
           ["Warm from replica", "Full data without disk", "Needs a healthy peer", "Our default: replicas plus periodic snapshot"]
         ], caption: "Persistence is for warm restarts and safety margins, not to make the cache a database." }
@@ -57579,7 +58218,7 @@ Errors: -MOVED 8712 10.0.3.9:6379   (slot lives elsewhere now; update your map)
         { t: "p", text: "A popular key expires. In the same millisecond a thousand requests miss and all run the same expensive query. The database, sized for the 5% miss rate, is hit with the whole load, slows down, and more requests pile up." },
         { t: "compare", title: "Stampede defences", items: [
           { name: "Single-flight (request coalescing)", pros: ["One in-process caller loads; the rest wait on the same promise", "Simple"], cons: ["Only per process: 1,000 servers can still send 1,000 queries"], useWhen: "Always, as the first layer." },
-          { name: "Lease or lock in the cache", pros: ["Cluster-wide: the first miss gets a token, others wait briefly or receive the stale value"], cons: ["Protocol support needed; the lease holder can die (give it a timeout)"], useWhen: "Expensive keys; Facebook's memcache leases also stop stale fills." },
+          { name: "Lease or lock in the cache", pros: ["Cluster-wide: the first miss gets a token, others wait briefly or receive the stale value"], cons: ["Protocol support needed; the lease holder can die (give it a timeout)"], useWhen: "Expensive keys; a lease that a delete invalidates also stops stale fills." },
           { name: "Stale-while-revalidate", pros: ["Serve the old value past soft expiry while one worker refreshes"], cons: ["Returns stale data briefly; need a hard expiry too"], useWhen: "Freshness is soft." },
           { name: "Probabilistic early refresh (XFetch)", pros: ["Each reader decides randomly to refresh slightly before expiry, more likely as expiry nears; no coordination"], cons: ["Tuning; wasted refreshes for cold keys"], useWhen: "Hot keys with predictable recompute time." },
           { name: "TTL jitter", pros: ["Spreads expirations so many keys do not expire together (avalanche)"], cons: ["Does not protect one hot key"], useWhen: "Always." }
@@ -57601,7 +58240,7 @@ String getOrLoad(String key, Supplier<String> loader) {
         cache.set(key, value, ttl);
         mine.complete(value);
         return value;
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | Error e) {     // never leave waiters hanging
         mine.completeExceptionally(e);
         throw e;
     } finally {
@@ -57629,7 +58268,7 @@ Fixes: a lease/version check (the delete invalidates R's lease, so T4 is rejecte
         { t: "compare", title: "Invalidation strategies", items: [
           { name: "TTL only", pros: ["No coupling"], cons: ["Stale for up to TTL"], useWhen: "Data where minutes of staleness are fine." },
           { name: "Delete on write by the application", pros: ["Fresh quickly, simple"], cons: ["Missed if the process dies between DB commit and delete, or in other write paths"], useWhen: "Most services, with TTL as backstop." },
-          { name: "CDC-driven invalidation from the database log", pros: ["Every committed change invalidates, regardless of which code wrote it; retried until successful"], cons: ["Pipeline to run; adds propagation delay"], useWhen: "Many writers; what Facebook's mcsqueal does." },
+          { name: "CDC-driven invalidation from the database log", pros: ["Every committed change invalidates, regardless of which code wrote it; retried until successful"], cons: ["Pipeline to run; adds propagation delay"], useWhen: "Many writers." },
           { name: "Write-through", pros: ["Cache updated on every write"], cons: ["Write latency; caches data that is never read; ordering problems"], useWhen: "Read-after-write critical, single writer." }
         ] },
         { t: "p", text: "Do not promise more than this. If a read must reflect the latest write, **bypass the cache** and read the primary, or use a versioned key (`user:42:v17`) where the version is fetched from the authoritative store." },
@@ -57668,11 +58307,11 @@ Fixes: a lease/version check (the delete invalidates R's lease, so T4 is rejecte
           ["Cold start after region failover", "Traffic shifts to an empty region", "Pre-warm, gradual shift, request coalescing, database capacity reserved"]
         ] },
         { t: "h", text: "10x and 100x" },
-        { t: "p", text: "**10x (100M ops/s):** 1,024 shards, proxy tier mandatory, local near-caches carry the head of the distribution, and hot-key detection automated. **100x:** multiple independent cache clusters per region and per product, with a routing layer (the Facebook memcache paper describes pools, regions and invalidation at that scale). Cross-region: keep a cache per region, invalidate from the database replication stream, and use a marker to route reads of just-written data to the primary region until replicas catch up." },
+        { t: "p", text: "**10x (100M ops/s):** about 1,000 shards, which with replicas is past the roughly 1,000 nodes Redis Cluster is designed to scale to, so run several clusters; proxy tier mandatory, local near-caches carry the head of the distribution, and hot-key detection automated. **100x:** multiple independent cache clusters per region and per product, with a routing layer. Cross-region: keep a cache per region, invalidate from the database replication stream, and use a marker to route reads of just-written data to the primary region until replicas catch up." },
         { t: "h", text: "Failure behaviour" },
         { t: "list", ordered: false, items: [
           "**Cache unavailable**: the application must degrade, not die. Fail to the database with a concurrency limiter so the database is not crushed, shed non-essential features, and use timeouts of a few milliseconds ([[timeouts-load-shedding]]).",
-          "**One shard down, no replica**: its keys miss; others are unaffected. A small spare 'gutter' pool can absorb the dead shard's traffic for a short TTL so misses do not all go to the database (Facebook's gutter pool).",
+          "**One shard down, no replica**: its keys miss; others are unaffected. A small spare 'gutter' pool can absorb the dead shard's traffic for a short TTL so misses do not all go to the database (often called a gutter pool).",
           "**Network partition**: prefer availability; accept that a stale replica may serve reads for a while."
         ] }
       ]
@@ -57779,7 +58418,17 @@ Fixes: a lease/version check (the delete invalidates R's lease, so T4 is rejecte
     { title: "Redis replication", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/", type: "docs", author: "Redis", why: "Asynchronous replication, WAIT and what can be lost.", free: true },
     { title: "Memcached wiki", url: "https://github.com/memcached/memcached/wiki", type: "docs", author: "Memcached", why: "The simpler alternative: slab allocation, client-side hashing and design goals.", free: true }
   ],
-  viz: ["consistent-hashing", "cache-eviction", "cache-stampede", "cache-strategies-flow", "estimation-calculator"]
+  viz: ["consistent-hashing", "cache-eviction", "cache-stampede", "cache-strategies-flow", "estimation-calculator"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "Redis: Cluster specification", url: "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/", supports: "16,384 slots by CRC16, design limit of about 1,000 nodes, write loss windows, minority side stops accepting writes" },
+    { title: "Redis: Replication", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/", supports: "Asynchronous by default, WAIT does not give strong consistency, min-replicas-to-write" },
+    { title: "Redis: Key eviction", url: "https://redis.io/docs/latest/develop/reference/eviction/", supports: "Approximated LRU with 5 samples by default, LFU with decay, maxmemory headroom for buffers" },
+    { title: "Redis: Persistence", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/", supports: "RDB fork cost and data loss window, AOF everysec, rewrite" },
+    { title: "Redis: Distributed locks", url: "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/", supports: "SET NX PX with compare-and-delete release, loss on failover, fencing tokens" },
+    { title: "Meta Engineering: Introducing mcrouter", url: "https://engineering.fb.com/2014/09/15/web/introducing-mcrouter-a-memcached-protocol-router-for-scaling-memcached-deployments/", supports: "Proxy routing, connection pooling, cold cache warmup, delete stream" },
+    { title: "Cloudflare: Sometimes I cache", url: "https://blog.cloudflare.com/sometimes-i-cache/", supports: "Probabilistic early expiration and its trade-off against locking" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-distributed-cache.js:', e); } })();
@@ -58314,7 +58963,7 @@ SDH.addTopic({
   "pay_by": "2026-12-13T12:10:04Z", "poll_after_ms": 1000 }
 
 409 Conflict
-{ "error": "SOLD_OUT" }                 // final: client must stop retrying
+{ "error": "SOLD_OUT" }                 // client must stop retrying; released units are announced via /status
 
 429 Too Many Requests
 { "error": "SLOW_DOWN", "retry_after_ms": 3000 }` },
@@ -58328,10 +58977,10 @@ SDH.addTopic({
         { t: "p", text: "Two stores with distinct jobs. **Redis** holds the fast, disposable admission state: remaining stock, who already claimed, and a stream of accepted claims. The **relational database** is the source of truth for sales, stock and orders, with constraints that make overselling impossible regardless of what Redis says." },
         { t: "table", head: ["Redis key", "Type", "Meaning"], rows: [
           ["sale:{77}:stock", "string (integer)", "Units still claimable"],
-          ["sale:{77}:buyers", "set", "User ids that already hold a claim"],
+          ["sale:{77}:buyers", "hash", "User id -> claim id for users that hold a claim"],
           ["sale:{77}:claims", "stream", "Accepted claims to be turned into orders"],
           ["sale:{77}:reservations", "sorted set by expiry", "Unpaid reservations to release"],
-          ["sale:{77}:status", "string", "UPCOMING, LIVE, PAUSED, SOLD_OUT"]
+          ["sale:{77}:status", "string", "UPCOMING, LIVE, PAUSED (sold out is derived from stock, so released units can be claimed again)"]
         ], caption: "The braces are a Redis Cluster hash tag so all keys of a sale live in one slot and a script can touch them atomically." },
         { t: "code", lang: "sql", caption: "Source of truth. The stock check and the unique key are the final guards.", code: `CREATE TABLE sale_stock (
   sale_id   BIGINT PRIMARY KEY,
@@ -58415,9 +59064,9 @@ CREATE TABLE orders (
           { from: "p", to: "u", text: "202 RESERVED, poll order", dashed: true },
           { from: "r", to: "w", text: "XREADGROUP claim", dashed: true },
           { from: "w", to: "d", text: "TX: insert order PENDING_PAYMENT; sold++ if sold < total, else ROLLBACK", note: "idempotent on claim_id" },
-          { from: "w", to: "r", text: "XACK; add to reservations with pay_by", dashed: true }
+          { from: "w", to: "r", text: "add to reservations (or record rejection), then XACK", dashed: true }
         ] },
-        { t: "p", text: "Narration. The gateway rejects requests without a valid admission token, over the rate limit, or after sold-out. The purchase service runs one script that is atomic because Redis executes scripts without interleaving other commands. Winners get `202` at once; an order worker then writes the order to the database at a controlled pace. The client polls until the order is visible. The database never sees losers." },
+        { t: "p", text: "Narration. The gateway rejects requests without a valid admission token, over the rate limit, or after sold-out. The purchase service runs one script that is atomic because Redis executes scripts without interleaving other commands. Winners get `202` at once; an order worker then writes the order to the database at a controlled pace. If the database refuses a claim (`sold = total`), the worker records it as rejected so that polling returns sold out, and does not give the unit back to Redis. The client polls until the order is visible. The database never sees losers." },
         { t: "h", text: "Core flow 2: pay, or release" },
         { t: "sequence", caption: "Payment success or expiry, with stock returned exactly once.", actors: [{ id: "u", label: "User" }, { id: "p", label: "Payment" }, { id: "d", label: "DB" }, { id: "e", label: "Expiry job" }, { id: "r", label: "Redis" }], steps: [
           { from: "u", to: "p", text: "pay(order_id) with idempotency key" },
@@ -58441,26 +59090,28 @@ CREATE TABLE orders (
           { name: "Lua script: check status, buyer set, stock, then decrement and record", pros: ["All rules atomic in one round trip", "Enforces one per user and emits the claim together"], cons: ["Scripts block the shard while running, so keep them tiny; all keys must be in one hash slot"], useWhen: "Our choice." },
           { name: "Database conditional update", pros: ["Durable and exact"], cons: ["Hot row limits throughput to about thousands per second at best"], useWhen: "As the authoritative second check, fed at a controlled rate." }
         ] },
-        { t: "code", lang: "text", caption: "claim.lua (Lua run by Redis, shown as text). KEYS: status, stock, buyers, claims. ARGV: user_id.", code: `if redis.call('GET', KEYS[1]) ~= 'LIVE' then return 'NOT_LIVE' end
-if redis.call('SISMEMBER', KEYS[3], ARGV[1]) == 1 then return 'ALREADY' end
+        { t: "code", lang: "text", caption: "claim.lua (Lua run by Redis, shown as text). KEYS: status, stock, buyers, claims. ARGV: user_id.", code: `local prev = redis.call('HGET', KEYS[3], ARGV[1])      -- retry: hand back the same claim
+if prev then return {'ALREADY', prev} end
+if redis.call('GET', KEYS[1]) ~= 'LIVE' then return {'NOT_LIVE'} end
 local left = tonumber(redis.call('GET', KEYS[2]) or '0')
-if left <= 0 then return 'SOLD_OUT' end
+if left <= 0 then return {'SOLD_OUT'} end
 redis.call('DECR', KEYS[2])
-redis.call('SADD', KEYS[3], ARGV[1])
-return redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])` },
+local id = redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])
+redis.call('HSET', KEYS[3], ARGV[1], id)
+return {'OK', id}` },
         { t: "p", text: "Because the decrement and the claim record happen in the same script, we cannot lose a claim between two separate calls. An `ALREADY` result lets a retrying client fetch its existing purchase, so retries are harmless ([[idempotency-exactly-once]])." },
         { t: "h", text: "What Redis does not guarantee" },
         { t: "p", text: "Redis persistence and replication are asynchronous by default. If the primary fails, the replica may be missing the last writes: claims acknowledged to users may vanish, and the stock counter may be **higher** than it should be, which invites overselling. With `appendfsync everysec` up to about a second of writes can be lost. Therefore:" },
         { t: "list", ordered: false, items: [
           "**The database check is mandatory.** Order creation decrements `sale_stock` only if `sold < total`. Even if Redis admits too many claims, the database rejects the extra ones and the user is told sold out.",
-          "**After a failover, pause and rebuild.** Set status PAUSED, compute `remaining = total - sold` from the database (minus any recovered claims still waiting to be persisted, which already own a unit), repopulate the buyers set from active orders and those claims, then resume.",
+          "**After a failover, pause and rebuild.** Set status PAUSED, compute `remaining = total - sold` from the database (minus any recovered claims still waiting to be persisted, which already own a unit), repopulate the buyers hash from active orders and those claims, then resume.",
           "**Accept brief underselling.** Losing a claim means a unit remains unsold for a while; it returns to the pool by reconciliation. That is far better than overselling.",
           "**WAIT or synchronous replication** reduces loss at the cost of latency, but does not make Redis a consensus system; do not claim it does."
         ] },
         { t: "h", text: "Beating the single-key limit: split stock" },
         { t: "p", text: "If admitted load still exceeds one shard, split 10,000 units into 10 buckets of 1,000, each a separate key on a different shard. Route each user to bucket `hash(user_id) mod 10`. The invariant still holds because each bucket only decrements itself. The costs: a bucket can sell out while others have units (let the client be redirected once to another bucket, or rebalance with a controller moving stock), and the one-per-user check must be in the same bucket, which user-based routing provides until a redirect breaks it (the home bucket does not know about a claim made elsewhere, so also record it there, or let the database unique key reject the second order). The database remains the global authority. Prefer filtering upstream before splitting: a waiting room that admits 50,000 users per second makes splitting unnecessary." },
         { t: "h", text: "Database write path" },
-        { t: "p", text: "Workers consume the stream with a consumer group. Each order is one transaction: insert the order, then the conditional update of `sale_stock`. Contention on the `sale_stock` row is bounded by the number of workers; at about a thousand orders per second the 10,000 orders drain in ten seconds. Batching several claims into one transaction reduces commits. If a worker crashes after committing but before acking, the redelivery hits `UNIQUE (sale_id, claim_id)` and is ignored, and the worker acks ([[delivery-semantics]]). Poison entries go to a dead letter stream and raise an alert ([[dead-letter-backpressure]])." }
+        { t: "p", text: "Workers consume the stream with a consumer group. Each order is one transaction: insert the order, then the conditional update of `sale_stock`. Contention on the `sale_stock` row is bounded by the number of workers; at about a thousand orders per second (which needs the row lock held only about 1 ms) the 10,000 orders drain in ten seconds; at 5 ms per lock hold it is about 200 per second and 50 seconds, still acceptable. Batching several claims into one transaction reduces commits. If a worker crashes after committing but before acking, the redelivery hits `UNIQUE (sale_id, claim_id)` and is ignored, and the worker acks ([[delivery-semantics]]). Poison entries go to a dead letter stream and raise an alert ([[dead-letter-backpressure]])." }
       ]
     },
     {
@@ -58508,11 +59159,11 @@ return redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])` },
       title: "Deep dive 3: orders, payment, reconciliation and degradation",
       blocks: [
         { t: "h", text: "Idempotent order creation" },
-        { t: "p", text: "Three keys prevent duplicates: the client's `Idempotency-Key` (user plus sale), the script's buyers set (one active claim per user), and the database uniqueness on claim id and active user. Payment uses the order id as its provider idempotency key. Each protects a different retry: a client retry, a second device, and a redelivered stream entry." },
+        { t: "p", text: "Three keys prevent duplicates: the client's `Idempotency-Key` (user plus sale), the script's buyers hash (one active claim per user), and the database uniqueness on claim id and active user. Payment uses the order id as its provider idempotency key. Each protects a different retry: a client retry, a second device, and a redelivered stream entry." },
         { t: "h", text: "Payment window and release" },
         { t: "p", text: "Give winners a fixed window (for example 10 minutes) to pay. Short windows free stock quickly; long windows are kinder to users with slow banking apps. The expiry job scans a sorted set or an index on `pay_by`, flips the order to EXPIRED with a state-conditional update, restores the database count, and then releases the unit in Redis. A released unit may be offered to the next person in the queue, or to everyone who is still waiting. Communicate honestly: 'more units may become available in 10 minutes'." },
         { t: "h", text: "Reconciliation" },
-        { t: "p", text: "Run a periodic check during and after the sale: `redis_stock + claims not yet persisted + database sold` should equal `total`. Discrepancies mean lost claims (stock too low in Redis: add back), duplicate releases (too high: subtract and investigate), or stuck stream entries (redrive). The database always wins. After the sale, reconcile orders against payment provider records so every paid order exists and every captured payment has an order." },
+        { t: "p", text: "Run a periodic check during and after the sale: `redis_stock + claims not yet persisted + database sold` should equal `total`. Discrepancies mean lost claims (stock too low in Redis: add back), duplicate releases (too high: subtract and investigate), or stuck stream entries (redrive). The two stores cannot be read at one instant, so act only on differences that persist, ideally with the sale paused, and add stock back through the same per-order release marker so a late release cannot add it twice. The database always wins. After the sale, reconcile orders against payment provider records so every paid order exists and every captured payment has an order." },
         { t: "h", text: "Graceful degradation" },
         { t: "table", head: ["Failure", "Behavior"], rows: [
           ["Redis primary fails", "Pause the sale, fail over, rebuild counters from the database, resume"],
@@ -58573,7 +59224,7 @@ return redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])` },
         { t: "h", text: "How do you guarantee you do not oversell if Redis loses data?" },
         { t: "p", text: "Redis only admits; the database commits. The order transaction increments `sold` only while `sold < total`, and the CHECK constraint backs it. Extra admitted claims are rejected there and users are told it sold out. After a failover we pause and rebuild counters from the database." },
         { t: "h", text: "A user double-clicks Buy on two devices. What happens?" },
-        { t: "p", text: "The script checks the buyers set, so the second call returns ALREADY without decrementing and the client fetches the existing purchase. The database's unique active-user key protects against any path that bypasses Redis." },
+        { t: "p", text: "The script checks the buyers hash, so the second call returns ALREADY with the same claim id without decrementing and the client fetches the existing purchase. The database's unique active-user key protects against any path that bypasses Redis." },
         { t: "h", text: "Why not decrement in the database with optimistic locking?" },
         { t: "p", text: "Optimistic retries under heavy contention on one row mostly fail and retry, multiplying load. Optimistic concurrency suits low contention; a flash sale is the worst case ([[isolation-levels-mvcc]])." },
         { t: "h", text: "How would you sell 1,000 units to 10 million users?" },
@@ -58655,7 +59306,18 @@ return redis.call('XADD', KEYS[4], '*', 'user', ARGV[1])` },
     { title: "How to do distributed locking", url: "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html", type: "article", author: "Martin Kleppmann", why: "Useful warning about relying on Redis for correctness without a fencing authority.", free: true },
     { title: "Shopify Engineering", url: "https://shopify.engineering/", type: "article", author: "Shopify", why: "Posts on handling large sale events in production.", free: true }
   ],
-  viz: ["estimation-calculator"]
+  viz: ["estimation-calculator"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "Redis: Scripting with Lua", url: "https://redis.io/docs/latest/develop/programmability/eval-intro/", supports: "Scripts execute atomically, block the server while running, and must declare their keys" },
+    { title: "Redis: Cluster specification", url: "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/", supports: "Hash slots and hash tags; acknowledged writes can be lost on failover" },
+    { title: "Redis: Replication", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/", supports: "Asynchronous replication; WAIT does not give strong consistency" },
+    { title: "Redis: Persistence", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/", supports: "appendfsync everysec can lose about a second of writes" },
+    { title: "Redis: XAUTOCLAIM", url: "https://redis.io/docs/latest/commands/xautoclaim/", supports: "Another consumer must claim idle pending stream entries" },
+    { title: "Redis: Benchmarks", url: "https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/", supports: "Order of magnitude of single-instance throughput without pipelining" },
+    { title: "MySQL: CREATE INDEX", url: "https://dev.mysql.com/doc/refman/8.4/en/create-index.html", supports: "A unique index permits multiple NULLs" },
+    { title: "Cloudflare Waiting Room: About", url: "https://developers.cloudflare.com/waiting-room/about/", supports: "Admission by active-user and new-user thresholds with a virtual queue" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-flash-sale.js:', e); } })();
@@ -59290,13 +59952,13 @@ CREATE TABLE outbox (event_id CHAR(26) PRIMARY KEY, payload JSON, published BOOL
         { t: "sequence", caption: "Money crossing the boundary is asynchronous, so funds are held until the outcome is known.", actors: [{ id: "c", label: "Client" }, { id: "w", label: "Wallet" }, { id: "d", label: "Shard" }, { id: "p", label: "PSP / bank" }], steps: [
           { from: "c", to: "w", text: "POST /topups" },
           { from: "w", to: "p", text: "create payment (key = topup_id)" },
-          { from: "p", to: "w", text: "webhook: success", dashed: true, note: "dedupe by event id" },
+          { from: "p", to: "w", text: "webhook: success", dashed: true, note: "dedupe by event id AND by topup state: two events can describe one payment" },
           { from: "w", to: "d", text: "TX: entries Dr psp_receivable, Cr user; balance += amt" },
           { from: "c", to: "w", text: "POST /withdrawals" },
           { from: "w", to: "d", text: "TX: held += amt (only if available >= amt)" },
           { from: "w", to: "p", text: "initiate payout (key = withdrawal_id)" },
           { from: "p", to: "w", text: "success, failure or unknown", dashed: true },
-          { from: "w", to: "d", text: "success: held -= amt, balance -= amt, entries; failure: held -= amt", note: "unknown: stay pending and query" }
+          { from: "w", to: "d", text: "success: held -= amt, balance -= amt, entries; failure: held -= amt", note: "apply only while the withdrawal is still PENDING, so a repeated result cannot release or debit twice; unknown: stay pending and query" }
         ] },
         { t: "p", text: "Narration. A top-up credits the wallet only after the provider confirms; crediting on request would let users spend money they never paid. A withdrawal first holds funds so they cannot be spent while the bank processes, then finalizes or releases. If the payout outcome is unknown, do neither: query and wait, because releasing could let the user spend money that is also leaving the bank ([[cs-payment-system]] on unknown outcomes)." }
       ]
@@ -59318,7 +59980,7 @@ CREATE TABLE outbox (event_id CHAR(26) PRIMARY KEY, payload JSON, published BOOL
           { title: "1. Debit on shard 1 (local transaction)", text: "Insert transfer (state DEBITED) with its idempotency key. Debit wallet A by 250 if available, credit shard 1's TRANSIT account by 250. Entries sum to zero. Write an outbox row." },
           { title: "2. Credit on shard 2 (local transaction)", text: "Consumer receives the event. In one transaction, insert the `inbound_transfers` row (decision CREDITED), append entries debiting shard 2's TRANSIT by 250 and crediting wallet B by 250, and update B's balance. A duplicate delivery hits the primary key and is answered with the recorded decision. Emit an ack event." },
           { title: "3. Complete", text: "The coordinator marks the transfer COMPLETED on shard 1 and notifies both users." },
-          { title: "4. Failure: B cannot be credited", text: "Frozen or closed account: shard 2 records decision REJECTED under the same primary key, so a later redelivery can never credit a transfer that was already refused, and emits it. Shard 1 runs the compensation: debit its TRANSIT by 250, credit wallet A by 250, state REVERSED." },
+          { title: "4. Failure: B cannot be credited", text: "Frozen or closed account: shard 2 records decision REJECTED under the same primary key, so a later redelivery can never credit a transfer that was already refused, and emits it. Shard 1 runs the compensation in one transaction, under its own leg names so it can apply only once: debit its TRANSIT by 250, credit wallet A by 250, give back the used daily limit, set state REVERSED." },
           { title: "5. Recovery", text: "A sweeper finds transfers in DEBITED older than a threshold and re-publishes the credit request. Because step 2 is idempotent, re-driving is always safe." }
         ] },
         { t: "p", text: "Each shard's ledger balances on its own at all times. Across shards, the transit accounts net to zero once everything completes (one shard's transit keeps a positive balance and another's a negative one, so only the sum matters, and under live traffic it also includes money still in flight). That gives a cheap, powerful reconciliation check: match transit entries by transfer_id across shards, and any transfer whose transit legs still do not cancel after a few minutes is stuck ([[saga-pattern]], [[outbox-pattern]])." },
@@ -59360,7 +60022,7 @@ CREATE TABLE outbox (event_id CHAR(26) PRIMARY KEY, payload JSON, published BOOL
         { t: "h", text: "Reconciliation and auditability" },
         { t: "steps", title: "Checks that run continuously", items: [
           { title: "Internal", text: "Every transfer's entries sum to zero; each account balance equals its last checkpoint plus the entries since; each transfer's transit legs, matched across shards, cancel out after a grace period." },
-          { title: "Company-level", text: "Total user liability (all user balances) must be covered by the funds held in the designated bank accounts plus receivables still settling from providers. This is often a legal requirement." },
+          { title: "Company-level", text: "Total user liability (all user balances) must be covered by the funds held in the designated bank accounts plus receivables still settling from providers. This can be a legal requirement: India's RBI rules, for example, make non-bank prepaid instrument issuers keep at least the outstanding balance (plus merchant payments due) in escrow at the end of each day." },
           { title: "External", text: "Match top-ups and withdrawals against PSP and bank statements daily; classify mismatches and repair through new entries with reasons (never editing history)." },
           { title: "Tamper evidence", text: "Restrict UPDATE and DELETE on entries, ship them to write-once object storage, and optionally chain hashes over batches so alteration is detectable." }
         ] },
@@ -59493,7 +60155,17 @@ CREATE TABLE outbox (event_id CHAR(26) PRIMARY KEY, payload JSON, published BOOL
     { title: "Martin Fowler: Event Sourcing", url: "https://martinfowler.com/eaaDev/EventSourcing.html", type: "article", author: "Martin Fowler", why: "The pattern behind the event-sourced alternative and snapshots.", free: true },
     { title: "microservices.io: Saga pattern", url: "https://microservices.io/patterns/data/saga.html", type: "article", author: "Chris Richardson", why: "Orchestration and compensation for cross-shard work.", free: true }
   ],
-  viz: ["two-phase-commit", "saga-flow", "estimation-calculator"]
+  viz: ["two-phase-commit", "saga-flow", "estimation-calculator"],
+  checked: "2026-12-13",
+  sources: [
+    { title: "PostgreSQL: Explicit locking", url: "https://www.postgresql.org/docs/current/explicit-locking.html", supports: "FOR UPDATE row locks, deadlocks, consistent lock order and retry" },
+    { title: "Stripe: Receive events with webhooks", url: "https://docs.stripe.com/webhooks", supports: "Duplicate deliveries, two events for one object, no ordering guarantee" },
+    { title: "RBI: Master Directions on Prepaid Payment Instruments", url: "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12156", supports: "Non-bank issuers must hold outstanding balances in escrow" },
+    { title: "TigerBeetle: Debit/Credit", url: "https://docs.tigerbeetle.com/concepts/debit-credit/", supports: "Double-entry invariant: every debit has an equal credit" },
+    { title: "microservices.io: Saga pattern", url: "https://microservices.io/patterns/data/saga.html", supports: "Compensating transactions, orchestration and lack of isolation" },
+    { title: "CockroachDB: Transaction layer", url: "https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer", supports: "Serializable transactions across ranges" },
+    { title: "Google Spanner: TrueTime and external consistency", url: "https://docs.cloud.google.com/spanner/docs/true-time-external-consistency", supports: "Externally consistent transactions across servers, with commit wait" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-digital-wallet.js:', e); } })();
@@ -59530,7 +60202,7 @@ SDH.addTopic({
         { t: "table", head: ["Type", "Requirement", "Why it matters"], rows: [
           ["Functional", "Buckets; `PUT`, `GET`, `HEAD`, `DELETE` objects by key; range reads", "Core API"],
           ["Functional", "List objects by prefix with pagination", "Requires an ordered index"],
-          ["Functional", "Multipart upload for large objects (up to 5 TB)", "Resumability and parallelism"],
+          ["Functional", "Multipart upload for large objects (we target up to 5 TB; S3 itself raised its limit to 50 TB in December 2025)", "Resumability and parallelism"],
           ["Functional", "Versioning with delete markers; lifecycle rules (tiering, expiry)", "Protection from mistakes and cost control"],
           ["Functional", "Access control: authentication, bucket policies, presigned URLs", "Security"],
           ["Non-functional", "Durability designed for eleven nines per object per year; 99.99% availability", "The core promise"],
@@ -59612,7 +60284,7 @@ DELETE /{bucket}/{key}?uploadId=U                      -> abort` },
         { t: "list", ordered: false, items: [
           "**Authentication**: each request is signed with an HMAC of method, path, headers and timestamp using the secret key (never send the secret). **Presigned URLs** embed a signature and expiry so a browser can upload or download directly without your servers proxying bytes.",
           "**Integrity**: the client sends a checksum; the server verifies before acknowledging, and returns it on reads.",
-          "**Idempotency**: `PUT` of the same key replaces the object, so retries are safe. `If-None-Match: *` makes a create-only write (compare-and-set) that fails if the key exists.",
+          "**Idempotency**: `PUT` of the same key replaces the object, so retries are safe. `If-None-Match: *` makes a create-only write (compare-and-set) that fails if the key exists, so a retry of one that had already succeeded also fails; the client should then `HEAD` the object and compare checksums.",
           "**Pagination**: opaque continuation token encoding the last key, so listing cost is proportional to the page, not the offset.",
           "**Throttling**: `503 SlowDown` with retry guidance per bucket or prefix; clients use backoff with jitter ([[retries-backoff-jitter]])."
         ] }
@@ -59706,7 +60378,7 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
           { from: "f", to: "r", text: "Report missing fragment", dashed: true },
           { from: "f", to: "c", text: "Stream bytes, verifying checksums", dashed: true }
         ] },
-        { t: "p", text: "**Narrative.** Ordering is the key to consistency: bytes are written and checksummed first, then a single metadata commit flips visibility. If the front end dies between the two, nothing is visible and the orphaned bytes are collected later. If it dies after commit but before replying, the client retries and simply creates a newer identical version. A GET looks up the metadata first, so it never sees a half-written object." }
+        { t: "p", text: "**Narrative.** Ordering is the key to consistency: bytes are written and checksummed first, then a single metadata commit flips visibility. If the front end dies between the two, nothing is visible and the orphaned bytes are collected later. If it dies after commit but before replying, an unconditional retry simply creates a newer identical version. A GET looks up the metadata first, so it never sees a half-written object." }
       ]
     },
     {
@@ -59729,7 +60401,7 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
           { name: "Server-side hashing of keys, with a separate ordered listing index updated asynchronously", pros: ["Writes spread evenly"], cons: ["Listing is no longer strongly consistent unless updated synchronously, which recreates the problem"], useWhen: "Rarely worth the complexity." },
           { name: "Throttle and ask for backoff", pros: ["Protects the cluster while splitting catches up"], cons: ["Client-visible errors"], useWhen: "Always as the safety net ([[rate-limiting-algorithms]])." }
         ] },
-        { t: "p", text: "S3's documentation describes per-prefix request rates (at least 3,500 writes and 5,500 reads per second per partitioned prefix) and advises spreading keys across prefixes for higher throughput; the underlying mechanism is this kind of automatic partitioning. State the guidance to users, and implement the splitting ([[resharding-hotspots]])." },
+        { t: "p", text: "S3's documentation describes per-prefix request rates (at least 3,500 writes and 11,000 reads per second per partitioned prefix) and advises spreading keys across prefixes for higher throughput; the underlying mechanism is this kind of automatic partitioning. State the guidance to users, and implement the splitting ([[resharding-hotspots]])." },
         { t: "h", text: "Keeping metadata available" },
         { t: "p", text: "Each partition is a consensus group of 3 (or 5) replicas across zones. A dead leader is replaced in seconds; a minority partition cannot commit, so during a network split we refuse writes for those keys rather than accept conflicting ones: a CP choice for metadata, while data reads can be served from any replica of an immutable chunk. A front-end cache of partition locations plus metadata caching for hot, immutable versions absorbs read load ([[caching-fundamentals]])." },
         { t: "viz", id: "consistent-hashing", caption: "Contrast ring placement (even spread, no range scans) with the range partitioning used for the key index." }
@@ -59780,7 +60452,7 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
         { t: "h", text: "Multipart upload and large object streaming" },
         { t: "p", text: "A 5 TB object cannot be one request: a network blip would restart it. **Multipart** uploads parts independently (in parallel, retried individually), then `Complete` atomically assembles the manifest from part manifests without copying bytes. The object appears only at completion." },
         { t: "list", ordered: false, items: [
-          "Parts between 5 MB and 5 GB (except the last), up to 10,000 parts, are S3-style limits worth adopting: `part size x 10,000` must cover the object.",
+          "Parts between 5 MiB and 5 GiB (the last may be smaller), up to 10,000 parts, are S3-style limits worth adopting: `part size x 10,000` must cover the object.",
           "The ETag of a multipart object is not the MD5 of the whole content; document it, and use full-object checksums for integrity.",
           "Abandoned uploads leak space: expire them with a lifecycle rule (for example after 7 days).",
           "**Streaming reads**: the front end fetches chunks sequentially with a bounded read-ahead window and pushes to the client with backpressure, never buffering the object in memory. Range requests map to specific chunks, so video seeking costs only the needed chunks. A [[cdn]] in front absorbs popular objects."
@@ -59844,7 +60516,7 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
           ["Deletion", "Lazy GC with grace period", "Immediate", "Safety against bugs"],
           ["Placement", "Explicit map by volume", "Pure hashing (CRUSH/consistent hashing)", "Explicit maps allow controlled moves; CRUSH (Ceph) avoids a lookup table and is a fine alternative"]
         ] },
-        { t: "p", text: "**GFS/HDFS comparison.** Those file systems use a single metadata master and large chunks with appends, optimised for batch analytics; an object store trades appends and directory operations for massive key counts, HTTP access and multi-tenancy ([[distributed-file-systems]]). **Ceph** computes placement with CRUSH instead of storing it, removing the map as a bottleneck at the cost of less direct control over where data goes." }
+        { t: "p", text: "**GFS/HDFS comparison.** Those file systems use a single metadata master and large chunks with appends, optimised for batch analytics; an object store trades appends and directory operations for massive key counts, HTTP access and multi-tenancy ([[distributed-file-systems]]). **Ceph** computes placement with CRUSH from a small cluster map instead of looking up each object's location, removing that lookup as a bottleneck at the cost of less direct control over where data goes." }
       ]
     },
     {
@@ -59932,7 +60604,18 @@ UploadTable   key: (bucket, key, upload_id) -> parts [(part_no, etag, manifest)]
     { title: "f4: Facebook's Warm BLOB Storage System", url: "https://www.usenix.org/conference/osdi14/technical-sessions/presentation/muralidhar", type: "paper", author: "Muralidhar et al., OSDI 2014", why: "Moving warm data from replication to erasure coding with concrete effective-replication numbers.", free: true },
     { title: "Amazon S3 multipart upload overview", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html", type: "docs", author: "AWS", why: "The real multipart semantics and limits to compare with your design.", free: true }
   ],
-  viz: ["availability-calculator", "consistent-hashing"]
+  viz: ["availability-calculator", "consistent-hashing"],
+  checked: '2026-12-13',
+  sources: [
+    { title: "Amazon S3 strong consistency", url: "https://aws.amazon.com/s3/consistency/", supports: "Strong read-after-write and list consistency" },
+    { title: "Amazon S3: Optimizing performance", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html", supports: "3,500 write and 11,000 read requests per second per partitioned prefix" },
+    { title: "Amazon S3: Multipart upload limits", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html", supports: "10,000 parts, 5 MiB to 5 GiB part size, 48.8 TiB maximum object" },
+    { title: "Amazon S3: Data durability", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html", supports: "Designed for 99.999999999% durability and 99.99% availability" },
+    { title: "Amazon S3: Conditional writes", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html", supports: "If-None-Match and If-Match preconditions on writes" },
+    { title: "Erasure Coding in Windows Azure Storage", url: "https://www.usenix.org/system/files/conference/atc12/atc12-final181_0.pdf", supports: "Local reconstruction codes at 1.33x overhead" },
+    { title: "Finding a needle in Haystack", url: "https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Beaver.pdf", supports: "Packing photos into volumes with in-memory metadata for one disk operation per read" },
+    { title: "f4: Facebook's Warm BLOB Storage System", url: "https://www.usenix.org/system/files/conference/osdi14/osdi14-paper-muralidhar.pdf", supports: "Warm data moved to erasure coding, lowering effective replication from 3.6" }
+  ]
 });
 
 } catch (e) { console.error('[bundle] cs-object-store.js:', e); } })();
@@ -64739,6 +65422,158 @@ SDH.addGlossary([
 ]);
 
 } catch (e) { console.error('[bundle] glossary.js:', e); } })();
+
+/* content/library/interview-reports.js */
+;(function(){ try {
+/* Design-round questions reported by candidates for SDE-2 level roles.
+   Every entry comes from a page that was opened and is paraphrased from it. Reports are anonymous and unverified.
+   R(company, page, level, date posted, [[round, question, follow-ups, matching topic ids]])
+   Add only what a real page says. Company tags across the site are derived from this file. */
+(function () {
+  var reports = [];
+  var BASE = 'https://interviewexperiences.in/experience/';
+  var SLUG = { Amazon: 'amazon', Microsoft: 'microsoft', Uber: 'uber', Atlassian: 'atlassian', Flipkart: 'flipkart' };
+  function R(company, page, level, date, qs) {
+    reports.push({ company: company, url: BASE + SLUG[company] + '/' + page, source: 'interviewexperiences.in', level: level, date: date,
+      questions: qs.map(function (q) { return { round: q[0], q: q[1], followups: q[2] || '', topics: q[3] || [] }; }) });
+  }
+  var H = 'HLD', L = 'LLD', M = 'Machine coding', A = 'Amazon', S = 'Microsoft', U = 'Uber', T = 'Atlassian', F = 'Flipkart';
+
+  R(A, 'amazon-sde-2-interview-experience-alexa-devices-28-yoe-mayjune-2026', 'SDE 2, 2.8 years', '2026-10-04', [
+    [L, 'Design a delivery estimation service', 'requirements, scale, accuracy, latency, reliability'],
+    [H, 'Design a job scheduler that runs a job only after its dependencies finish', 'topological order, queues, partitioning, retries with backoff', ['cs-job-scheduler']],
+    [L, 'Design a Netflix-style subscription system', 'users, plans, catalog, streaming, scale', ['cs-youtube-netflix']],
+    [L, 'Migrate users from an old database to a new one behind the same API, using a saga', 'saga steps, context and orchestrator classes']]);
+  R(A, 'my-amazon-sde-2-interview-experience-hyderabad', 'SDE-2', '2026-11-04', [
+    [L, 'Design an e-commerce system: entities, classes, interfaces and patterns', ''],
+    [H, 'Design event booking with a limited number of seats', 'concurrent bookings, caching, traffic spikes', ['cs-ticket-booking']]]);
+  R(A, 'amazon-sde2-interview-experience-1885', 'SDE II, 5 years', '2026-10-24', [
+    [L, 'Design an agentic chatbot that answers user queries', ''],
+    [H, 'Design smart-meter electricity monitoring with a household usage dashboard', '']]);
+  R(A, 'amazon-sde-ii-interview-experience-2', 'SDE II', '2026-10-22', [
+    [H, 'Design an examination system: registration, delivery, scoring and results', ''],
+    [H, 'Predict a customer\'s issue from past orders and route them to a support agent', 'chat spikes, SQL vs NoSQL, ACID']]);
+  R(A, 'amazon-sde-2-india-oct-2026-dsa-lld-rounds-result-awaited', 'SDE 2, 5 years', '2026-10-17', [
+    [L, 'Design package delivery: orders, packages, agents and failed deliveries', 'priority for Prime customers']]);
+  R(A, 'amazon-sde-2-sept-2026-rejected', 'SDE 2, 8 years', '2026-10-16', [
+    [L, 'Design delivery slot booking for a grocery service', ''],
+    [H, 'Design a vaccine appointment booking platform like CoWIN', '', ['cs-ticket-booking']]]);
+  R(A, 'amazon-sde-2-interview-experience-2560', 'SDE-2', '2026-09-16', [
+    [H, 'Design ChatGPT, with no requirements given', ''],
+    [L, 'Design a logging framework', '', ['lld-logger']]]);
+  R(A, 'amazon-sde-2-interview-experience-selected', 'SDE-2', '2026-09-15', [
+    [H, 'Design attendance management for hourly employees', 'data model, event flow, consistency, failures, observability'],
+    [L, 'Design a file search utility with AND/OR filters on attributes', 'extensible filter design']]);
+  R(A, 'amazon-sde-2-l5-spain-9-yoe', 'SDE 2 (L5), 9 years', '2026-09-10', [
+    [L, 'Design publish-subscribe with subscribe and unsubscribe per event type', '']]);
+  R(A, 'amazon-sde2-interview-experience-aug-26-blr-33-yoe', 'SDE2, 3.3 years', '2026-09-09', [
+    [H, 'Design inventory management', 'no overselling under concurrent orders, locking'],
+    [L, 'Design a rate limiter', 'window vs token bucket, distributed Redis, consistency', ['lld-rate-limiter']]]);
+  R(A, 'amazon-sde-2-selected-aug-2026-blr', 'SDE II', '2026-09-03', [
+    [L, 'Design booking where customers drop items at a nearby store (reverse Locker)', 'nearest-store lookup'],
+    [H, 'Design configuration sync across devices', '']]);
+
+  R(S, 'microsoft-sde-2-interview-experience-3-yoe-offer-received', 'SWE II, 3 years', '2026-10-14', [
+    [L, 'Implement a music player like Spotify', 'shuffle, state management, offline support']]);
+  R(S, 'sde-2-microsoft-interview-experience', 'SDE-2', '2026-08-15', [
+    [L, 'Design a desktop notification system for apps (AI-assisted round)', 'APIs, priority, persistence', ['lld-notification']],
+    [H, 'Find restaurants within 10 km for food delivery', '', ['cs-proximity-service']]]);
+  R(S, 'microsoft-sde2-interview-exp-45-yoe-selected', 'SDE II, 4.5 years', '2026-05-19', [
+    [L, 'Design a comment service for reviewers on a document', 'API design, trade-offs'],
+    [L, 'Find the lines in a document that match a query', 'lines deleted after results are returned'],
+    [L, 'Design a key-value store with get, put and delete', 'per-key expiry, expiry races, LRU', ['lld-kv-store', 'lld-lru-cache']]]);
+  R(S, 'microsoft-sde2-hyderabadnoida-march-2026-selected', 'SDE2 (L61/62), 3.5 years', '2026-03-28', [
+    [M, 'Design a task scheduler like cron or Airflow', 'recurring tasks, dependencies, thread safety', ['cs-job-scheduler']],
+    [H, 'Design Microsoft Teams messaging', 'WebSockets vs long polling, very large groups, message ordering', ['cs-chat-system']]]);
+  R(S, 'selected-microsoft-sde2-interview-experience', 'SDE II, 4.5 years', '2026-03-09', [
+    [L, 'Design a data access layer whose data source can change at runtime', 'dependency injection, factory, strategy'],
+    [L, 'Design a multi-module logging framework with acknowledgements across threads', 'thread handoff, ack after write', ['lld-logger']],
+    [H, 'Design a notification system', '', ['cs-notification-system']]]);
+  R(S, 'microsoft-sde2-interview-experience-3', 'SDE2', '2026-03-08', [
+    [H, 'Design a rate limiter', 'gateway placement, data structures, logs and monitoring', ['cs-rate-limiter']]]);
+  R(S, 'microsoft-sde-2-interview-experience-1', 'SDE 2', '2026-03-04', [
+    [M, 'Design a core messaging and alerting platform', 'pluggable channels, retries, loose coupling', ['lld-notification']],
+    [H, 'Design a real-time collaborative application', 'state sync, conflict resolution, convergence', ['cs-google-docs']],
+    [H, 'Design a distributed unique ID generator', 'uniqueness, time ordering, throughput', ['cs-unique-id-generator']]]);
+  R(S, 'microsoft-sde-ii-interview-experience', 'SDE II, 5 years', '2026-03-02', [
+    [L, 'Design a multi-floor parking lot', 'class structure and implementation', ['lld-parking-lot']],
+    [L, 'Design undo/redo for a text editor with a history limit', 'choice of data structure']]);
+  R(S, 'microsoft-swe-ii', 'SWE-II', '2026-03-02', [
+    [L, 'Design a multi-level parking lot', 'a basic working implementation', ['lld-parking-lot']],
+    [L, 'Design a Snake and Food game', 'strategy and factory, extensibility'],
+    [H, 'Design a notification service', '', ['cs-notification-system']]]);
+  R(S, 'microsoft-sde-2-l6162-interview-experience', 'SDE 2 (L61/62), 4 years', '2026-02-02', [
+    [H, 'Design a URL shortener deployed in several regions', 'ID generation, Snowflake and base62', ['cs-url-shortener']],
+    [L, 'Design the classes for a music app like Spotify', 'pseudocode only'],
+    [H, 'Where would you enforce idempotency during checkout?', 'cache plus unique index, transactions', ['cs-payment-system']]]);
+  R(S, 'microsoft-sde-2-interview', 'SDE-2, 3.5 years', '2026-01-23', [
+    [L, 'Design a chat application: schema, classes and client code', 'offline updates, server connection', ['cs-chat-system']],
+    [H, 'Design a rate limiter', 'algorithms, components, scalability', ['cs-rate-limiter']],
+    [L, 'Implement a multi-tenant rate limiter with pluggable algorithms', 'classes written in 20 minutes', ['lld-rate-limiter']]]);
+  R(S, 'microsoft-sde-2-interview-experience-hyderabad-rejected', 'SDE 2, 4 years', '2026-01-16', [
+    [L, 'Design a job posting service that matches recruiters and candidates', 'working code, matching logic'],
+    [L, 'Design the Ludo board game', 'class design and code']]);
+
+  R(U, 'uber-sde-ii-interview-experience-1', 'SDE II, 3 years', '2026-07-27', [
+    [M, 'Design a parking lot with runnable code', 'data structures, code quality', ['lld-parking-lot']],
+    [L, 'Design Uber ride hailing with runnable code', 'concurrency, Kafka failures and dead-letter queue', ['cs-uber']],
+    [H, 'Alert stock users when price moves by a percentage over a rolling window', 'storage, latency']]);
+  R(U, 'uber-interview-experience-sde-ii-6-rounds', 'SDE II', '2026-04-20', [
+    [L, 'Design a file system with wildcard search', 'extensibility, search efficiency'],
+    [H, 'Design a real-time monitoring system', 'push vs pull, time-series database, windows', ['cs-metrics-monitoring']]]);
+  R(U, 'uber-sde-2-rejected', 'SDE 2', '2026-04-09', [
+    [L, 'Design food-order pricing: toppings, surge, discounts and coupons', 'narrowing requirements, working code', ['lld-food-ordering']],
+    [H, 'Alert users when a stock moves more than 5% from its close', 'schema, queues, at-most-once, retries', ['cs-notification-system']]]);
+  R(U, 'uber-l4-sde-2-backend-interview-experience-offer-received', 'SDE-2 backend (L4)', '2026-03-28', [
+    [M, 'Design a circuit breaker that opens on a request-count threshold', 'closed, open and half-open states, concurrency'],
+    [H, 'Track stock prices and notify subscribers of changes', 'top-K over sliding windows', ['cs-notification-system']]]);
+  R(U, 'interview-experience-sde2-uber-nov-2025', 'SDE II', '2026-03-20', [
+    [M, 'Implement mkdir, cd, ls and pwd for an in-memory file system', 'tree of folders, error handling'],
+    [H, 'Design Splitwise', 'fewest transactions, concurrent expenses, consistency', ['lld-splitwise']]]);
+  R(U, 'uber-sde-2-l4-interview-2026-pending-results', 'SDE-2 (L4), 3 years', '2026-03-11', [
+    [M, 'Build an in-memory Twitter: users, tweets, follows and feed', 'fan-out on write, bounded heaps', ['cs-twitter', 'cs-news-feed']],
+    [H, 'Notify users about stock exchange price changes', 'Kafka vs RabbitMQ, push vs pull, thundering herd', ['cs-notification-system']]]);
+
+  R(T, 'atlassian-interview-experience-p40-5-yoe-awaiting-team-match', 'P40 backend, 5 years', '2026-01-15', [
+    [H, 'Find the top-K popular pages, excluding ones the user has already seen', '']]);
+  R(T, 'atlassian-interview-experience-interview-experience-sde-2-backend-reject', 'SDE-2 backend', '2025-07-22', [
+    [M, 'Design the classic Snake game', ''],
+    [H, 'Design a tagging system', '']]);
+  R(T, 'atlassian-p40-sde-2', 'SDE 2, 5 years', '2025-04-16', [
+    [L, 'Design a ticket management system', ''],
+    [H, 'Design a clickstream system, then extend it to tag management', '', ['cs-ad-click-aggregator']]]);
+
+  R(F, 'flipkart-sde2-interview-experience-september-2026-selected', 'SDE2, 4.3 years', '2026-10-11', [
+    [M, 'Build in-memory buy-now-pay-later: inventory, credit limits, orders and dues', 'race for the last unit, credit consistency, locking'],
+    [H, 'Design a flash sale that neither oversells nor undersells', '', ['cs-flash-sale']]]);
+  R(F, 'flipkart-sde-2-interview-experience-jan-2026-offline-drive-selected', 'SDE-2, 2.5 years', '2026-08-12', [
+    [M, 'Build in-memory buy-now-pay-later', 'blacklisting, exceptions, a new strategy added live, UML']]);
+  R(F, 'flipkart-sde-2-rejected', 'SDE 2, 3.2 years', '2026-06-13', [
+    [M, 'Build a gym management system using SOLID and design patterns', ''],
+    [H, 'Design a coding-judge platform: problems, submissions and contests', 'non-functional requirements, schema, APIs']]);
+  R(F, 'flipkart-interview-experience-sde-2-bangalore', 'SDE 2', '2026-03-04', [
+    [L, 'Design the schema and search for train booking like IRCTC', '']]);
+  R(F, 'flipkart-sde-2-interview-experience', 'SDE 2', '2026-02-19', [
+    [M, 'Build a distributed task scheduler with dynamic load management', 'tasks arriving together, priority queue vs sorting', ['cs-job-scheduler']],
+    [L, 'Design airline ticket management: entities, schema and APIs', 'flight search, booking service']]);
+  R(F, 'flipkart-sde-2-interview-expierience', 'SDE-2, 2 years', '2025-10-11', [
+    [M, 'Build flight booking with cheapest and fewest-hop search', 'meal filter, BFS over flights'],
+    [H, 'Design a coding-judge platform like LeetCode', 'entities and APIs']]);
+  R(F, 'flipkart-sde-2-interview-experience-2025', 'SDE 2', '2025-07-08', [
+    [M, 'Build e-commerce billing with discounts, points and levels', 'class design, swapping the database'],
+    [H, 'Design a tournament racing game with a lag-free leaderboard', 'leaderboard and push latency', ['cs-leaderboard']]]);
+  R(F, 'flipkart-sde-2-off-campus-bangalore', 'SDE 2, 4 years', '2025-06-28', [
+    [M, 'Build hospital management with appointment booking', 'running code, trade-offs'],
+    [L, 'Design an online gifting platform', 'requirements, entities, schema, APIs']]);
+  R(F, 'flipkart-machine-coding-round-for-sde-2', 'SDE-2', '2025-06-22', [
+    [M, 'Build food ordering with restaurant capacity and dispatch', 'restaurant selection strategy', ['lld-food-ordering']]]);
+  R(F, 'flipkart-sde-2-machine-coding-library-management-system', 'SDE-2', '2025-05-10', [
+    [M, 'Build an in-memory library system with FIFO reservations and fines', 'one copy per user, audit queries', ['lld-library-management']]]);
+
+  SDH.addReports(reports);
+})();
+
+} catch (e) { console.error('[bundle] interview-reports.js:', e); } })();
 
 /* content/library/paths.js */
 ;(function(){ try {
