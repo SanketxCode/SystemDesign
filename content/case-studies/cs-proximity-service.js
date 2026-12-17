@@ -216,7 +216,7 @@ CREATE TABLE geo_index (
         { t: "p", text: "All three turn a two-dimensional problem into something we can index. The background is in [[geospatial-indexing]]; here is the decision for this workload." },
         { t: "compare", title: "Spatial index options", items: [
           { name: "Geohash", pros: ["A short string: works in any database with a B-tree or in a hash map", "Easy to explain, shard and cache by prefix", "Neighbors are computable"], cons: ["Fixed grid regardless of density", "Cells are rectangles that narrow toward the poles; two close points across a boundary can share no prefix, so neighbors must be queried"], useWhen: "Default for static places. Our choice." },
-          { name: "Quadtree", pros: ["Adapts to density: split a leaf when it exceeds, say, 100 places", "Nearest-K search is natural"], cons: ["An in-memory structure that must be built (minutes for 200M) and rebuilt or carefully updated", "Harder to store in a database or shard; rebalancing under edits needs care"], useWhen: "When density varies wildly and K-nearest is the main query." },
+          { name: "Quadtree", pros: ["Adapts to density: split a leaf when it exceeds, say, 100 places", "Nearest-K search is natural"], cons: ["An in-memory structure that must be built for all 200M places and rebuilt or carefully updated", "Harder to store in a database or shard; rebalancing under edits needs care"], useWhen: "When density varies wildly and K-nearest is the main query." },
           { name: "S2 (or H3)", pros: ["Cells on a sphere with roughly uniform area; Hilbert-curve ids give good locality in a 1D key", "A region (circle, polygon) can be covered with a mix of cell sizes"], cons: ["Library dependency and harder mental model", "Covering produces several ranges to query"], useWhen: "Global coverage with polygons (delivery zones, geofences) or when uniformity near poles matters." }
         ] },
         { t: "viz", id: "geohash-quadtree", caption: "Compare the fixed grid with the adaptive tree over a dense city. Watch where a fixed cell holds far too many points and where a tree splits." },
@@ -390,8 +390,17 @@ CREATE TABLE geo_index (
     { title: "Hello Interview: Design Yelp", url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/yelp", type: "article", author: "Hello Interview", why: "A practitioner walkthrough to compare index and search choices.", free: true },
     { title: "Geohash", url: "https://en.wikipedia.org/wiki/Geohash", type: "article", author: "Wikipedia contributors", why: "Encoding, cell size table and the boundary edge cases.", free: true },
     { title: "S2 Geometry", url: "https://s2geometry.io/", type: "docs", author: "Google", why: "Spherical cells and region covering.", free: true },
-    { title: "H3 documentation", url: "https://h3geo.org/", type: "docs", author: "Uber / H3 project", why: "Hexagonal cells and why neighbors are uniform.", free: true },
+    { title: "H3 documentation", url: "https://h3geo.org/", type: "docs", author: "Uber / H3 project", why: "Hexagonal hierarchical cells and neighbor lookup.", free: true },
     { title: "Elasticsearch: Geo-distance query", url: "https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-geo-distance-query.html", type: "docs", author: "Elastic", why: "The managed alternative for radius search.", free: true }
   ],
+  sources: [
+    { title: 'Elasticsearch docs: Geohash grid aggregation', url: 'https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-geohashgrid-aggregation.html', supports: 'Geohash cell sizes at the equator: length 3 is 156.5 km x 156 km, 4 is 39.1 km x 19.5 km, 5 is 4.9 km x 4.9 km, 6 is 1.2 km x 609.4 m, 7 is 152.9 m x 152.4 m.' },
+    { title: 'S2 Geometry: cell hierarchy', url: 'https://s2geometry.io/devguide/s2cell_hierarchy', supports: 'S2 cells are ordered along a space-filling curve built from six Hilbert curves joined into one loop over the sphere.' },
+    { title: 'S2 Geometry: cell statistics', url: 'https://s2geometry.io/resources/s2cell_statistics', supports: 'S2 cell areas at a given level stay within a bounded factor of the average, so cells are roughly uniform in area.' },
+    { title: 'H3 documentation: overview', url: 'https://h3geo.org/docs/core-library/overview/', supports: 'H3 is a hierarchical hexagonal tiling of the sphere with operations such as finding neighbors of a cell.' },
+    { title: 'PostGIS docs: Spatial indexing and data management', url: 'https://postgis.net/docs/using_postgis_dbmanagement.html', supports: 'PostGIS spatial indexes are created with USING GIST on geometry or geography columns.' },
+    { title: 'RFC 9110: HTTP Semantics', url: 'https://www.rfc-editor.org/rfc/rfc9110.html', supports: 'A failed conditional request (for example If-Match with a stale version) is answered with 412 Precondition Failed.' }
+  ],
+  checked: '2026-12-15',
   viz: ["geohash-quadtree", "estimation-calculator"]
 });

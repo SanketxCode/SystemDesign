@@ -50184,7 +50184,7 @@ SDH.addTopic({
         { t: "code", lang: "json", code: "HTTP/1.1 201 Created\n\n{\n  \"id\": \"Xk29fQpa7B\",\n  \"url\": \"https://paste.io/Xk29fQpa7B\",\n  \"raw_url\": \"https://pastecontent.io/Xk29fQpa7B\",\n  \"size_bytes\": 1843,\n  \"visibility\": \"unlisted\",\n  \"created_at\": \"2024-05-01T10:15:00Z\",\n  \"expires_at\": \"2024-05-02T10:15:00Z\",\n  \"delete_token\": \"dt_9f3a...\"\n}", caption: "Response. Anonymous creators get a one-time delete_token to delete their paste later." },
         { t: "list", ordered: false, items: [
           "**Idempotency.** A retried create with the same `Idempotency-Key` returns the same id rather than creating a second paste. Without it, a flaky mobile network produces duplicate pastes and orphan objects ([[idempotency-exactly-once]]).",
-          "**Large uploads.** For content above 1 MB: `POST /v1/pastes/uploads` returns a presigned object-storage POST (URL plus policy fields, including a size limit) and a `paste_id`; the client uploads the bytes, then calls `POST /v1/pastes/{id}/complete`. The server verifies size and content hash before making the paste visible. This keeps big bodies off the application servers.",
+          "**Large uploads.** For content above 1 MB: `POST /v1/pastes/uploads` returns a presigned object-storage POST (URL plus policy fields, including a size limit where the store supports one; otherwise the complete step checks size and deletes oversized objects) and a `paste_id`; the client uploads the bytes, then calls `POST /v1/pastes/{id}/complete`. The server verifies size and content hash before making the paste visible. This keeps big bodies off the application servers.",
           "**Errors.** 400 malformed, 401 for private operations, 403 not owner, 404 unknown, 410 expired or removed, 413 payload too large, 422 rejected by content policy, 429 rate limited with `Retry-After`.",
           "**Rate limits.** Anonymous: 10 creates per hour per IP; registered: 100 per hour per user; plus a byte budget per day (for example 50 MB per anonymous IP). Token buckets at the gateway ([[rate-limiting-algorithms]], [[api-gateway]])."
         ] },
@@ -50279,7 +50279,7 @@ SDH.addTopic({
           { from: "p", to: "q", text: "emit PasteCreated (for scanning)", dashed: true },
           { from: "p", to: "c", text: "201 {id, url, delete_token}", dashed: true }
         ] },
-        { t: "p", text: "Narration. The gateway rejects oversized bodies before any application code runs. The id comes from a cryptographic random source, not a counter, so unlisted links cannot be enumerated. Because the object is written before the row, the object PUT itself must be **create-only** (S3 and Azure support `If-None-Match: *`, GCS `ifGenerationMatch=0`): otherwise a one-in-a-quarter-billion id collision would overwrite someone else's paste before the conditional insert ever noticed. On either failure, pick a new id. To make retries safe, record the `Idempotency-Key` with the chosen id before the upload, so a retry reuses that id (finding its own object already there counts as success). The object is stored compressed (text compresses 3 to 5 times; that is a real saving on 36 TB). Only after the object is durably stored does the metadata row make the paste visible. Scanning is asynchronous so it never adds latency to the creator." },
+        { t: "p", text: "Narration. The gateway rejects oversized bodies before any application code runs. The id comes from a cryptographic random source, not a counter, so unlisted links cannot be enumerated. Because the object is written before the row, the object PUT itself must be **create-only** (S3 and Azure support `If-None-Match: *`, GCS `ifGenerationMatch=0`): otherwise a one-in-a-quarter-billion id collision would overwrite someone else's paste before the conditional insert ever noticed. On either failure, pick a new id. To make retries safe, record the `Idempotency-Key` with the chosen id before the upload, so a retry reuses that id (finding its own object already there counts as success). The object is stored compressed (assume text compresses 3 to 5 times, which depends on the data; even the low end is a real saving on 36 TB). Only after the object is durably stored does the metadata row make the paste visible. Scanning is asynchronous so it never adds latency to the creator." },
         { t: "h", text: "Core flow 2: read" },
         { t: "sequence", caption: "Read path with CDN, metadata cache and object store.", actors: [{ id: "b", label: "Browser" }, { id: "cdn", label: "CDN" }, { id: "p", label: "Paste service" }, { id: "r", label: "Redis" }, { id: "m", label: "Metadata DB" }, { id: "o", label: "Object store" }], steps: [
           { from: "b", to: "cdn", text: "GET /Xk29fQpa7B" },
@@ -50305,9 +50305,9 @@ SDH.addTopic({
         { t: "p", text: "The central design decision is the content store. The metadata/blob split is easy to say; the interesting question is whether small pastes deserve different treatment and how the read path stays cheap." },
         { t: "compare", title: "Content storage options", items: [
           { name: "Content column in the metadata DB", pros: ["Atomic create; one network hop; simple backups.", "Fine for pastes under 4 to 16 KB."], cons: ["36 TB in a database is expensive, hard to back up and bloats caches.", "Large pastes (MB) cause row-size limits and replication lag."], useWhen: "Prototype or the small-paste fast path." },
-          { name: "Object storage for everything", pros: ["Cost per GB lowest of any option; effectively unlimited; durable.", "Presigned upload and CDN origin support are native.", "One code path."], cons: ["Each read is an HTTP request with first-byte latency of tens of milliseconds, which is why we cache and use a CDN.", "A small-object-heavy workload pays per-request charges; 20 million GETs a day is trivially cheap but worth noting."], useWhen: "Default." },
+          { name: "Object storage for everything", pros: ["Cost per GB lowest of any option; effectively unlimited; durable.", "Presigned upload and CDN origin support are native.", "One code path."], cons: ["Each read is an HTTP request with first-byte latency well above a database lookup, which is why we cache and use a CDN.", "A small-object-heavy workload pays per-request charges; 20 million GETs a day is trivially cheap but worth noting."], useWhen: "Default." },
           { name: "Hybrid: inline small, object store large", pros: ["Small pastes (the median) are served from the metadata read with no second hop.", "Large ones get the cheap storage path."], cons: ["Two code paths and a threshold to tune; migration between modes adds complexity."], useWhen: "Optimise later, if object-store GET latency shows up in profiles." },
-          { name: "Distributed file system (HDFS, GFS style)", pros: ["High throughput for big files."], cons: ["Built for large files and batch work; poor for billions of small objects (NameNode metadata limits) and operationally heavy ([[distributed-file-systems]])."], useWhen: "Not here." }
+          { name: "Distributed file system (HDFS, GFS style)", pros: ["High throughput for big files."], cons: ["Built for large files and batch work; poor for billions of small objects (the HDFS design targets large files and tens of millions of files per instance) and operationally heavy ([[distributed-file-systems]])."], useWhen: "Not here." }
         ] },
         { t: "p", text: "**Decision: object storage for all content, with a CDN in front, and the hybrid inline path noted as a later optimisation.** Stating the optimisation without building it shows judgement: do the simple thing, know the next step." },
         { t: "h", text: "Why immutability makes the read path nearly free" },
@@ -50318,7 +50318,7 @@ SDH.addTopic({
           "**Serve raw text from a different registrable domain** (for example `pastecontent.io`, not a subdomain of the main site) with no cookies. If a user pastes `<script>` and a browser ever interprets it as HTML, it executes in an origin that has no session to steal.",
           "**`Content-Type: text/plain; charset=utf-8` and `X-Content-Type-Options: nosniff`** so browsers do not sniff a paste into HTML.",
           "**Render highlighted pages on the client** with the paste inserted as text (never `innerHTML`), plus a strict Content-Security-Policy. Server-side highlighting is possible but must escape output.",
-          "**Compress at rest and on the wire.** Text compresses 3 to 5 times, cutting 36.5 TB to roughly 10 TB and bandwidth proportionally."
+          "**Compress at rest and on the wire.** Assume text compresses 3 to 5 times (workload dependent), cutting 36.5 TB to roughly 10 TB and bandwidth proportionally."
         ] },
         { t: "h", text: "Burn after read" },
         { t: "p", text: "The first successful read must delete the paste and no second read may succeed, even under concurrency and across CDN edges. That conflicts with caching, so burn-after-read pastes are **never cached** (`no-store`) and are read through an atomic transition: `UPDATE pastes SET status = 'BURNED' WHERE id = ? AND status = 'ACTIVE'` (or a conditional write returning the old value). Only the request that sees the successful transition returns the content; others get 410. The object is then deleted asynchronously. Note the failure mode: if the server crashes after the transition but before sending the response, the content is lost. That is inherent (the user sees an error and the paste is gone); document it, or relax to 'burned after N minutes from first read'." }
@@ -50372,7 +50372,7 @@ SDH.addTopic({
           "**Secret leak response.** Detect cloud-provider key patterns and notify the provider's abuse programs; some providers revoke leaked keys automatically. This is optional but a mark of a mature answer.",
           "**Takedown pipeline.** One internal operation `remove(id, reason)` that marks metadata `REMOVED`, deletes the object (or moves it to a quarantine bucket for legal hold), evicts the Redis entry and purges the CDN. Log who did what for audit.",
           "**Hash blocklist.** Keep the sha256 of removed content; new uploads with a matching hash are rejected immediately, so a spammer cannot repost the same payload.",
-          "**Privacy.** Do not log paste content; encrypt objects at rest; private pastes require authenticated reads and are never cached publicly. Provide a way for users to delete their data (regulatory expectations such as GDPR erasure requests apply to hosted content)."
+          "**Privacy.** Do not log paste content; encrypt objects at rest; private pastes require authenticated reads and are never cached publicly. Provide a way for users to delete their data (regulatory expectations such as GDPR erasure requests may apply to hosted content)."
         ] },
         { t: "callout", kind: "sde2", title: "What earns credit", text: "Naming the **separate-domain, nosniff** defence for raw content, the **async scan with retroactive quarantine**, and a single **takedown operation that clears every cache layer** shows you think about operating the system, not only building it." }
       ]
@@ -50427,7 +50427,7 @@ SDH.addTopic({
         { t: "h", text: "2. How would you support search across public pastes?" },
         { t: "p", text: "Emit `PasteCreated` events to a stream; an indexer consumes them and writes public, scanned pastes into a search cluster ([[search-engines]]). Index only a truncated prefix (for example the first 10 KB) plus title and language, to bound index size. Never index unlisted or private pastes. Expiry and takedown publish delete events that remove documents. The index is eventually consistent, and the authoritative visibility check still happens at read time." },
         { t: "h", text: "3. A user uploads a 2 GB file. What happens?" },
-        { t: "p", text: "The gateway rejects it on `Content-Length` with 413; if the header is absent or false, the streaming reader aborts at the cap. Large legitimate uploads use a presigned POST with a size condition (`content-length-range`, a POST-policy feature that a plain presigned PUT URL does not have) enforced by the object store, so the app tier never buffers them." },
+        { t: "p", text: "The gateway rejects it on `Content-Length` with 413; if the header is absent or false, the streaming reader aborts at the cap. Large legitimate uploads use a presigned POST with a size condition enforced by the object store where it supports one (a plain presigned PUT URL generally does not carry a size limit, so the complete step also checks size and deletes oversized objects), so the app tier never buffers them." },
         { t: "h", text: "4. How do you keep the 'recent public pastes' page cheap and safe?" },
         { t: "p", text: "A capped Redis list of the last few hundred public paste ids, appended after the scan passes, with titles escaped on render. Not a database query per page view, and the page itself is cached for a few seconds at the CDN." },
         { t: "h", text: "5. How do you migrate data if we change the id format or storage layout?" },
@@ -50502,7 +50502,7 @@ SDH.addTopic({
     { front: "How large must the CDN TTL be for an expiring paste?", back: "No larger than the remaining life: TTL = min(remaining life, 1 hour) so edges stop serving at expiry without a purge." },
     { front: "How do you find expired pastes without a full scan?", back: "An expiry index partitioned by hour bucket; a worker reads one bucket at a time with a cursor and deletes in idempotent batches." },
     { front: "What does a takedown operation do?", back: "Marks metadata REMOVED, deletes or quarantines the object, evicts the Redis entry, purges the CDN and writes an audit record; it also stores the content hash to block re-uploads." },
-    { front: "How are large uploads handled?", back: "A presigned object-store POST with a content-length-range condition;the client uploads directly, then calls a complete endpoint that verifies size and hash before activating the paste." }
+    { front: "How are large uploads handled?", back: "A presigned object-store POST with a size condition where supported;the client uploads directly, then calls a complete endpoint that verifies size and hash before activating the paste." }
   ],
   resources: [
     { title: "System Design Primer: Design Pastebin.com (or Bit.ly)", url: "https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/pastebin/README.md", type: "repo", author: "Donne Martin", why: "A compact worked solution with estimates; use it as the baseline and then add the expiry, abuse and security depth from this walkthrough.", free: true },
@@ -50511,6 +50511,23 @@ SDH.addTopic({
     { title: "OWASP File Upload Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html", type: "article", author: "OWASP", why: "A checklist for limits, content-type handling and isolation of user-supplied content; maps directly to the abuse section.", free: true },
     { title: "MDN: X-Content-Type-Options", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options", type: "docs", author: "MDN", why: "Explains nosniff, the header that stops browsers from interpreting a text paste as script or HTML.", free: true }
   ],
+  sources: [
+    { title: 'Amazon S3 docs: Conditional writes', url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html', supports: 'An S3 write with If-None-Match prevents overwriting an existing object with the same key.' },
+    { title: 'Google Cloud Storage docs: Request preconditions', url: 'https://cloud.google.com/storage/docs/request-preconditions', supports: 'A generation-match precondition of 0 lets a request proceed only if no live object with that name exists.' },
+    { title: 'Microsoft docs: Conditional headers for Blob service operations', url: 'https://learn.microsoft.com/en-us/rest/api/storageservices/specifying-conditional-headers-for-blob-service-operations', supports: 'Azure Blob operations accept If-None-Match with the wildcard * to proceed only when the blob does not exist.' },
+    { title: 'Amazon S3 API: DeleteObjects', url: 'https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObjects.html', supports: 'One DeleteObjects request can delete up to 1,000 keys.' },
+    { title: 'Amazon DynamoDB docs: Time to Live', url: 'https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html', supports: 'DynamoDB deletes expired items typically within a few days of expiry, so reads need their own expiry check.' },
+    { title: 'Amazon S3 docs: Data consistency model (Welcome)', url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html', supports: 'S3 gives strong read-after-write consistency for PUT and DELETE of objects, including new objects.' },
+    { title: 'Amazon S3 docs: Optimizing performance', url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html', supports: 'S3 request rates scale per partitioned prefix, a sudden high rate on a quiet prefix can return 503 Slow Down, and spreading keys over prefixes (for example a hash character) helps.' },
+    { title: 'Amazon S3 storage classes', url: 'https://aws.amazon.com/s3/storage-classes/', supports: 'S3 is designed for 99.999999999% (11 nines) durability.' },
+    { title: 'WHATWG Fetch Standard', url: 'https://fetch.spec.whatwg.org/', supports: 'The X-Content-Type-Options: nosniff header makes browsers block a response whose declared type does not match how it is used instead of sniffing.' },
+    { title: 'RFC 5861: HTTP Cache-Control Extensions for Stale Content', url: 'https://www.rfc-editor.org/rfc/rfc5861.html', supports: 'stale-if-error lets a cache serve a stale response when the origin returns errors.' },
+    { title: 'RFC 9110: HTTP Semantics', url: 'https://www.rfc-editor.org/rfc/rfc9110.html', supports: 'Status codes 410 Gone, 413 Content Too Large and 422 Unprocessable Content have the meanings the API uses.' },
+    { title: 'GitHub docs: About secret scanning', url: 'https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning', supports: 'Service providers in the partner program are notified of leaked secrets so they can act, for example by revoking the credential; rotating the credential is the primary remediation.' },
+    { title: 'Apache Hadoop: HDFS Architecture', url: 'https://hadoop.apache.org/docs/stable/hadoop-project-dist/hdfs/HdfsDesign.html', supports: 'HDFS is tuned for very large files and designed for tens of millions of files per instance.' },
+    { title: 'Amazon S3 docs: Expiring objects (lifecycle)', url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html', supports: 'S3 lifecycle expiration is configured in days after creation, rules can filter by key prefix or object tags, and noncurrent versions in a versioned bucket can be expired separately.' }
+  ],
+  checked: '2026-12-15',
   viz: ["estimation-calculator"]
 });
 
@@ -54829,7 +54846,7 @@ SDH.addTopic({
           ['feed cache', 'feed:{user} sorted set of post ids', 'Redis, see [[cs-news-feed]].']
         ], caption: 'Entities and where they live.' },
         { t: 'h', text: 'Why these stores' },
-        { t: 'p', text: "Media bytes belong in an **object store** ([[object-storage]]): effectively unlimited, cheap per GB, 11-nines durability through replication or erasure coding, with HTTP access that CDNs understand. Metadata is small, relational in flavour (post, author, comments) and needs secondary access paths (by author, by time) and transactional integrity inside one entity. Instagram is well known for scaling sharded PostgreSQL rather than switching to NoSQL, with Cassandra used for some feeds and activity data, which is a useful reminder that a sharded relational store is a legitimate answer when the access paths are known. We offer both: sharded relational as the default (strong per-shard transactions, easy secondary indexes), wide-column for append-only data (comments at huge scale, activity, hashtag index, story items with TTL). See [[sql-vs-nosql]] and [[db-selection-guide]]." },
+        { t: 'p', text: "Media bytes belong in an **object store** ([[object-storage]]): effectively unlimited, cheap per GB, 11-nines durability through replication or erasure coding, with HTTP access that CDNs understand. Metadata is small, relational in flavour (post, author, comments) and needs secondary access paths (by author, by time) and transactional integrity inside one entity. A sharded relational store is a legitimate answer when the access paths are known. We offer both: sharded relational as the default (strong per-shard transactions, easy secondary indexes), wide-column for append-only data (comments at huge scale, activity, hashtag index, story items with TTL). See [[sql-vs-nosql]] and [[db-selection-guide]]." },
         { t: 'h', text: 'Logical shards and ids that embed the shard' },
         { t: 'p', text: "Resharding a live database is painful ([[resharding-hotspots]]). The trick that makes it routine is to separate **logical shards** from **physical servers**: create many more logical shards (for example 8,192) than you need servers, map each logical shard to a physical database host in a small routing table, and when a host gets hot, move whole logical shards to a new host. No rows are re-hashed and ids never change." },
         { t: 'p', text: "The id of each post then carries its own location: 41 bits of milliseconds since a custom epoch, 13 bits of logical shard id (up to 8,192 logical shards), and 10 bits of per-shard sequence (1,024 ids per millisecond per shard). The id is generated inside the shard (a database function with a sequence) or by a service holding the shard map, and everything about a post (likes, comments) is stored on the same logical shard as the post. Given a post id you know the shard without any lookup, ids sort by time, and 8,192 shards times 1,024 ids per millisecond is over 8 million ids per millisecond, so id generation never limits throughput. Compare with [[id-generation]] and the Snowflake layout in [[cs-twitter]]." },
@@ -54961,7 +54978,7 @@ SDH.addTopic({
         { t: 'h', text: 'Stories with a 24-hour TTL' },
         { t: 'p', text: "A story is a media item with expires_at = created_at + 24 h. The access pattern is different from posts: read volume is huge in the first hours, then zero, and everything must disappear for viewers at exactly the 24-hour mark." },
         { t: 'list', ordered: false, items: [
-          '**Storage**: story metadata in a wide-column store using native row TTL, partitioned by author_id (a user has a handful of active stories). Expiry then costs nothing: compaction drops expired rows. Media goes to a separate bucket with a lifecycle rule (delete after 2 days), or to the archive bucket if the user enabled archiving.',
+          '**Storage**: story metadata in a wide-column store using native row TTL, partitioned by author_id (a user has a handful of active stories). Expiry needs no delete job: Cassandra tombstones a row when its TTL passes and compaction drops it after the grace period. Media goes to a separate bucket with a lifecycle rule (delete after 2 days), or to the archive bucket if the user enabled archiving.',
           '**Visibility is enforced at read time** by checking expires_at, not by waiting for deletion jobs; deletion is garbage collection, correctness comes from the timestamp check.',
           '**The story tray** (the row of circles) is a read-time computation: for the user, take the people they follow with an active story, order by affinity and unseen-first. Maintain a small per-user set of authors who have active stories (updated on story create and expiry). At 231k story views per second, cache each author story list for seconds.',
           '**Seen state**: a per-(viewer, author) watermark of the last story seen, so the tray can sort unseen first. Per-story viewer lists are written as (story_id, viewer_id) rows with TTL and are shown only to the author, paged.',
@@ -55024,7 +55041,7 @@ SDH.addTopic({
       title: 'Follow-up questions and answers',
       blocks: [
         { t: 'h', text: '1. How do you prevent users uploading malicious files?' },
-        { t: 'p', text: "Presigned URLs restrict key, size and content type; the object lands in a quarantine bucket. The pipeline validates magic bytes, decodes with a hardened library in a sandbox, re-encodes (the output is a fresh file, so embedded payloads do not survive), strips metadata and only then publishes. Served images come from a different domain than the app, so a stored-XSS style attack cannot reach the main origin." },
+        { t: 'p', text: "Upload URLs are scoped to one key and expire quickly, and size and content-type limits are enforced with signed headers or a POST policy where the store supports them and re-checked after upload; the object lands in a quarantine bucket. The pipeline validates magic bytes, decodes with a hardened library in a sandbox, re-encodes (the output is a fresh file, so embedded payloads do not survive), strips metadata and only then publishes. Served images come from a different domain than the app, so a stored-XSS style attack cannot reach the main origin." },
         { t: 'h', text: '2. A photo of a celebrity gets 5 million likes in an hour. What happens to the system?' },
         { t: 'p', text: "That is 1,400 likes per second on one post. Likes append to the edge table, events aggregate per second, counters are sharded, and reads come from cache and the CDN. The only hot object is the post metadata key, which is replicated and cached locally. The fan-out of that post is a pull for followers of the celebrity (hybrid fan-out)." },
         { t: 'h', text: '3. How do you generate unique ids across shards without a central service?' },
@@ -55125,7 +55142,7 @@ SDH.addTopic({
     { front: 'CDN shield (mid-tier) cache', back: 'A regional cache between edges and origin that collapses misses, so origin sees about one fetch per object per region.' },
     { front: 'Immutable media URLs', back: 'Id and variant in the path, never changed; the CDN can cache for a year without purges. Edits create new URLs.' },
     { front: 'Logical vs physical shards', back: 'Many logical shards mapped to fewer hosts. Rebalance by moving a logical shard, so no rehashing and stable ids.' },
-    { front: 'Instagram-style id layout', back: '41 bits ms timestamp, 13 bits logical shard id, 10 bits per-shard sequence: sortable, unique, and locates its shard.' },
+    { front: 'Shard-embedded id layout', back: '41 bits ms timestamp, 13 bits logical shard id, 10 bits per-shard sequence: sortable, unique, and locates its shard.' },
     { front: 'Sharded counter', back: 'N sub-counters per hot object; write to one by hash, read the sum. Removes single-row contention.' },
     { front: 'Like set vs like count', back: 'Set: idempotent (post, user) rows for did-I-like. Count: derived, batched, approximate, reconciled periodically.' },
     { front: 'Story expiry', back: 'Native row TTL plus an expires_at check at read time; deletion jobs only reclaim space.' }
@@ -55135,8 +55152,18 @@ SDH.addTopic({
     { title: 'TAO: Facebook distributed data store for the social graph', url: 'https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf', type: 'paper', author: 'Bronson et al.', why: 'How a large photo and social product serves metadata and associations through a sharded store with a cache tier.', free: true },
     { title: 'Content Delivery Networks, primer', url: 'https://en.wikipedia.org/wiki/Content_delivery_network', type: 'article', author: 'Wikipedia', why: 'Terminology for edge, shield and origin tiers and cache-key behavior; a gentle starting point.', free: true },
     { title: 'tus: resumable file uploads protocol', url: 'https://tus.io/protocols/resumable-upload', type: 'docs', author: 'tus.io', why: 'A concrete open protocol for resumable, chunked uploads, useful for the video path.', free: true },
-    { title: 'High Scalability', url: 'https://highscalability.com/', type: 'article', author: 'Todd Hoff', why: 'Archive of write-ups on photo and media platforms, including Instagram-era architecture posts.', free: true }
+    { title: 'High Scalability', url: 'https://highscalability.com/', type: 'article', author: 'Todd Hoff', why: 'Archive of architecture write-ups on large-scale systems, including media-heavy platforms.', free: true }
   ],
+  sources: [
+    { title: 'Twitter Snowflake README', url: 'https://github.com/twitter-archive/snowflake', supports: 'Snowflake ids are 64-bit: 41 bits of millisecond time with a custom epoch, 10 bits machine id and 12 bits sequence, so ids sort roughly by time. The shard-embedded layout on this page is an adaptation of that idea, not a claim about Instagram.' },
+    { title: 'Amazon S3 docs: Sharing objects with presigned URLs', url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html', supports: 'A presigned URL gives time-limited access to a specific object, including uploading one, without the uploader holding credentials; it is a bearer token limited by its signer\'s permissions.' },
+    { title: 'Amazon S3 storage classes', url: 'https://aws.amazon.com/s3/storage-classes/', supports: 'S3 is designed for 99.999999999% (11 nines) durability across at least 3 Availability Zones by default.' },
+    { title: 'Amazon S3 docs: Lifecycle rule to delete incomplete multipart uploads', url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html', supports: 'A bucket lifecycle configuration can delete incomplete multipart uploads.' },
+    { title: 'BlurHash README (Wolt)', url: 'https://github.com/woltapp/blurhash', supports: 'A BlurHash is a short string of only about 20-30 characters representing an image placeholder, computed on the backend and stored with the image.' },
+    { title: 'Redis docs: Cluster specification', url: 'https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/', supports: 'Redis Cluster multi-key operations work only when all keys hash to the same slot (hash tags force this), so MGET over keys in different slots does not work.' },
+    { title: 'Apache Cassandra docs: Compaction overview', url: 'https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/overview.html', supports: 'When a TTL elapses Cassandra marks the data with a tombstone, and tombstones are removed by normal compaction after the grace period.' }
+  ],
+  checked: '2026-12-15',
   viz: ['estimation-calculator']
 });
 
@@ -57164,7 +57191,7 @@ SDH.addTopic({
           ["Non-functional", "Availability 99.99% of the payment-creation path; degrade by failing over PSPs", "A checkout outage is lost revenue"],
           ["Non-functional", "Auditability: immutable history of every state change and ledger entry, 7+ years", "Regulatory and dispute needs"],
           ["Non-functional", "Security: PCI DSS scope minimized, no raw card data stored, encryption, least privilege", "Tokenization via the PSP"],
-          ["Non-functional", "Latency: p99 of our own overhead under 300 ms; the PSP call dominates", "Card authorization typically takes about 1 to 3 seconds end to end"]
+          ["Non-functional", "Latency: p99 of our own overhead under 300 ms; the PSP call dominates", "Card authorization is assumed to take about 1 to 3 seconds end to end; it varies by issuer, method and 3-D Secure"]
         ], caption: "Requirements for the payment service." },
         { t: "h", text: "Explicitly out of scope" },
         { t: "list", ordered: false, items: [
@@ -57202,7 +57229,7 @@ SDH.addTopic({
           { label: "Webhooks per day and average rate", expr: "5e6 x 2 = 1e7; 1e7 / 86,400", result: "~116 /s average; ~1,160 /s at 10x" },
           { label: "Idempotency store size (24 h)", expr: "5e6 x 1 KB", result: "~5 GB (fits in memory-backed store)" },
           { label: "Daily PSP settlement file", expr: "5e6 lines x 200 B", result: "~1 GB (a batch job, minutes to match)" },
-          { label: "Time budget for a charge", expr: "PSP 1 to 3 s + our overhead < 0.3 s", result: "checkout latency dominated by the PSP" }
+          { label: "Time budget for a charge", expr: "PSP 1 to 3 s (assumed) + our overhead < 0.3 s", result: "checkout latency dominated by the PSP" }
         ], note: "Assumptions: 5M payments/day, 10x peak on sale days, 4 ledger entries and 2 webhooks per payment, 1 KB per payment, 200 B per ledger entry, 24 h idempotency retention. Real values vary by business; the point is the order of magnitude." },
         { t: "viz", id: "estimation-calculator", caption: "Raise payments per day to 50M and see which numbers move: still only about 600 average QPS and 15 TB of ledger per year. Payment systems rarely fail on volume." },
         { t: "h", text: "What the numbers tell us" },
@@ -57470,7 +57497,7 @@ CREATE INDEX entries_by_account ON ledger_entries (account_id, entry_id);` },
           { title: "Retry the same request", text: "A background worker re-sends the identical request with the same PSP idempotency key on an exponential backoff with jitter. If the first attempt succeeded, the PSP returns the original result; if it never arrived, this one executes. PSPs keep keys only for a limited window (Stripe documents that keys may be removed after about 24 hours), so past that window never re-send: query instead." },
           { title: "Query by reference", text: "If the PSP offers a lookup by our idempotency key or merchant reference, query it instead of re-sending. Both paths converge on the same transition." },
           { title: "Wait for the webhook", text: "Webhooks are the third source of truth and usually arrive within seconds." },
-          { title: "Escalate and reconcile", text: "If still unknown after a deadline (for example 15 minutes, or longer for asynchronous bank methods), mark `NEEDS_REVIEW`, alert, and let daily reconciliation against the settlement report decide. In some methods, an unconfirmed collect request is auto-reversed by the network after its own timeout; in those cases the PSP tells us the final state." }
+          { title: "Escalate and reconcile", text: "If still unknown after a deadline (for example 15 minutes, or longer for asynchronous bank methods), mark `NEEDS_REVIEW`, alert, and let daily reconciliation against the settlement report decide. For some asynchronous methods the network or bank settles an unconfirmed request itself after its own timeout; check the method's documentation, and in those cases the PSP reports the final state." }
         ] },
         { t: "p", text: "**Exactly-once effect.** The network gives at-least-once at best. We get an exactly-once effect by combining at-least-once delivery with idempotent handlers: each external side effect (charge, refund, ledger posting, email) is guarded by a unique business key so a repeat is a no-op ([[delivery-semantics]])." },
         { t: "h", text: "Retries: what is safe to retry" },
@@ -57551,7 +57578,7 @@ CREATE INDEX entries_by_account ON ledger_entries (account_id, entry_id);` },
           "**Replay tooling:** keep raw events so engineers can re-run a day's inbox after a bug fix."
         ] },
         { t: "h", text: "PCI scope reduction and tokenization" },
-        { t: "p", text: "The PCI DSS standard applies to any system that stores, processes or transmits cardholder data. The best strategy is to make our systems **never see it**. The browser or mobile SDK sends the card number directly to the PSP's hosted fields or iframe and gets back a token that is only meaningful to our PSP account. Our servers handle tokens, last four digits, brand, and expiry month and year for display. With that architecture our compliance burden shifts to a much lighter self-assessment, but we still must secure the surrounding systems. Rules we enforce: no card numbers or CVV in logs, traces or error reports; TLS everywhere; secrets in a vault; least privilege and audited access to the payments database; field-level encryption for sensitive personal data; separate network segments for payment services. Network tokens and vaulting of tokens for recurring charges remain with the PSP. See [[security-fundamentals]] and the PCI Security Standards Council documents." },
+        { t: "p", text: "The PCI DSS standard applies to any system that stores, processes or transmits cardholder data. The best strategy is to make our systems **never see it**. The browser or mobile SDK sends the card number directly to the PSP's hosted fields or iframe and gets back a token that is only meaningful to our PSP account. Our servers handle tokens, last four digits, brand, and expiry month and year for display. With that architecture our compliance scope shrinks a great deal (confirm the applicable self-assessment questionnaire with your PSP or assessor), but we still must secure the surrounding systems. Rules we enforce: no card numbers or CVV in logs, traces or error reports; TLS everywhere; secrets in a vault; least privilege and audited access to the payments database; field-level encryption for sensitive personal data; separate network segments for payment services. Network tokens and vaulting of tokens for recurring charges remain with the PSP. See [[security-fundamentals]] and the PCI Security Standards Council documents." },
         { t: "h", text: "Fraud and risk hook" },
         { t: "p", text: "Before authorization, the payment service sends a compact feature set (amount, customer age and history, device fingerprint, IP and geolocation, velocity counters, billing-shipping mismatch) to a risk service that returns `allow`, `review`, `challenge` (3-D Secure) or `deny` with a score. Design rules: a strict time budget (for example 150 ms) with a defined default if exceeded (merchant-configured: fail-open for low-value goods, fail-closed for high-risk categories); the decision and features are stored for audit; velocity counters live in Redis ([[rate-limiting-algorithms]] mechanics); the PSP's own risk checks and the card network's 3-D Secure are additional layers; and a feedback loop from disputes (chargebacks) retrains the model. Disputes arrive as webhooks; they open a DISPUTED state, freeze the related merchant payable, and trigger an evidence workflow." },
         { t: "h", text: "Multi-currency note" },
@@ -57704,6 +57731,18 @@ CREATE INDEX entries_by_account ON ledger_entries (account_id, entry_id);` },
     { title: "Hello Interview: Design a Payment System", url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/payment-system", type: "article", author: "Hello Interview", why: "An interview-oriented breakdown to compare against this design.", free: true },
     { title: "PCI Security Standards Council", url: "https://www.pcisecuritystandards.org/", type: "docs", author: "PCI SSC", why: "The source of the PCI DSS standard; read the scope and SAQ guidance to understand why tokenization helps.", free: true }
   ],
+  sources: [
+    { title: 'Stripe API: Idempotent requests', url: 'https://docs.stripe.com/api/idempotent_requests', supports: 'Stripe saves the status and body of the first request for a key and returns it on retries (including 500 errors), compares parameters and errors if they differ, allows keys up to 255 characters, and removes keys after at least 24 hours (API v1).' },
+    { title: 'Stripe docs: Webhooks', url: 'https://docs.stripe.com/webhooks', supports: 'Endpoints should return 2xx quickly before complex logic; signatures are verified over the raw body with a timestamp (default 5 minute tolerance) against replay; events can be delivered more than once and out of order, so log event ids and fetch the latest object; live-mode retries run up to three days with exponential backoff.' },
+    { title: 'Stripe docs: Place a hold on a payment method (capture later)', url: 'https://docs.stripe.com/payments/capture-later', supports: 'Card authorizations expire (typically 7 days for online card payments) and uncaptured funds are released, so authorize-then-capture needs expiry handling.' },
+    { title: 'Stripe docs: Currencies', url: 'https://docs.stripe.com/currencies', supports: 'Amounts are expressed in the currency minor unit as integers, and zero-decimal currencies such as JPY take the amount unchanged.' },
+    { title: 'SIX Group: ISO 4217 currency list (maintenance agency)', url: 'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml', supports: 'ISO 4217 minor-unit exponents: JPY 0, INR 2, KWD 3.' },
+    { title: 'Stripe docs: Dispute and fraud card monitoring programs', url: 'https://docs.stripe.com/disputes/monitoring-programs', supports: 'Card networks run monitoring programs for merchants whose dispute or fraud levels are high.' },
+    { title: 'PCI Security Standards Council: PCI DSS', url: 'https://www.pcisecuritystandards.org/standards/pci-dss/', supports: 'PCI standards apply to entities that store, process or transmit payment account data.' },
+    { title: 'PostgreSQL docs: Table partitioning, limitations', url: 'https://www.postgresql.org/docs/current/ddl-partitioning.html', supports: 'A unique or primary key constraint on a partitioned table must include all partition key columns.' },
+    { title: 'RFC 9457: Problem Details for HTTP APIs', url: 'https://www.rfc-editor.org/rfc/rfc9457.html', supports: 'A standard JSON error shape with type and title members, which the example error bodies follow.' }
+  ],
+  checked: '2026-12-15',
   viz: ["saga-flow", "estimation-calculator"]
 });
 
@@ -58479,7 +58518,7 @@ UPDATE room_inventory
 -- application: if rows_affected != nights(:check_in, :check_out) then ROLLBACK
 INSERT INTO reservations (...) VALUES (...);
 COMMIT;` },
-        { t: "p", text: "One statement, one shard. Each row is locked as it is updated; a competing transaction on the same dates waits and then re-evaluates the predicate against the committed value ([[isolation-levels-mvcc]]). If any night lacks capacity, the row count is short and the whole thing rolls back. Note that a transaction could deadlock with another whose range overlaps if rows are locked in different orders; an index scan over the primary key `(room_type_id, stay_date)` processes dates in order, which avoids this in practice, and a deadlock retry handles the rest." },
+        { t: "p", text: "One statement, one shard. Each row is locked as it is updated; a competing transaction on the same dates waits and then, under PostgreSQL's default Read Committed level, re-evaluates the predicate against the committed value ([[isolation-levels-mvcc]]). If any night lacks capacity, the row count is short and the whole thing rolls back. Note that a transaction could deadlock with another whose range overlaps if rows are locked in different orders; an index scan over the primary key `(room_type_id, stay_date)` processes dates in order, which avoids this in practice, and a deadlock retry handles the rest." },
         { t: "compare", title: "Concurrency options", items: [
           { name: "Pessimistic: SELECT ... FOR UPDATE the date rows, check, then update", pros: ["Easy to reason about; clear error for which date failed"], cons: ["Longer locks and an extra round trip", "Gap and lock ordering subtleties"], useWhen: "When business rules (min stay, closed to arrival) need to inspect the rows before writing." },
           { name: "Conditional update with row-count check", pros: ["Short, atomic, no application race", "Constraint as backstop"], cons: ["Error tells you only that something failed; query afterwards to name the date"], useWhen: "Default." },
@@ -58678,6 +58717,14 @@ COMMIT;` },
     { title: "Stripe docs: Payment Intents", url: "https://docs.stripe.com/payments/payment-intents", type: "docs", author: "Stripe", why: "Manual capture and authorization lifecycles in a real payment API.", free: true },
     { title: "Hello Interview: Design Ticketmaster", url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster", type: "article", author: "Hello Interview", why: "The closest reservation-and-inventory breakdown; compare the seat model with room-nights.", free: true }
   ],
+  sources: [
+    { title: 'PostgreSQL docs: Range types', url: 'https://www.postgresql.org/docs/current/rangetypes.html', supports: 'An exclusion constraint (EXCLUDE USING GIST with the overlap operator) on a range column forbids overlapping ranges, and can be scoped per room with btree_gist.' },
+    { title: 'PostgreSQL docs: Transaction isolation', url: 'https://www.postgresql.org/docs/current/transaction-iso.html', supports: 'Under Read Committed, a second updater waits for the first, and if the first commits it re-evaluates the WHERE clause on the updated row before proceeding.' },
+    { title: 'PostgreSQL docs: Explicit locking', url: 'https://www.postgresql.org/docs/current/explicit-locking.html', supports: 'Row-level lock behaviour and the possibility of deadlocks when transactions lock rows in different orders.' },
+    { title: 'Stripe docs: Place a hold on a payment method (capture later)', url: 'https://docs.stripe.com/payments/capture-later', supports: 'Card authorizations expire: online card payments are typically held about 7 days, and an uncaptured authorization is released.' },
+    { title: 'Airbnb Help: How reviews work', url: 'https://www.airbnb.com/help/article/13/how-do-reviews-work', supports: 'Reviews are published only once both sides have submitted or the 14-day window ends, whichever is first.' }
+  ],
+  checked: '2026-12-15',
   viz: ["estimation-calculator"]
 });
 
@@ -61001,6 +61048,16 @@ SDH.addTopic({
     { title: 'Yjs documentation', url: 'https://docs.yjs.dev', type: 'docs', author: 'Yjs', why: 'A widely used sequence CRDT library with shared types, awareness (presence) and offline support.', free: true },
     { title: 'Automerge', url: 'https://automerge.org', type: 'docs', author: 'Automerge', why: 'Local-first CRDT library; good for understanding offline-first trade-offs.', free: true }
   ],
+  sources: [
+    { title: 'Google Drive blog: What\'s different about the new Google Docs, conflict resolution', url: 'https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html', supports: 'Google Docs merges edits with operational transformation; clients apply edits locally, never send more than one pending change at a time until it is acknowledged, and the server keeps an ordered revision log and transforms late changes against newer revisions.' },
+    { title: 'Apache Wave whitepaper: Operational Transformation', url: 'https://svn.apache.org/repos/asf/incubator/wave/whitepapers/operational-transform/operational-transform.html', supports: 'Wave follows the Jupiter client/server OT design: the client waits for the server ack before sending more ops (buffering and composing meanwhile), so the server needs only one OT path per client.' },
+    { title: 'Figma blog: How Figma\'s multiplayer technology works', url: 'https://www.figma.com/blog/how-figmas-multiplayer-technology-works/', supports: 'Figma is inspired by CRDTs but is not a true CRDT; the central server defines event order, which removes CRDT overhead.' },
+    { title: 'Yjs docs: Internals', url: 'https://docs.yjs.dev/api/internals', supports: 'Yjs is a CRDT implementation that adapts the YATA algorithm.' },
+    { title: 'Yjs docs', url: 'https://docs.yjs.dev', supports: 'Yjs documents cover awareness and presence, offline support and shared types.' },
+    { title: 'Automerge repository README', url: 'https://github.com/automerge/automerge', supports: 'Automerge is a library of CRDTs with a compact binary format and a sync protocol.' },
+    { title: 'Randolph et al., On Consistency of Operational Transformation Approach (arXiv 1302.3292)', url: 'https://arxiv.org/abs/1302.3292', supports: 'TP1 and TP2 are the two transformation properties that together ensure OT convergence for any number of concurrent operations.' }
+  ],
+  checked: '2026-12-15',
   viz: ['estimation-calculator']
 });
 
@@ -62223,7 +62280,7 @@ CREATE INDEX runs_ready_idx ON runs (status, not_before);    -- sweeper and dela
         { t: "compare", title: "Time-triggering techniques", items: [
           { name: "Poll the database for due rows", pros: ["Durable, simple, correct after restarts", "Index `(partition, next_run_at)` makes it cheap: only due rows are read"], cons: ["Precision bounded by poll interval; load on the database every tick", "Hot range in the index when many jobs share a time"], useWhen: "Precision of seconds; our base mechanism." },
           { name: "Delay queue (Redis sorted set, SQS delay, RabbitMQ TTL+DLX)", pros: ["Cheap time-ordered pop; no table scanning"], cons: ["Must be kept consistent with definitions (edits and deletes need removal); SQS delay is capped at 15 minutes; Redis persistence can lose recent writes"], useWhen: "Short delays such as retries and timeouts, backed by the DB." },
-          { name: "In-memory hierarchical timing wheel", pros: ["O(1) insert and expiry, millisecond precision, handles millions of timers"], cons: ["Volatile: must be reloaded from the store; timers must be tracked per owner"], useWhen: "High precision: load the next few minutes from the DB into a wheel." }
+          { name: "In-memory hierarchical timing wheel", pros: ["O(1) insert and delete; precision is set by the tick size"], cons: ["Volatile: must be reloaded from the store; timers must be tracked per owner"], useWhen: "High precision: load the next few minutes from the DB into a wheel." }
         ] },
         { t: "p", text: "**Decision: two levels.** Each partition owner queries the database every few seconds for jobs due in the next **60 seconds** (the lookahead), puts them in an in-memory timing wheel or delay heap, and fires them at their exact times. The database is the truth; memory is a cache of the near future. Updates to a job inside the lookahead window bump its `version`; when the timer fires, the scheduler re-checks the version inside the run-creating transaction and discards stale timers." },
         { t: "code", lang: "text", code: `timing wheel: 60 slots of 1 s each (second-level wheel), overflow wheel for minutes
@@ -62436,6 +62493,18 @@ UPDATE node_runs SET status='pending'
     { title: "How to do distributed locking", url: "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html", type: "article", author: "Martin Kleppmann", why: "Why leases need fencing tokens, with the paused-process example.", free: true },
     { title: "Quartz Scheduler documentation", url: "https://www.quartz-scheduler.org/documentation/", type: "docs", author: "Quartz", why: "Misfire instructions, triggers and clustering in a classic JVM scheduler.", free: true }
   ],
+  sources: [
+    { title: 'Google SRE book: Distributed Periodic Scheduling with Cron', url: 'https://sre.google/sre-book/distributed-periodic-scheduling/', supports: 'Google\'s distributed cron runs replicas with a single Paxos-elected leader that alone launches jobs, and it prefers skipping a launch over risking a double launch.' },
+    { title: 'Martin Kleppmann: How to do distributed locking', url: 'https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html', supports: 'A lock or lease needs a monotonically increasing fencing token checked on every write to protect against a paused process acting late.' },
+    { title: 'Quartz docs: JDBC-JobStore clustering', url: 'https://www.quartz-scheduler.org/documentation/quartz-2.3.0/configuration/ConfigJDBCJobStoreClustering.html', supports: 'Quartz clustering shares one database across nodes for fail-over and load balancing; the first node to acquire a trigger fires it.' },
+    { title: 'Quartz docs: Triggers (lesson 4)', url: 'https://www.quartz-scheduler.org/documentation/quartz-2.3.0/tutorials/tutorial-lesson-04.html', supports: 'A misfire happens when a persistent trigger misses its fire time, and each trigger type offers misfire instructions.' },
+    { title: 'Amazon SQS docs: Delay queues', url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html', supports: 'The maximum SQS delay is 15 minutes.' },
+    { title: 'PostgreSQL docs: SELECT (locking clause)', url: 'https://www.postgresql.org/docs/current/sql-select.html', supports: 'SELECT ... FOR UPDATE supports a SKIP LOCKED option.' },
+    { title: 'PostgreSQL docs: Table partitioning, limitations', url: 'https://www.postgresql.org/docs/current/ddl-partitioning.html', supports: 'A unique or primary key constraint on a partitioned table must include all partition key columns.' },
+    { title: 'Confluent blog: Apache Kafka, Purgatory and Hierarchical Timing Wheels', url: 'https://www.confluent.io/blog/apache-kafka-purgatory-hierarchical-timing-wheels/', supports: 'A timing wheel has O(1) insert and delete, whereas priority-queue timers cost O(log n).' },
+    { title: 'Redis docs: Persistence', url: 'https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/', supports: 'With the default fsync-every-second AOF policy, up to about a second of writes can be lost on a crash.' }
+  ],
+  checked: '2026-12-15',
   viz: ["estimation-calculator", "retry-backoff"]
 });
 
@@ -64018,7 +64087,7 @@ CREATE TABLE geo_index (
         { t: "p", text: "All three turn a two-dimensional problem into something we can index. The background is in [[geospatial-indexing]]; here is the decision for this workload." },
         { t: "compare", title: "Spatial index options", items: [
           { name: "Geohash", pros: ["A short string: works in any database with a B-tree or in a hash map", "Easy to explain, shard and cache by prefix", "Neighbors are computable"], cons: ["Fixed grid regardless of density", "Cells are rectangles that narrow toward the poles; two close points across a boundary can share no prefix, so neighbors must be queried"], useWhen: "Default for static places. Our choice." },
-          { name: "Quadtree", pros: ["Adapts to density: split a leaf when it exceeds, say, 100 places", "Nearest-K search is natural"], cons: ["An in-memory structure that must be built (minutes for 200M) and rebuilt or carefully updated", "Harder to store in a database or shard; rebalancing under edits needs care"], useWhen: "When density varies wildly and K-nearest is the main query." },
+          { name: "Quadtree", pros: ["Adapts to density: split a leaf when it exceeds, say, 100 places", "Nearest-K search is natural"], cons: ["An in-memory structure that must be built for all 200M places and rebuilt or carefully updated", "Harder to store in a database or shard; rebalancing under edits needs care"], useWhen: "When density varies wildly and K-nearest is the main query." },
           { name: "S2 (or H3)", pros: ["Cells on a sphere with roughly uniform area; Hilbert-curve ids give good locality in a 1D key", "A region (circle, polygon) can be covered with a mix of cell sizes"], cons: ["Library dependency and harder mental model", "Covering produces several ranges to query"], useWhen: "Global coverage with polygons (delivery zones, geofences) or when uniformity near poles matters." }
         ] },
         { t: "viz", id: "geohash-quadtree", caption: "Compare the fixed grid with the adaptive tree over a dense city. Watch where a fixed cell holds far too many points and where a tree splits." },
@@ -64192,9 +64261,18 @@ CREATE TABLE geo_index (
     { title: "Hello Interview: Design Yelp", url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/yelp", type: "article", author: "Hello Interview", why: "A practitioner walkthrough to compare index and search choices.", free: true },
     { title: "Geohash", url: "https://en.wikipedia.org/wiki/Geohash", type: "article", author: "Wikipedia contributors", why: "Encoding, cell size table and the boundary edge cases.", free: true },
     { title: "S2 Geometry", url: "https://s2geometry.io/", type: "docs", author: "Google", why: "Spherical cells and region covering.", free: true },
-    { title: "H3 documentation", url: "https://h3geo.org/", type: "docs", author: "Uber / H3 project", why: "Hexagonal cells and why neighbors are uniform.", free: true },
+    { title: "H3 documentation", url: "https://h3geo.org/", type: "docs", author: "Uber / H3 project", why: "Hexagonal hierarchical cells and neighbor lookup.", free: true },
     { title: "Elasticsearch: Geo-distance query", url: "https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-geo-distance-query.html", type: "docs", author: "Elastic", why: "The managed alternative for radius search.", free: true }
   ],
+  sources: [
+    { title: 'Elasticsearch docs: Geohash grid aggregation', url: 'https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-geohashgrid-aggregation.html', supports: 'Geohash cell sizes at the equator: length 3 is 156.5 km x 156 km, 4 is 39.1 km x 19.5 km, 5 is 4.9 km x 4.9 km, 6 is 1.2 km x 609.4 m, 7 is 152.9 m x 152.4 m.' },
+    { title: 'S2 Geometry: cell hierarchy', url: 'https://s2geometry.io/devguide/s2cell_hierarchy', supports: 'S2 cells are ordered along a space-filling curve built from six Hilbert curves joined into one loop over the sphere.' },
+    { title: 'S2 Geometry: cell statistics', url: 'https://s2geometry.io/resources/s2cell_statistics', supports: 'S2 cell areas at a given level stay within a bounded factor of the average, so cells are roughly uniform in area.' },
+    { title: 'H3 documentation: overview', url: 'https://h3geo.org/docs/core-library/overview/', supports: 'H3 is a hierarchical hexagonal tiling of the sphere with operations such as finding neighbors of a cell.' },
+    { title: 'PostGIS docs: Spatial indexing and data management', url: 'https://postgis.net/docs/using_postgis_dbmanagement.html', supports: 'PostGIS spatial indexes are created with USING GIST on geometry or geography columns.' },
+    { title: 'RFC 9110: HTTP Semantics', url: 'https://www.rfc-editor.org/rfc/rfc9110.html', supports: 'A failed conditional request (for example If-Match with a stale version) is answered with 412 Precondition Failed.' }
+  ],
+  checked: '2026-12-15',
   viz: ["geohash-quadtree", "estimation-calculator"]
 });
 
@@ -79368,3 +79446,5976 @@ SDH.addResources([
 ]);
 
 } catch (e) { console.error('[bundle] resources.js:', e); } })();
+
+/* content/machine-coding/mc-bnpl.js */
+;(function(){ try {
+SDH.addMachine({
+  id: 'mc-bnpl',
+  title: 'Buy Now Pay Later',
+  subtitle: 'Catalogue, credit limits, instalment plans, repayments and overdue amounts, safe under concurrency.',
+  level: 2,
+  minutes: 90,
+  topic: 'lld-bnpl',
+  language: 'java',
+  brief: [
+    { t: 'p', text: "You are building the in-memory core of a Buy Now Pay Later service. Merchants list products with a price and a stock count. Customers have a credit limit. A customer buys a product and pays for it in instalments instead of upfront. The system tracks what each customer still owes, what is overdue, and applies repayments. There is no payment gateway, no database and no HTTP layer. The interviewer is watching for correct money handling, atomic purchases and a design where a new instalment plan is a new class rather than an edit." },
+    { t: 'h', text: 'Entities' },
+    { t: 'table', head: ['Entity', 'What it is'], rows: [
+      ['Merchant, Product', "A product has an id, a price in minor units (a `long`, for example paise or cents) and a stock count. Stock never goes below zero."],
+      ['Customer', "Has a credit limit. **Available credit** = limit minus the unpaid amount over all of the customer's orders. A customer can be blacklisted."],
+      ['Order', "One product, one quantity, one plan. Total = price x quantity. The total is split into instalments, each with an amount and a due date."],
+      ['InstalmentPlan', "The pluggable policy that turns a total and a purchase date into instalments. The system ships with two plans and must accept more at runtime through `registerPlan`."],
+      ['Repayment', "Money applied to one order. It carries an idempotency key so a retried request is applied once."]
+    ], caption: 'The interface and the value types are in Api.java. You write the implementation behind Solution.create.' },
+    { t: 'h', text: 'Operations (see Api.java for exact types)' },
+    { t: 'table', head: ['Signature', 'Behaviour'], rows: [
+      ['`addMerchant(merchantId, name)`', "Registers a merchant."],
+      ['`addProduct(productId, merchantId, name, price, stock)`', "Unknown merchant: `NotFoundException`. `price <= 0` or `stock < 0`: `IllegalArgumentException`. Zero stock is allowed."],
+      ['`addCustomer(customerId, name, creditLimit)`', "A negative limit throws `IllegalArgumentException`."],
+      ['`setBlacklisted(customerId, flag)`', "Turns the blacklist flag on or off."],
+      ['`registerPlan(plan)`', "Makes `plan.name()` usable in `buy` from now on. Adding a plan must not require editing existing classes."],
+      ['`buy(customerId, productId, quantity, planName)`', "Returns an `OrderView`. Rules are below."],
+      ['`repay(customerId, orderId, amount, idempotencyKey)`', "Returns a `Receipt`. Rules are below."],
+      ['`totalDue(customerId)`', "Unpaid amount over all orders of the customer."],
+      ['`overdue(customerId)`', "Unpaid amount of instalments whose due date is **strictly before** today. An instalment due today is not overdue. Today is `LocalDate.now(clock)` using the Clock given to `Solution.create`."],
+      ['`availableCredit(customerId)`', "Limit minus `totalDue`."],
+      ['`stock(productId)`, `order(customerId, orderId)`', "Queries. An order id that does not belong to that customer is `NotFoundException`. `order(...)` returns the same values `buy` returned, with current `paid` amounts."]
+    ] },
+    { t: 'h', text: 'Rules the tests rely on' },
+    { t: 'list', ordered: false, items: [
+      "**Built-in plans.** `PAY_IN_3`: three instalments due 30, 60 and 90 days after the purchase date. `PAY_IN_2`: two instalments due 15 and 30 days after the purchase date.",
+      "**Exact split.** Instalments sum to exactly the order total. Divide as evenly as possible and give the extra minor units, one each, to the earliest instalments. Total 10000 over 3 gives 3334, 3333, 3333.",
+      "**Purchase checks.** `quantity < 1` is `IllegalArgumentException`. Unknown customer, product or plan name is `NotFoundException`. A blacklisted customer gets `CustomerBlacklistedException`. A total larger than available credit gets `InsufficientCreditException`; a total **equal** to available credit is allowed. Not enough stock gets `OutOfStockException`; buying exactly the remaining stock is allowed.",
+      "**All or nothing.** A purchase that fails for any reason changes no stock, no credit and creates no order.",
+      "**Repayment.** `amount <= 0` or `amount` greater than the order's outstanding amount is `InvalidRepaymentException` and changes nothing. A valid amount is applied to the order's instalments in number order, filling the oldest unpaid instalment first and spilling into the next. Each repayment releases the same amount of credit. Unknown customer or order is `NotFoundException`. A blacklisted customer **can** repay.",
+      "**Idempotency.** Keys are scoped to the customer. A second `repay` with a key the customer already used successfully applies nothing and returns a `Receipt` equal to the first one, whatever amount it carries.",
+      "**Failures are typed.** All domain exceptions extend `BnplException`, already defined in Api.java.",
+      "**Thread safety.** Any method may be called from many threads at once. Stock never goes negative, used credit never exceeds the limit and money is never applied twice."
+    ] },
+    { t: 'h', text: 'Worked sample' },
+    { t: 'code', lang: 'text', code: "clock = 2026-01-01\naddMerchant(M1); addProduct(PHONE, M1, price=10000, stock=10); addCustomer(C1, limit=50000)\n\nbuy(C1, PHONE, 1, PAY_IN_3)\n  -> order O1 total 10000\n     instalments 3334 due 2026-01-31, 3333 due 2026-03-02, 3333 due 2026-04-01\n  stock(PHONE) = 9, availableCredit(C1) = 40000, totalDue(C1) = 10000\n\nrepay(C1, O1, 3000, \"k1\")  -> Receipt(k1, O1, 3000)   instalment 1 paid 3000\nrepay(C1, O1, 3000, \"k1\")  -> an equal Receipt, nothing applied again\nrepay(C1, O1, 1000, \"k2\")  -> instalment 1 now paid 3334, instalment 2 paid 666\ntotalDue(C1) = 6000, availableCredit(C1) = 44000\nrepay(C1, O1, 6001, \"k3\")  -> InvalidRepaymentException (only 6000 outstanding)\n\nclock moves to 2026-02-01: overdue(C1) = 0      (instalment 1 is settled)\nclock moves to 2026-03-03: overdue(C1) = 2667   (instalment 2 has 2667 left, it was due 2026-03-02)" },
+    { t: 'callout', kind: 'note', title: 'Time and tests', text: "Tests move a custom `Clock` forward and call your code again. Read the date only through the Clock you receive. The test clock uses UTC." }
+  ],
+  requirements: [
+    "`buy` creates an order, reduces stock and available credit, and returns instalments built by the chosen plan, with the remainder rule for uneven totals.",
+    "Ship `PAY_IN_3` and `PAY_IN_2` with the due dates in the brief, and let `registerPlan` add another plan that `buy` can use immediately.",
+    "Never let stock go below zero or used credit go above the limit, including when many threads buy at once.",
+    "A failed purchase (out of stock, not enough credit, blacklisted, bad input) leaves stock, credit and orders exactly as they were.",
+    "`repay` applies money to the oldest unpaid instalments first, releases credit, rejects overpayment and non-positive amounts, and is idempotent per customer and key, also under concurrent duplicates.",
+    "A blacklisted customer cannot buy but can repay; un-blacklisting restores buying.",
+    "`totalDue`, `overdue` and `availableCredit` stay correct across several orders and partial payments; overdue uses only the injected Clock and treats an instalment due today as not overdue.",
+    "Report each failure with the exception type named in the brief."
+  ],
+  bonus: [
+    "Blacklisting rules: blacklist a customer automatically when overdue stays above a threshold, with the rule as a pluggable policy.",
+    "Write a third instalment plan (for example weekly) or a plan with an upfront part, and register it without editing any existing class. Show it in your own demo.",
+    "A multi-line cart: buy several products in one order, all or nothing across the lines, with stock and credit taken atomically.",
+    "Custom exception messages that carry the amounts, and a single place that maps exception types to error codes.",
+    "Late fees on overdue instalments, computed by a separate strategy so repay and overdue stay simple."
+  ],
+  rules: [
+    "In memory only. No database, no frameworks, no libraries beyond the Java 17 standard library.",
+    "Run it with `javac -d out *.java && java -cp out Tests` from the folder with all files. Do not edit Tests.java or Api.java types the tests depend on.",
+    "Start from `Solution.create`. You may add as many classes as you like in new files or in Solution.java.",
+    "Write a small `main` or extra tests of your own for anything the provided tests do not cover, such as your bonus work.",
+    "Keep the code readable: small classes, clear names, no god class. Comment the reason for any lock, not the obvious.",
+    "Time box: 90 minutes. Get buy and repay working first, then concurrency, then polish."
+  ],
+  pitfalls: [
+    "Using `double` for money or `Math.round` on a split, so instalments drift away from the total by a unit.",
+    "Check-then-act on credit or stock without a lock: two buyers both pass the check and the limit or stock is breached.",
+    "Reserving stock first and forgetting to give it back when the credit check fails, or the reverse, so a failed purchase leaks state.",
+    "Storing overdue as a flag that nobody updates, instead of computing it from the Clock at query time.",
+    "Remembering the idempotency key after the money was applied but not atomically, so concurrent duplicates both apply.",
+    "Checking overpayment against the order total instead of its outstanding amount, or against one instalment instead of the order.",
+    "One global `synchronized` on everything with no reasoning, or locks taken in different orders that can deadlock.",
+    "An `if/else` or `switch` on the plan name inside `buy`, so a new plan means editing tested code.",
+    "Blocking blacklisted customers from repaying, which traps them in debt."
+  ],
+  files: [
+    { name: 'Api.java', role: 'starter', note: 'Interfaces, records and exceptions the tests use. It compiles as given. Do not change the signatures.', code: `import java.time.LocalDate;
+import java.util.List;
+
+/** Base type of every domain failure. Unchecked so callers are not forced to declare it. */
+class BnplException extends RuntimeException {
+    public BnplException(String message) { super(message); }
+}
+
+/** An unknown customer, product, merchant, order or plan name. */
+class NotFoundException extends BnplException {
+    public NotFoundException(String message) { super(message); }
+}
+
+/** Not enough stock for the requested quantity. */
+class OutOfStockException extends BnplException {
+    public OutOfStockException(String message) { super(message); }
+}
+
+/** The order total is more than the customer's available credit. */
+class InsufficientCreditException extends BnplException {
+    public InsufficientCreditException(String message) { super(message); }
+}
+
+/** A blacklisted customer tried to buy. */
+class CustomerBlacklistedException extends BnplException {
+    public CustomerBlacklistedException(String message) { super(message); }
+}
+
+/** A repayment that is not positive, or is larger than what the order still owes. */
+class InvalidRepaymentException extends BnplException {
+    public InvalidRepaymentException(String message) { super(message); }
+}
+
+/** One scheduled payment: a number starting at 1, an amount in minor units and a due date. */
+record Instalment(int number, long amount, LocalDate dueDate) {}
+
+/**
+ * The pluggable part. A plan turns an order total into instalments. The system must work
+ * with any implementation, including ones registered after it started.
+ */
+interface InstalmentPlan {
+    /** Unique name that callers pass to buy(...), for example "PAY_IN_3". */
+    String name();
+
+    /** Instalment amounts must add up to exactly total. purchaseDate is today according to the Clock. */
+    List<Instalment> split(long total, LocalDate purchaseDate);
+}
+
+/** Read-only snapshot of one instalment of an order. outstanding = amount - paid. */
+record InstalmentView(int number, long amount, long paid, LocalDate dueDate) {
+    public long outstanding() { return amount - paid; }
+}
+
+/** Read-only snapshot of an order. Instalments are in number order. */
+record OrderView(String id, String customerId, String productId, int quantity, long total,
+                 List<InstalmentView> instalments) {
+    public long outstanding() { return instalments.stream().mapToLong(InstalmentView::outstanding).sum(); }
+}
+
+/** Proof of one applied repayment. The same idempotency key always yields an equal Receipt. */
+record Receipt(String idempotencyKey, String orderId, long applied) {}
+
+/** The whole public surface the tests use. All amounts are long minor units (cents, paise). */
+interface BnplSystem {
+    // ---- admin ----
+    void addMerchant(String merchantId, String name);
+    void addProduct(String productId, String merchantId, String name, long price, int stock);
+    void addCustomer(String customerId, String name, long creditLimit);
+    void setBlacklisted(String customerId, boolean blacklisted);
+    /** Makes a new plan available to buy(...). Must not require changes to existing classes. */
+    void registerPlan(InstalmentPlan plan);
+
+    // ---- customer actions ----
+    OrderView buy(String customerId, String productId, int quantity, String planName);
+    Receipt repay(String customerId, String orderId, long amount, String idempotencyKey);
+
+    // ---- queries ----
+    /** Sum still unpaid over all of the customer's orders. */
+    long totalDue(String customerId);
+    /** Unpaid amount of instalments whose due date is strictly before today (today comes from the Clock). */
+    long overdue(String customerId);
+    /** creditLimit minus the unpaid amount over all orders. */
+    long availableCredit(String customerId);
+    int stock(String productId);
+    OrderView order(String customerId, String orderId);
+}
+` },
+    { name: 'Solution.java', role: 'starter', note: 'Your entry point. Implement BnplSystem and return it from create.', code: `import java.time.Clock;
+
+/**
+ * Edit this file. Tests.java calls only BnplSystem and this factory, so you are free to
+ * structure your own classes (in this file or new files in this folder) however you like.
+ * Read today's date with LocalDate.now(clock), never LocalDate.now().
+ */
+public class Solution {
+    static BnplSystem create(Clock clock) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+}
+` },
+    { name: 'Tests.java', role: 'tests', note: 'Self-checking tests (19 cases, 4 concurrent). Never edited. Prints PASS or FAIL per case and a RESULT line.', code: `import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntFunction;
+
+/**
+ * Self-checking tests. Do not edit. Run: javac -d out *.java && java -cp out Tests
+ * Every test builds its own fresh system through Solution.create(clock).
+ */
+public class Tests {
+    static final LocalDate START = LocalDate.of(2026, 1, 1);
+    static final AtomicInteger passed = new AtomicInteger(), total = new AtomicInteger();
+
+    // ---------- tiny harness ----------
+    static void test(String name, Runnable body) {
+        total.incrementAndGet();
+        try {
+            body.run();
+            passed.incrementAndGet();
+            System.out.println("PASS " + name);
+        } catch (Throwable t) {
+            String msg = String.valueOf(t.getMessage());
+            if (!(t instanceof AssertionError)) msg = t.getClass().getSimpleName() + ": " + msg;
+            System.out.println("FAIL " + name + ": " + msg);
+        }
+    }
+
+    static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    static void eq(long expected, long actual, String what) {
+        if (expected != actual) throw new AssertionError(what + ": expected " + expected + " but was " + actual);
+    }
+
+    /** Insists on the given exception class or a subclass; any other outcome (including no exception) fails. */
+    static void expectThrows(Class<? extends Throwable> type, Runnable body) {
+        try {
+            body.run();
+        } catch (Throwable t) {
+            if (type.isInstance(t)) return;
+            throw new AssertionError("expected " + type.getSimpleName() + " but got " + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+        throw new AssertionError("expected " + type.getSimpleName() + " but nothing was thrown");
+    }
+
+    /** Runs n tasks that all start at the same moment. Each result is the return value or the Throwable thrown. */
+    static List<Object> parallel(int n, IntFunction<Object> task) {
+        ExecutorService pool = Executors.newFixedThreadPool(n, r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
+        try {
+            CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+            List<Future<Object>> futures = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                final int id = i;
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    go.await();
+                    try { return task.apply(id); } catch (Throwable t) { return t; }
+                }));
+            }
+            if (!ready.await(10, TimeUnit.SECONDS)) throw new AssertionError("worker threads did not start");
+            go.countDown();
+            List<Object> out = new ArrayList<>();
+            for (Future<Object> f : futures) {
+                try { out.add(f.get(10, TimeUnit.SECONDS)); }
+                catch (TimeoutException e) { throw new AssertionError("a thread did not finish within 10 s (deadlock?)"); }
+                catch (ExecutionException e) { throw new AssertionError("worker failed: " + e.getCause()); }
+            }
+            return out;
+        } catch (InterruptedException e) {
+            throw new AssertionError("interrupted");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    static long countOk(List<Object> results) { return results.stream().filter(r -> !(r instanceof Throwable)).count(); }
+
+    static long countFailed(List<Object> results, Class<? extends Throwable> type) {
+        long n = 0;
+        for (Object r : results) {
+            if (r instanceof Throwable t) {
+                if (!type.isInstance(t)) throw new AssertionError("unexpected failure: " + t);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    // ---------- fixtures ----------
+    static class TestClock extends Clock {
+        private volatile Instant now = START.atStartOfDay().toInstant(ZoneOffset.UTC);
+        void advanceDays(long days) { now = now.plusSeconds(days * 86400); }
+        public ZoneId getZone() { return ZoneOffset.UTC; }
+        public Clock withZone(ZoneId zone) { return this; }
+        public Instant instant() { return now; }
+    }
+
+    /** Pays half now (rounded up) and the rest 30 days later. Used to prove plans are pluggable. */
+    static class HalfNowPlan implements InstalmentPlan {
+        public String name() { return "HALF_NOW"; }
+        public List<Instalment> split(long total, LocalDate d) {
+            long second = total / 2;
+            return List.of(new Instalment(1, total - second, d), new Instalment(2, second, d.plusDays(30)));
+        }
+    }
+
+    static BnplSystem fresh(TestClock clock) {
+        BnplSystem s = Solution.create(clock);
+        s.addMerchant("M1", "Merchant One");
+        return s;
+    }
+
+    /** Merchant M1, product PHONE at 10000 with stock 10, customer C1 with limit 50000. */
+    static BnplSystem seeded(TestClock clock) {
+        BnplSystem s = fresh(clock);
+        s.addProduct("PHONE", "M1", "Phone", 10000, 10);
+        s.addCustomer("C1", "Asha", 50000);
+        return s;
+    }
+
+    // ---------- main ----------
+    public static void main(String[] args) {
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            System.out.println("FAIL watchdog: tests did not finish within 90 s (deadlock or endless loop)");
+            System.out.println("RESULT passed=" + passed.get() + " total=" + (total.get() + 1));
+            System.out.flush();
+            Runtime.getRuntime().halt(1);
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        test("buy creates an order with PAY_IN_3 instalments", () -> {
+            TestClock clock = new TestClock();
+            BnplSystem s = seeded(clock);
+            OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3");
+            check(o.id() != null && !o.id().isEmpty(), "order needs an id");
+            eq(10000, o.total(), "total");
+            eq(3, o.instalments().size(), "instalment count");
+            eq(3334, o.instalments().get(0).amount(), "first instalment");
+            eq(3333, o.instalments().get(1).amount(), "second instalment");
+            eq(3333, o.instalments().get(2).amount(), "third instalment");
+            check(o.instalments().get(0).dueDate().equals(START.plusDays(30)), "first due 30 days after purchase");
+            check(o.instalments().get(1).dueDate().equals(START.plusDays(60)), "second due 60 days after purchase");
+            check(o.instalments().get(2).dueDate().equals(START.plusDays(90)), "third due 90 days after purchase");
+            eq(0, o.instalments().get(0).paid(), "nothing paid yet");
+            eq(9, s.stock("PHONE"), "stock after one sale");
+            eq(40000, s.availableCredit("C1"), "available credit");
+            eq(10000, s.totalDue("C1"), "total due");
+            OrderView again = s.order("C1", o.id());
+            check(again.equals(o), "order(...) returns the same snapshot");
+        });
+
+        test("buy with quantity multiplies the price and PAY_IN_2 splits odd totals", () -> {
+            BnplSystem s = fresh(new TestClock());
+            s.addProduct("PEN", "M1", "Pen", 5000, 10);
+            s.addProduct("ODD", "M1", "Odd", 10001, 10);
+            s.addCustomer("C1", "Asha", 1_000_000);
+            OrderView a = s.buy("C1", "PEN", 3, "PAY_IN_3");
+            eq(15000, a.total(), "total of 3 pens");
+            eq(7, s.stock("PEN"), "stock after buying 3");
+            OrderView b = s.buy("C1", "ODD", 1, "PAY_IN_2");
+            eq(2, b.instalments().size(), "PAY_IN_2 has two instalments");
+            eq(5001, b.instalments().get(0).amount(), "remainder goes to the first instalment");
+            eq(5000, b.instalments().get(1).amount(), "second instalment");
+            check(b.instalments().get(0).dueDate().equals(START.plusDays(15)), "first due after 15 days");
+            check(b.instalments().get(1).dueDate().equals(START.plusDays(30)), "second due after 30 days");
+        });
+
+        test("instalments always sum to the total, remainder to the first instalments", () -> {
+            BnplSystem s = fresh(new TestClock());
+            s.addCustomer("C1", "Asha", 1_000_000_000L);
+            for (int price = 3; price <= 60; price++) {
+                s.addProduct("X" + price, "M1", "Item", price, 5);
+                for (String plan : new String[] {"PAY_IN_3", "PAY_IN_2"}) {
+                    OrderView o = s.buy("C1", "X" + price, 1, plan);
+                    long sum = 0, min = Long.MAX_VALUE, max = 0, previous = Long.MAX_VALUE;
+                    for (InstalmentView i : o.instalments()) {
+                        sum += i.amount();
+                        min = Math.min(min, i.amount());
+                        max = Math.max(max, i.amount());
+                        check(i.amount() <= previous, "total " + price + " " + plan + ": extra units belong to the earliest instalments");
+                        previous = i.amount();
+                    }
+                    eq(price, sum, "sum of instalments for total " + price + " " + plan);
+                    check(max - min <= 1, "total " + price + " " + plan + ": instalments differ by more than one minor unit");
+                }
+            }
+        });
+
+        test("credit limit boundary: exactly the limit is allowed, one unit more is not", () -> {
+            BnplSystem s = fresh(new TestClock());
+            s.addProduct("P", "M1", "Item", 5000, 10);
+            s.addCustomer("EXACT", "A", 10000);
+            s.addCustomer("SHORT", "B", 9999);
+            s.buy("EXACT", "P", 2, "PAY_IN_3");
+            eq(0, s.availableCredit("EXACT"), "credit fully used");
+            expectThrows(InsufficientCreditException.class, () -> s.buy("EXACT", "P", 1, "PAY_IN_3"));
+            expectThrows(InsufficientCreditException.class, () -> s.buy("SHORT", "P", 2, "PAY_IN_3"));
+            eq(8, s.stock("P"), "only the successful purchase took stock");
+        });
+
+        test("failed purchase for insufficient credit changes nothing", () -> {
+            BnplSystem s = fresh(new TestClock());
+            s.addProduct("P", "M1", "Item", 1000, 5);
+            s.addCustomer("C1", "Asha", 2500);
+            expectThrows(InsufficientCreditException.class, () -> s.buy("C1", "P", 3, "PAY_IN_3"));
+            eq(5, s.stock("P"), "stock untouched");
+            eq(2500, s.availableCredit("C1"), "credit untouched");
+            eq(0, s.totalDue("C1"), "no dues");
+            s.buy("C1", "P", 2, "PAY_IN_3");
+            eq(3, s.stock("P"), "later valid purchase still works");
+            eq(500, s.availableCredit("C1"), "credit after valid purchase");
+        });
+
+        test("failed purchase for missing stock changes nothing", () -> {
+            BnplSystem s = fresh(new TestClock());
+            s.addProduct("P", "M1", "Item", 1000, 2);
+            s.addCustomer("C1", "Asha", 1_000_000);
+            expectThrows(OutOfStockException.class, () -> s.buy("C1", "P", 3, "PAY_IN_3"));
+            eq(2, s.stock("P"), "stock untouched");
+            eq(1_000_000, s.availableCredit("C1"), "credit untouched");
+            s.buy("C1", "P", 2, "PAY_IN_3");
+            eq(0, s.stock("P"), "buying exactly the remaining stock works");
+            expectThrows(OutOfStockException.class, () -> s.buy("C1", "P", 1, "PAY_IN_3"));
+            eq(998_000, s.availableCredit("C1"), "credit only reflects the successful order");
+        });
+
+        test("blacklisted customer cannot buy but can still repay", () -> {
+            BnplSystem s = seeded(new TestClock());
+            OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3");
+            s.setBlacklisted("C1", true);
+            expectThrows(CustomerBlacklistedException.class, () -> s.buy("C1", "PHONE", 1, "PAY_IN_3"));
+            eq(9, s.stock("PHONE"), "blocked purchase took no stock");
+            eq(40000, s.availableCredit("C1"), "blocked purchase used no credit");
+            s.repay("C1", o.id(), 4000, "k1");
+            eq(6000, s.totalDue("C1"), "repayment accepted while blacklisted");
+            s.setBlacklisted("C1", false);
+            s.buy("C1", "PHONE", 1, "PAY_IN_3");
+            eq(8, s.stock("PHONE"), "purchase works again after un-blacklisting");
+        });
+
+        test("repayment goes to the oldest unpaid instalment first and releases credit", () -> {
+            BnplSystem s = seeded(new TestClock());
+            OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3"); // 3334, 3333, 3333
+            Receipt r = s.repay("C1", o.id(), 3000, "k1");
+            check(r.applied() == 3000 && r.orderId().equals(o.id()) && r.idempotencyKey().equals("k1"), "receipt fields");
+            eq(7000, s.totalDue("C1"), "due after first repayment");
+            eq(43000, s.availableCredit("C1"), "credit released");
+            eq(3000, s.order("C1", o.id()).instalments().get(0).paid(), "first instalment paid so far");
+            s.repay("C1", o.id(), 1000, "k2");
+            OrderView v = s.order("C1", o.id());
+            eq(3334, v.instalments().get(0).paid(), "first instalment settled");
+            eq(666, v.instalments().get(1).paid(), "rest spills into the second instalment");
+            eq(0, v.instalments().get(2).paid(), "third untouched");
+            eq(6000, s.totalDue("C1"), "due after second repayment");
+            eq(44000, s.availableCredit("C1"), "credit after second repayment");
+        });
+
+        test("same idempotency key applies once, a new key applies again", () -> {
+            BnplSystem s = seeded(new TestClock());
+            OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3");
+            Receipt first = s.repay("C1", o.id(), 2000, "KEY-1");
+            Receipt second = s.repay("C1", o.id(), 2000, "KEY-1");
+            check(first.equals(second), "a retry returns an equal receipt");
+            eq(8000, s.totalDue("C1"), "applied exactly once");
+            eq(42000, s.availableCredit("C1"), "credit released exactly once");
+            s.repay("C1", o.id(), 2000, "KEY-2");
+            eq(6000, s.totalDue("C1"), "a different key is a different repayment");
+        });
+
+        test("overpayment and non-positive amounts are rejected without any change", () -> {
+            BnplSystem s = seeded(new TestClock());
+            OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3");
+            expectThrows(InvalidRepaymentException.class, () -> s.repay("C1", o.id(), 10001, "k1"));
+            expectThrows(InvalidRepaymentException.class, () -> s.repay("C1", o.id(), 0, "k2"));
+            expectThrows(InvalidRepaymentException.class, () -> s.repay("C1", o.id(), -5, "k3"));
+            eq(10000, s.totalDue("C1"), "nothing applied by rejected repayments");
+            eq(40000, s.availableCredit("C1"), "credit unchanged by rejected repayments");
+            s.repay("C1", o.id(), 10000, "k4");
+            eq(0, s.totalDue("C1"), "exact outstanding amount is accepted");
+            eq(50000, s.availableCredit("C1"), "all credit released");
+            expectThrows(InvalidRepaymentException.class, () -> s.repay("C1", o.id(), 1, "k5"));
+        });
+
+        test("overdue comes from the injected clock: strictly after the due date", () -> {
+            TestClock clock = new TestClock();
+            BnplSystem s = seeded(clock);
+            OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3"); // due day 30, 60, 90
+            eq(0, s.overdue("C1"), "day 0");
+            clock.advanceDays(30);
+            eq(0, s.overdue("C1"), "day 30: due today is not overdue yet");
+            clock.advanceDays(1);
+            eq(3334, s.overdue("C1"), "day 31: first instalment overdue");
+            s.repay("C1", o.id(), 1000, "k1");
+            eq(2334, s.overdue("C1"), "partial payment reduces overdue");
+            clock.advanceDays(30);
+            eq(5667, s.overdue("C1"), "day 61: two instalments overdue, 1000 already paid");
+            clock.advanceDays(30);
+            eq(9000, s.overdue("C1"), "day 91: everything overdue");
+            eq(9000, s.totalDue("C1"), "total due equals overdue once all dates have passed");
+            s.repay("C1", o.id(), 5000, "k2");
+            eq(4000, s.overdue("C1"), "repayment reduces overdue");
+        });
+
+        test("dues add up across orders and repaying one order leaves the other alone", () -> {
+            BnplSystem s = seeded(new TestClock());
+            s.addProduct("CASE", "M1", "Case", 2000, 10);
+            OrderView a = s.buy("C1", "PHONE", 1, "PAY_IN_3");
+            OrderView b = s.buy("C1", "CASE", 2, "PAY_IN_2");
+            eq(14000, s.totalDue("C1"), "dues of both orders");
+            eq(36000, s.availableCredit("C1"), "credit across both orders");
+            s.repay("C1", b.id(), 4000, "k1");
+            eq(10000, s.totalDue("C1"), "only order b reduced");
+            eq(0, s.order("C1", b.id()).outstanding(), "order b settled");
+            eq(10000, s.order("C1", a.id()).outstanding(), "order a untouched");
+        });
+
+        test("unknown ids, unknown plan and bad quantity", () -> {
+            BnplSystem s = seeded(new TestClock());
+            s.addCustomer("C2", "Ben", 50000);
+            OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3");
+            expectThrows(NotFoundException.class, () -> s.buy("NOPE", "PHONE", 1, "PAY_IN_3"));
+            expectThrows(NotFoundException.class, () -> s.buy("C1", "NOPE", 1, "PAY_IN_3"));
+            expectThrows(NotFoundException.class, () -> s.buy("C1", "PHONE", 1, "NO_SUCH_PLAN"));
+            expectThrows(NotFoundException.class, () -> s.repay("C1", "O-none", 100, "k1"));
+            expectThrows(NotFoundException.class, () -> s.repay("C2", o.id(), 100, "k2"));
+            expectThrows(NotFoundException.class, () -> s.totalDue("NOPE"));
+            expectThrows(IllegalArgumentException.class, () -> s.buy("C1", "PHONE", 0, "PAY_IN_3"));
+            eq(9, s.stock("PHONE"), "failed calls changed nothing");
+            eq(10000, s.totalDue("C1"), "order of C1 untouched by C2's attempt");
+            check(new NotFoundException("x") instanceof BnplException, "NotFoundException is a BnplException");
+        });
+
+        test("a plan registered at runtime is used by the next purchase", () -> {
+            TestClock clock = new TestClock();
+            BnplSystem s = seeded(clock);
+            expectThrows(NotFoundException.class, () -> s.buy("C1", "PHONE", 1, "HALF_NOW"));
+            s.registerPlan(new HalfNowPlan());
+            OrderView o = s.buy("C1", "PHONE", 1, "HALF_NOW");
+            eq(2, o.instalments().size(), "two instalments");
+            eq(5000, o.instalments().get(0).amount(), "first half");
+            check(o.instalments().get(0).dueDate().equals(START), "first instalment due on the purchase date");
+            check(o.instalments().get(1).dueDate().equals(START.plusDays(30)), "second due 30 days later");
+            eq(0, s.overdue("C1"), "due today is not overdue");
+            clock.advanceDays(1);
+            eq(5000, s.overdue("C1"), "day after purchase the first half is overdue");
+        });
+
+        test("admin input is validated", () -> {
+            BnplSystem s = fresh(new TestClock());
+            expectThrows(NotFoundException.class, () -> s.addProduct("P", "NO-MERCHANT", "Item", 100, 1));
+            expectThrows(IllegalArgumentException.class, () -> s.addProduct("P", "M1", "Item", 0, 1));
+            expectThrows(IllegalArgumentException.class, () -> s.addProduct("P", "M1", "Item", 100, -1));
+            expectThrows(IllegalArgumentException.class, () -> s.addCustomer("C", "A", -1));
+            s.addProduct("P", "M1", "Item", 100, 0);
+            eq(0, s.stock("P"), "zero stock is allowed");
+        });
+
+        test("concurrent: many buyers, one unit left, exactly one wins", () -> {
+            for (int round = 0; round < 400; round++) {
+                BnplSystem s = fresh(new TestClock());
+                s.addProduct("LAST", "M1", "Last one", 7000, 1);
+                for (int c = 0; c < 16; c++) s.addCustomer("C" + c, "N", 20000);
+                List<Object> results = parallel(16, i -> s.buy("C" + i, "LAST", 1, "PAY_IN_3"));
+                eq(1, countOk(results), "successful buyers in round " + round);
+                eq(15, countFailed(results, OutOfStockException.class), "losers get OutOfStockException");
+                eq(0, s.stock("LAST"), "stock never negative");
+                long spent = 0;
+                for (int c = 0; c < 16; c++) spent += 20000 - s.availableCredit("C" + c);
+                eq(7000, spent, "only the winner used credit");
+            }
+        });
+
+        test("concurrent: one customer, many threads, credit never exceeds the limit", () -> {
+            for (int round = 0; round < 10; round++) {
+                BnplSystem s = fresh(new TestClock());
+                s.addProduct("P", "M1", "Item", 100, 1000);
+                s.addCustomer("C1", "Asha", 1000);
+                List<Object> results = parallel(40, i -> s.buy("C1", "P", 1, "PAY_IN_3"));
+                eq(10, countOk(results), "orders that fit the limit in round " + round);
+                eq(30, countFailed(results, InsufficientCreditException.class), "the rest are rejected");
+                eq(0, s.availableCredit("C1"), "credit exactly used, never negative");
+                eq(990, s.stock("P"), "stock matches the successful orders");
+                eq(1000, s.totalDue("C1"), "dues match the successful orders");
+            }
+        });
+
+        test("concurrent: the same idempotency key from many threads applies once", () -> {
+            for (int round = 0; round < 10; round++) {
+                BnplSystem s = seeded(new TestClock());
+                OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3");
+                List<Object> results = parallel(12, i -> s.repay("C1", o.id(), 1000, "SAME-KEY"));
+                eq(12, countOk(results), "every duplicate call returns normally");
+                for (Object r : results) check(r.equals(results.get(0)), "all duplicates get an equal receipt");
+                eq(9000, s.totalDue("C1"), "applied exactly once in round " + round);
+                eq(41000, s.availableCredit("C1"), "credit released exactly once");
+            }
+        });
+
+        test("concurrent: racing repayments can never overpay the order", () -> {
+            for (int round = 0; round < 10; round++) {
+                BnplSystem s = seeded(new TestClock());
+                OrderView o = s.buy("C1", "PHONE", 1, "PAY_IN_3");
+                List<Object> results = parallel(30, i -> s.repay("C1", o.id(), 1000, "key-" + i));
+                eq(10, countOk(results), "only ten repayments of 1000 fit in round " + round);
+                eq(20, countFailed(results, InvalidRepaymentException.class), "the rest are rejected as overpayment");
+                eq(0, s.totalDue("C1"), "order fully paid, not beyond");
+                eq(50000, s.availableCredit("C1"), "credit back to the limit, not above");
+            }
+        });
+
+        System.out.println("RESULT passed=" + passed.get() + " total=" + total.get());
+        System.exit(passed.get() == total.get() ? 0 : 1);
+    }
+}
+` }
+  ],
+  run: 'javac -d out *.java && java -cp out Tests',
+  rubric: [
+    { id: 'core', label: 'Core flows work', points: 20, full: "buy, instalment split, repay, totalDue, availableCredit and order queries behave exactly as the brief says, and the provided tests for these flows pass." },
+    { id: 'invariants', label: 'Invariants and edge cases', points: 20, full: "Boundaries are right (credit equal to total, last unit of stock, overdue on the due date), failed purchases change nothing, overpayment and bad input are rejected, and the remainder rule holds for every total." },
+    { id: 'concurrency', label: 'Concurrency safety', points: 20, full: "Credit check, stock reservation and order creation are one atomic step per customer, the idempotency lookup and the application of money are atomic, lock order is consistent, and the concurrent tests pass on every run." },
+    { id: 'extensibility', label: 'Extensibility of plans', points: 15, full: "InstalmentPlan is a real strategy resolved by name from a registry; adding a plan touches no existing class, and buy contains no plan-specific branches." },
+    { id: 'errors', label: 'Error handling', points: 10, full: "Each failure uses the specific exception type, validation happens before any state change, and no failure leaves partial state." },
+    { id: 'quality', label: 'Code quality and naming', points: 8, full: "Small cohesive classes with clear names, money kept in long minor units, immutable value types, no duplicated logic, and locks documented by the invariant they protect." },
+    { id: 'own-tests', label: 'Own tests or demo', points: 4, full: "A runnable main or extra tests that exercise at least one case the provided tests do not, such as your bonus feature." },
+    { id: 'bonus', label: 'Bonus work', points: 3, full: "At least one bonus item is implemented cleanly without weakening the core guarantees." }
+  ],
+  checked: '2026-12-15'
+});
+
+} catch (e) { console.error('[bundle] mc-bnpl.js:', e); } })();
+
+/* content/machine-coding/mc-circuit-breaker.js */
+;(function(){ try {
+SDH.addMachine({
+  "id": "mc-circuit-breaker",
+  "title": "Circuit Breaker Library",
+  "subtitle": "Wrap a flaky dependency: trip after repeated failures, wait out a cool-down on an injected clock, probe with a few trial calls, and stay correct under contention.",
+  "level": 2,
+  "minutes": 90,
+  "topic": "lld-circuit-breaker",
+  "language": "java",
+  "brief": [
+    {
+      "t": "p",
+      "text": "A checkout service calls a card processor over the network. When the processor is down or slow, every request thread piles up behind a timeout, and one sick dependency becomes an outage for the whole service. Your job is the small library that sits around such a call: a **circuit breaker**. After a run of failures it stops sending calls and answers instantly. After a cool-down it lets a few trial calls through to find out whether the dependency has recovered."
+    },
+    {
+      "t": "p",
+      "text": "One breaker object guards one dependency inside one process. Time comes only from the `java.time.Clock` you are given, never from `System.currentTimeMillis` or `Thread.sleep`, so the tests move time with `ManualClock.advance(...)`. The shipped `Api.java` holds the types below; do not change it. You implement `Solution.create(Config, Clock)` and return your own class behind `CircuitBreakerApi`. The tests see nothing but the interface and that factory, so structure your classes as you like."
+    },
+    {
+      "t": "h",
+      "text": "The API (from Api.java)"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Member",
+        "Behaviour"
+      ],
+      "rows": [
+        [
+          "`Config.of(int failureThreshold, Duration openDuration, int trialCalls)`",
+          "Immutable settings with the default classifier (every exception is a FAILURE). `withClassifier(fn)` returns a copy with your own classifier. Invalid values (threshold < 1, trialCalls < 1, non-positive duration) already throw `IllegalArgumentException` in the constructor."
+        ],
+        [
+          "`<T> T call(Supplier<T> action)`",
+          "Runs the action through the breaker and returns its value, or throws `CircuitOpenException` without running it when the call is rejected."
+        ],
+        [
+          "`<T> T callWithFallback(Supplier<T> action, Function<Throwable, T> fallback)`",
+          "Like `call`, but instead of throwing it returns `fallback.apply(cause)` when the call is rejected (cause is the `CircuitOpenException`) or when the action throws (cause is that exception)."
+        ],
+        [
+          "`State state()`",
+          "`CLOSED`, `OPEN` or `HALF_OPEN`, with the cool-down evaluated against the clock at the moment of the call."
+        ],
+        [
+          "`void addListener(BreakerListener l)`",
+          "Registers a listener whose `onTransition(from, to)` is called for every state change."
+        ],
+        [
+          "`Outcome` classifier result",
+          "`SUCCESS`, `FAILURE` or `IGNORE`. `IGNORE` means the exception says nothing about the health of the dependency (for example `BusinessException`: a rejected coupon code)."
+        ]
+      ],
+      "caption": "Types shipped in Api.java. The classifier is applied to every exception thrown by the action."
+    },
+    {
+      "t": "h",
+      "text": "Rules the tests rely on"
+    },
+    {
+      "t": "list",
+      "ordered": true,
+      "items": [
+        "**CLOSED.** Calls run. The breaker counts **consecutive failures**: a FAILURE adds one, a SUCCESS resets the count to zero, an IGNORE changes nothing. When the count reaches `failureThreshold` the breaker moves to OPEN and remembers the time from the clock. The call that caused the trip still throws its own exception.",
+        "**OPEN.** Every call throws `CircuitOpenException` and the action is never run. Once `clock.instant() >= openedAt + openDuration` (equality counts) the breaker is HALF_OPEN. This is evaluated lazily when `state()` or a call arrives, so no background thread is needed. The call that first notices the cool-down is itself admitted as the first trial call.",
+        "**HALF_OPEN.** The period admits at most `trialCalls` calls in total (running or finished). Any further call is rejected with `CircuitOpenException` immediately. When all `trialCalls` trial calls have succeeded the breaker moves to CLOSED with a fresh failure count of zero. **One** failed trial call moves it back to OPEN at once, and the cool-down restarts from that moment.",
+        "**IGNORE in HALF_OPEN** does not count as a success or a failure and does not use up a trial: the slot is given back so another call can be admitted.",
+        "**Stale results are dropped.** A call reports its result to the period it was admitted in. If the breaker has changed state since, the late result changes nothing and publishes nothing. (Example: 64 calls are in flight, the threshold trips, the rest finish failing; there must still be only one CLOSED to OPEN event.)",
+        "**Exceptions.** The exception thrown by the action reaches the caller as the same instance, never wrapped. Exceptions thrown by your breaker itself are only `CircuitOpenException`.",
+        "**Listeners.** `onTransition` is called exactly once per real transition: CLOSED to OPEN, OPEN to HALF_OPEN, HALF_OPEN to CLOSED, HALF_OPEN to OPEN. There is no event when nothing changes. Asking `state()` twice never produces two events.",
+        "**Fallback.** `callWithFallback` records the outcome exactly as `call` does (so failures still count towards the threshold) and only changes what the caller receives.",
+        "**Trip rule used by the tests: consecutive failures.** The failure-rate variant over a sliding window is a bonus; the tests never use it.",
+        "**Concurrency.** However many threads fail at once there is exactly one CLOSED to OPEN transition and one event. HALF_OPEN never admits more than `trialCalls` calls. Do not hold a lock while the protected action runs."
+      ]
+    },
+    {
+      "t": "h",
+      "text": "Worked sample"
+    },
+    {
+      "t": "p",
+      "text": "Config: threshold 3, open duration 30 s, 2 trial calls. `fail()` is an action that throws `IllegalStateException`. The clock starts at 00:00:00."
+    },
+    {
+      "t": "code",
+      "lang": "text",
+      "code": "00:00:00  call(fail) x2                     -> IllegalStateException each time, state CLOSED\n00:00:00  call(() -> \"ok\")                   -> \"ok\"       (success resets the count to 0)\n00:00:01  call(fail) x3                      -> IllegalStateException; third one trips, state OPEN\n                                               listener: CLOSED->OPEN\n00:00:02  call(() -> \"ok\")                   -> CircuitOpenException (action not run)\n00:00:02  callWithFallback(.., t -> \"cached\") -> \"cached\"  (t is the CircuitOpenException)\n00:00:30  state()                            -> OPEN       (29 s after the trip)\n00:00:31  state()                            -> HALF_OPEN  (30 s after the trip)\n                                               listener: OPEN->HALF_OPEN\n00:00:31  call(() -> \"t1\")                   -> \"t1\"       (trial 1 of 2, still HALF_OPEN)\n00:00:31  call(() -> \"t2\")                   -> \"t2\"       (trial 2 of 2) -> CLOSED\n                                               listener: HALF_OPEN->CLOSED\n00:00:40  call(fail) x3                      -> trips again, CLOSED->OPEN\n00:01:10  call(fail)                         -> IllegalStateException; failed trial\n                                               listener: OPEN->HALF_OPEN, then HALF_OPEN->OPEN\n00:01:39  state()                            -> OPEN       (29 s after the failed trial)\n00:01:40  state()                            -> HALF_OPEN"
+    },
+    {
+      "t": "callout",
+      "kind": "note",
+      "title": "What counts as a failure",
+      "text": "The breaker measures the health of the dependency, not whether the caller got what it wanted. A timeout is a FAILURE. A `BusinessException` (the dependency answered correctly, the request was invalid) should be IGNORE through a custom classifier, which is exactly how the tests configure it. IGNORE is not the same as SUCCESS: a stream of ignored errors must not reset a real failure streak."
+    },
+    {
+      "t": "h",
+      "text": "Errors"
+    },
+    {
+      "t": "list",
+      "ordered": false,
+      "items": [
+        "`CircuitOpenException` for every rejected call (OPEN, or HALF_OPEN with all trial slots taken).",
+        "`IllegalArgumentException` for invalid `Config` values (already handled by `Api.java`).",
+        "Everything the action throws goes back to the caller unchanged."
+      ]
+    }
+  ],
+  "requirements": [
+    "Three states, CLOSED, OPEN and HALF_OPEN, with the exact transitions in the rules; `state()` reflects the cool-down without any sleeping.",
+    "Trip on `failureThreshold` **consecutive** failures; a success resets the count; the tripping call still throws its own exception.",
+    "While OPEN, throw `CircuitOpenException` and never invoke the action. The cool-down boundary is inclusive: exactly `openDuration` after the trip is HALF_OPEN.",
+    "HALF_OPEN admits at most `trialCalls` calls; all must succeed to close; a single failure re-opens and restarts the cool-down from that moment.",
+    "A failure classifier decides SUCCESS, FAILURE or IGNORE for each exception; an ignored exception counts as neither and does not consume a trial slot.",
+    "`callWithFallback` supplies a fallback value for rejected and failed calls and passes the cause to the fallback.",
+    "Listeners receive exactly one event per real transition, in order, including under concurrency.",
+    "Thread safe: exactly one transition when many threads fail together; never more than `trialCalls` admissions in HALF_OPEN; late results from an earlier period are discarded.",
+    "All timing goes through the injected `Clock`; your own tests must not sleep either."
+  ],
+  "bonus": [
+    "A second trip rule: failure percentage over the last N calls (count-based window) with a minimum number of calls, behind a strategy interface so the breaker does not know which rule is in use.",
+    "A time-based sliding window (for example failures in the last 10 s) using the injected clock.",
+    "Slow-call classification: measure the duration of each call and treat one over a threshold as a FAILURE.",
+    "A `Bulkhead` that caps concurrent calls with a semaphore and a registry that creates one breaker plus one bulkhead per dependency name, lazily and atomically. Bulkhead rejections must not count as dependency failures.",
+    "Listener safety: a listener that throws must not break the call path or stop other listeners; add a metrics listener with counters.",
+    "Exponential cool-down for a dependency that keeps re-opening, or a manual force-open for operators."
+  ],
+  "rules": [
+    "In memory only. Java 17 and the standard library only: no frameworks, no libraries, no database.",
+    "Do not edit `Api.java` or `Tests.java`. Implement `Solution.create`; add as many classes as you want.",
+    "Compile and run with the command shown: `javac -d out *.java && java -cp out Tests`. Every test must print PASS before you score yourself.",
+    "No `Thread.sleep` and no wall-clock reads in your code or your own tests; use the clock you are given.",
+    "Keep the code readable: small classes, clear names, a comment only where the reason is not obvious.",
+    "Write at least a few tests or a `main` demo of your own for the parts the shipped tests do not cover (bonus features, listener failures).",
+    "Time box: 90 minutes. Get the single-threaded flow green first, then make it thread safe, then spend leftover time on a bonus item."
+  ],
+  "pitfalls": [
+    "Keeping state as an enum plus loose counters that are reset on every transition: a late call from the previous period then corrupts the new one. Give each period its own data, or make the transition and the counter reset one atomic step.",
+    "Letting every failing thread run 'if count reached threshold then set OPEN': with 64 racing threads this publishes many OPEN events and overwrites the open timestamp. Exactly one thread must win the transition.",
+    "Checking the HALF_OPEN permit count with a plain read and then decrementing: two threads see the same value and the dependency gets more than K trial calls.",
+    "Holding a lock (or `synchronized`) around `action.get()`: the breaker serialises every call to the dependency, which is the opposite of its purpose, and slow calls block everyone.",
+    "Treating IGNORE like a success (it resets the failure streak) or like a failure (user mistakes open the circuit), or forgetting to give the trial slot back when a HALF_OPEN call is ignored, which leaves the breaker stuck.",
+    "Off-by-one on the cool-down: using `>` instead of `>=`, or measuring from the first rejected call instead of from the moment of the trip or of the failed trial.",
+    "Wrapping the action's exception in your own type, or swallowing it in `callWithFallback` without recording the failure.",
+    "Reading the time with `System.currentTimeMillis()` or sleeping in your own tests, which makes the cool-down untestable and flaky.",
+    "Calling listeners while holding an internal lock: a slow or re-entrant listener then deadlocks or stalls the call path."
+  ],
+  "files": [
+    {
+      "name": "Api.java",
+      "role": "starter",
+      "note": "Interfaces, enums, Config, exceptions and ManualClock. Compiles as given; do not edit.",
+      "code": `import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/** The three states of a breaker. */
+enum State { CLOSED, OPEN, HALF_OPEN }
+
+/** How one finished call is judged. IGNORE means "neither a success nor a failure". */
+enum Outcome { SUCCESS, FAILURE, IGNORE }
+
+/** Thrown by call(...) when the breaker rejects a call without running it. */
+class CircuitOpenException extends RuntimeException {
+    public CircuitOpenException(String message) { super(message); }
+}
+
+/** A business error used by the tests: the dependency answered correctly, the request was just not acceptable. */
+class BusinessException extends RuntimeException {
+    public BusinessException(String message) { super(message); }
+}
+
+/** Receives every state change of one breaker. */
+interface BreakerListener {
+    void onTransition(State from, State to);
+}
+
+/** Immutable breaker settings. The constructor rejects invalid values with IllegalArgumentException. */
+record Config(int failureThreshold, Duration openDuration, int trialCalls, Function<Throwable, Outcome> classifier) {
+    Config {
+        if (failureThreshold < 1) throw new IllegalArgumentException("failureThreshold must be >= 1");
+        if (openDuration == null || openDuration.isZero() || openDuration.isNegative())
+            throw new IllegalArgumentException("openDuration must be positive");
+        if (trialCalls < 1) throw new IllegalArgumentException("trialCalls must be >= 1");
+        Objects.requireNonNull(classifier, "classifier");
+    }
+
+    /** Default classifier: every exception thrown by the action is a FAILURE. */
+    static Config of(int failureThreshold, Duration openDuration, int trialCalls) {
+        return new Config(failureThreshold, openDuration, trialCalls, t -> Outcome.FAILURE);
+    }
+
+    Config withClassifier(Function<Throwable, Outcome> classifier) {
+        return new Config(failureThreshold, openDuration, trialCalls, classifier);
+    }
+}
+
+/** The one type the tests talk to. Your implementation class can be named and structured however you like. */
+interface CircuitBreakerApi {
+    /** Runs the action through the breaker. See the brief for the exact rules. */
+    <T> T call(Supplier<T> action);
+
+    /** Like call, but returns fallback.apply(cause) instead of throwing when the call is rejected or the action throws. */
+    <T> T callWithFallback(Supplier<T> action, Function<Throwable, T> fallback);
+
+    /** The current state, with the cool-down evaluated against the clock at the moment of the call. */
+    State state();
+
+    /** Registers a listener for state changes. Listeners may be added at any time. */
+    void addListener(BreakerListener listener);
+}
+
+/** A clock that only moves when a test says so. Safe to share between threads. */
+final class ManualClock extends Clock {
+    private final AtomicLong nanos;
+    private final Instant start;
+
+    ManualClock() { this(Instant.parse("2026-01-01T00:00:00Z")); }
+    ManualClock(Instant start) { this.start = start; this.nanos = new AtomicLong(); }
+
+    void advance(Duration d) { nanos.addAndGet(d.toNanos()); }
+
+    @Override public Instant instant() { return start.plusNanos(nanos.get()); }
+    @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+    @Override public Clock withZone(ZoneId zone) { return this; }
+}
+`
+    },
+    {
+      "name": "Solution.java",
+      "role": "starter",
+      "note": "Your work starts here: implement the factory (and any classes you need).",
+      "code": `import java.time.Clock;
+
+/**
+ * The tests create your breaker only through this factory.
+ * Put your implementation in this file or in new files next to it; the tests never see your class names.
+ */
+class Solution {
+    static CircuitBreakerApi create(Config config, Clock clock) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+}
+`
+    },
+    {
+      "name": "Tests.java",
+      "role": "tests",
+      "note": "Self-checking tests, including four concurrency cases. Never edit it.",
+      "code": `import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/** Self-checking tests. Do not edit. Run: javac -d out *.java && java -cp out Tests */
+public class Tests {
+    static int total, passed;
+    static boolean finished;
+
+    // ---------- tiny harness ----------
+    static void test(String name, Runnable body) {
+        synchronized (Tests.class) { total++; }
+        try {
+            body.run();
+            synchronized (Tests.class) { passed++; }
+            System.out.println("PASS " + name);
+        } catch (Throwable t) {
+            System.out.println("FAIL " + name + ": " + t);
+        }
+    }
+
+    static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    static <E extends Throwable> E expectThrows(Class<E> type, Runnable body) {
+        try {
+            body.run();
+        } catch (Throwable t) {
+            if (type.isInstance(t)) return type.cast(t);
+            throw new AssertionError("expected " + type.getSimpleName() + " but got " + t, t);
+        }
+        throw new AssertionError("expected " + type.getSimpleName() + " but nothing was thrown");
+    }
+
+    static synchronized void finish() {
+        if (finished) return;
+        finished = true;
+        System.out.println("RESULT passed=" + passed + " total=" + total);
+        System.out.flush();
+        System.exit(passed == total ? 0 : 1);
+    }
+
+    // ---------- helpers ----------
+    static final Duration COOL = Duration.ofSeconds(30);
+    static final Duration MS = Duration.ofMillis(1);
+
+    static Config cfg(int threshold, int trials) { return Config.of(threshold, COOL, trials); }
+
+    static CircuitBreakerApi breaker(Config c, ManualClock clock) { return Solution.create(c, clock); }
+
+    static List<String> record(CircuitBreakerApi cb) {
+        List<String> events = new CopyOnWriteArrayList<>();
+        cb.addListener((from, to) -> events.add(from + "->" + to));
+        return events;
+    }
+
+    static String ok(CircuitBreakerApi cb) { return cb.call(() -> "ok"); }
+
+    static void fail(CircuitBreakerApi cb) {
+        expectThrows(IllegalStateException.class, () -> cb.call(() -> { throw new IllegalStateException("down"); }));
+    }
+
+    static void failTimes(CircuitBreakerApi cb, int n) { for (int i = 0; i < n; i++) fail(cb); }
+
+    static void trip(CircuitBreakerApi cb, int threshold) {
+        failTimes(cb, threshold);
+        check(cb.state() == State.OPEN, "setup: breaker should be OPEN after " + threshold + " failures");
+    }
+
+    static <T> T get(Future<T> f) {
+        try { return f.get(10, TimeUnit.SECONDS); }
+        catch (TimeoutException e) { throw new AssertionError("a worker did not finish within 10 s (deadlock or lost wake-up?)"); }
+        catch (Exception e) { throw new AssertionError("worker failed: " + e); }
+    }
+
+    static void await(CountDownLatch latch, String what) {
+        try {
+            if (!latch.await(10, TimeUnit.SECONDS)) throw new AssertionError("timed out waiting for: " + what);
+        } catch (InterruptedException e) { throw new AssertionError("interrupted"); }
+    }
+
+    static void awaitQuietly(CountDownLatch latch) {
+        try { latch.await(10, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+    }
+
+    static ExecutorService pool(int n) {
+        return Executors.newFixedThreadPool(n, r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
+    }
+
+    // ---------- main ----------
+    public static void main(String[] args) {
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            System.out.println("FAIL watchdog: the tests did not finish within 90 s (deadlock or endless loop)");
+            synchronized (Tests.class) { if (total == passed) total++; }
+            finish();
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        // ----- basic flow -----
+        test("new breaker starts CLOSED", () -> {
+            check(breaker(cfg(3, 1), new ManualClock()).state() == State.CLOSED, "initial state");
+        });
+
+        test("CLOSED passes the action's value through", () -> {
+            CircuitBreakerApi cb = breaker(cfg(3, 1), new ManualClock());
+            check("hello".equals(cb.call(() -> "hello")), "value returned");
+            check(Integer.valueOf(42).equals(cb.call(() -> 42)), "generic value returned");
+            check(cb.state() == State.CLOSED, "still CLOSED");
+        });
+
+        test("an exception from the action reaches the caller unchanged", () -> {
+            CircuitBreakerApi cb = breaker(cfg(3, 1), new ManualClock());
+            IllegalStateException boom = new IllegalStateException("boom");
+            IllegalStateException got = expectThrows(IllegalStateException.class, () -> cb.call(() -> { throw boom; }));
+            check(got == boom, "the same exception instance must be rethrown, not wrapped");
+        });
+
+        test("failures below the threshold keep the breaker CLOSED", () -> {
+            CircuitBreakerApi cb = breaker(cfg(3, 1), new ManualClock());
+            failTimes(cb, 2);
+            check(cb.state() == State.CLOSED, "2 of 3 failures");
+            check("ok".equals(ok(cb)), "calls still run");
+        });
+
+        test("a success resets the consecutive-failure count", () -> {
+            CircuitBreakerApi cb = breaker(cfg(3, 1), new ManualClock());
+            failTimes(cb, 2);
+            ok(cb);
+            failTimes(cb, 2);
+            check(cb.state() == State.CLOSED, "fail, fail, success, fail, fail must not open with threshold 3");
+            fail(cb);
+            check(cb.state() == State.OPEN, "third failure in a row opens");
+        });
+
+        test("N consecutive failures open the breaker and calls are rejected without running", () -> {
+            CircuitBreakerApi cb = breaker(cfg(3, 1), new ManualClock());
+            trip(cb, 3);
+            AtomicInteger runs = new AtomicInteger();
+            expectThrows(CircuitOpenException.class, () -> cb.call(() -> { runs.incrementAndGet(); return "x"; }));
+            expectThrows(CircuitOpenException.class, () -> cb.call(() -> { runs.incrementAndGet(); return "x"; }));
+            check(runs.get() == 0, "the action must not run while OPEN, ran " + runs.get() + " times");
+        });
+
+        test("cool-down boundary: still OPEN 1 ms early, HALF_OPEN exactly at the cool-down", () -> {
+            ManualClock clock = new ManualClock();
+            CircuitBreakerApi cb = breaker(cfg(2, 1), clock);
+            trip(cb, 2);
+            clock.advance(COOL.minus(MS));
+            check(cb.state() == State.OPEN, "1 ms before the cool-down ends");
+            expectThrows(CircuitOpenException.class, () -> ok(cb));
+            clock.advance(MS);
+            check(cb.state() == State.HALF_OPEN, "exactly at the cool-down");
+        });
+
+        test("HALF_OPEN closes only after all K trial calls succeed", () -> {
+            ManualClock clock = new ManualClock();
+            CircuitBreakerApi cb = breaker(cfg(2, 3), clock);
+            trip(cb, 2);
+            clock.advance(COOL);
+            ok(cb);
+            check(cb.state() == State.HALF_OPEN, "1 of 3 trial successes");
+            ok(cb);
+            check(cb.state() == State.HALF_OPEN, "2 of 3 trial successes");
+            ok(cb);
+            check(cb.state() == State.CLOSED, "3 of 3 trial successes close the breaker");
+            check("ok".equals(ok(cb)), "calls flow again");
+        });
+
+        test("one failed trial call re-opens at once", () -> {
+            ManualClock clock = new ManualClock();
+            CircuitBreakerApi cb = breaker(cfg(2, 3), clock);
+            trip(cb, 2);
+            clock.advance(COOL);
+            ok(cb);
+            fail(cb);
+            check(cb.state() == State.OPEN, "a failure in HALF_OPEN re-opens even after earlier trial successes");
+            expectThrows(CircuitOpenException.class, () -> ok(cb));
+        });
+
+        test("the cool-down restarts from the moment of re-opening", () -> {
+            ManualClock clock = new ManualClock();
+            CircuitBreakerApi cb = breaker(cfg(2, 1), clock);
+            trip(cb, 2);
+            clock.advance(COOL);
+            clock.advance(Duration.ofSeconds(5));          // the trial call happens 5 s after the cool-down ended
+            fail(cb);
+            check(cb.state() == State.OPEN, "re-opened");
+            clock.advance(COOL.minus(MS));
+            check(cb.state() == State.OPEN, "a full new cool-down is required, counted from the failed trial");
+            clock.advance(MS);
+            check(cb.state() == State.HALF_OPEN, "HALF_OPEN after the new cool-down");
+        });
+
+        test("after closing again, the failure count starts from zero", () -> {
+            ManualClock clock = new ManualClock();
+            CircuitBreakerApi cb = breaker(cfg(3, 1), clock);
+            trip(cb, 3);
+            clock.advance(COOL);
+            ok(cb);
+            check(cb.state() == State.CLOSED, "closed");
+            failTimes(cb, 2);
+            check(cb.state() == State.CLOSED, "2 new failures must not open (threshold 3)");
+        });
+
+        test("ignored exceptions are neither failures nor successes", () -> {
+            Config c = cfg(2, 1).withClassifier(t -> t instanceof BusinessException ? Outcome.IGNORE : Outcome.FAILURE);
+            CircuitBreakerApi cb = breaker(c, new ManualClock());
+            for (int i = 0; i < 5; i++) {
+                BusinessException e = expectThrows(BusinessException.class, () -> cb.call(() -> { throw new BusinessException("bad coupon"); }));
+                check("bad coupon".equals(e.getMessage()), "exception still reaches the caller");
+            }
+            check(cb.state() == State.CLOSED, "five business errors must not open the breaker");
+            fail(cb);
+            expectThrows(BusinessException.class, () -> cb.call(() -> { throw new BusinessException("again"); }));
+            check(cb.state() == State.CLOSED, "an ignored call between failures neither opens nor resets the streak");
+            fail(cb);
+            check(cb.state() == State.OPEN, "fail, ignored, fail = 2 consecutive failures, so OPEN");
+        });
+
+        test("an ignored trial call does not use up a trial slot", () -> {
+            Config c = cfg(1, 1).withClassifier(t -> t instanceof BusinessException ? Outcome.IGNORE : Outcome.FAILURE);
+            ManualClock clock = new ManualClock();
+            CircuitBreakerApi cb = breaker(c, clock);
+            trip(cb, 1);
+            clock.advance(COOL);
+            expectThrows(BusinessException.class, () -> cb.call(() -> { throw new BusinessException("nope"); }));
+            check(cb.state() == State.HALF_OPEN, "an ignored trial settles nothing");
+            check("ok".equals(ok(cb)), "the trial slot was given back, so another call is admitted");
+            check(cb.state() == State.CLOSED, "that successful trial closes the breaker");
+        });
+
+        test("fallback: used for rejected calls and failed calls, not for successes", () -> {
+            CircuitBreakerApi cb = breaker(cfg(2, 1), new ManualClock());
+            check("live".equals(cb.callWithFallback(() -> "live", t -> "cached")), "success keeps the real value");
+            AtomicInteger seen = new AtomicInteger();
+            Function<Throwable, String> fb = t -> { seen.incrementAndGet(); return "cached"; };
+            Supplier<String> bad = () -> { throw new IllegalStateException("down"); };
+            check("cached".equals(cb.callWithFallback(bad, fb)), "failed call returns the fallback");
+            check("cached".equals(cb.callWithFallback(bad, fb)), "second failure returns the fallback");
+            check(cb.state() == State.OPEN, "failures through callWithFallback still count");
+            Throwable[] cause = new Throwable[1];
+            check("cached".equals(cb.callWithFallback(() -> "live", t -> { cause[0] = t; return "cached"; })), "rejected call returns the fallback");
+            check(cause[0] instanceof CircuitOpenException, "the fallback receives the CircuitOpenException, got " + cause[0]);
+            check(seen.get() == 2, "fallback ran once per failed call");
+        });
+
+        test("listener sees every transition exactly once, in order", () -> {
+            ManualClock clock = new ManualClock();
+            CircuitBreakerApi cb = breaker(cfg(2, 1), clock);
+            List<String> events = record(cb);
+            trip(cb, 2);
+            expectThrows(CircuitOpenException.class, () -> ok(cb));
+            check(events.equals(List.of("CLOSED->OPEN")), "after trip: " + events);
+            clock.advance(COOL);
+            check(cb.state() == State.HALF_OPEN, "half open");
+            check(cb.state() == State.HALF_OPEN, "asking twice changes nothing");
+            fail(cb);
+            clock.advance(COOL);
+            check(cb.state() == State.HALF_OPEN, "half open again");
+            ok(cb);
+            check(events.equals(List.of("CLOSED->OPEN", "OPEN->HALF_OPEN", "HALF_OPEN->OPEN", "OPEN->HALF_OPEN", "HALF_OPEN->CLOSED")),
+                    "full history: " + events);
+        });
+
+        test("Config rejects invalid values with IllegalArgumentException", () -> {
+            expectThrows(IllegalArgumentException.class, () -> Config.of(0, COOL, 1));
+            expectThrows(IllegalArgumentException.class, () -> Config.of(3, COOL, 0));
+            expectThrows(IllegalArgumentException.class, () -> Config.of(3, Duration.ZERO, 1));
+        });
+
+        test("two breakers do not share any state", () -> {
+            ManualClock clock = new ManualClock();
+            CircuitBreakerApi a = breaker(cfg(1, 1), clock), b = breaker(cfg(1, 1), clock);
+            trip(a, 1);
+            check(b.state() == State.CLOSED, "breaker b must be unaffected by breaker a");
+            check("ok".equals(ok(b)), "b still works");
+        });
+
+        // ----- concurrency -----
+        test("CONCURRENT: many threads failing at once cause exactly one OPEN transition", () -> {
+            for (int rep = 0; rep < 20; rep++) {
+                CircuitBreakerApi cb = breaker(cfg(5, 1), new ManualClock());
+                List<String> events = record(cb);
+                int n = 64;
+                ExecutorService ex = pool(n);
+                try {
+                    CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+                    List<Future<String>> fs = new ArrayList<>();
+                    for (int i = 0; i < n; i++) fs.add(ex.submit(() -> {
+                        ready.countDown();
+                        go.await();
+                        try {
+                            cb.call(() -> { throw new IllegalStateException("down"); });
+                            return "returned";
+                        } catch (CircuitOpenException e) { return "rejected";
+                        } catch (IllegalStateException e) { return "failed"; }
+                    }));
+                    await(ready, "workers ready");
+                    go.countDown();
+                    int failed = 0;
+                    for (Future<String> f : fs) {
+                        String r = get(f);
+                        check(!r.equals("returned"), "a call that always throws must never return normally");
+                        if (r.equals("failed")) failed++;
+                    }
+                    check(failed >= 5, "at least 5 calls must run before the breaker opens, saw " + failed);
+                    check(cb.state() == State.OPEN, "state after the burst: " + cb.state());
+                    check(events.equals(List.of("CLOSED->OPEN")), "round " + rep + ": expected exactly one CLOSED->OPEN event, got " + events);
+                } finally { ex.shutdownNow(); }
+            }
+        });
+
+        test("CONCURRENT: HALF_OPEN admits exactly K trial calls under contention", () -> {
+            for (int rep = 0; rep < 10; rep++) {
+                ManualClock clock = new ManualClock();
+                CircuitBreakerApi cb = breaker(cfg(1, 3), clock);
+                List<String> events = record(cb);
+                trip(cb, 1);
+                clock.advance(COOL);
+                int n = 20;
+                ExecutorService ex = pool(n);
+                try {
+                    AtomicInteger entered = new AtomicInteger();
+                    CountDownLatch enteredLatch = new CountDownLatch(3), rejected = new CountDownLatch(n - 3);
+                    CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1), release = new CountDownLatch(1);
+                    List<Future<String>> fs = new ArrayList<>();
+                    for (int i = 0; i < n; i++) fs.add(ex.submit(() -> {
+                        ready.countDown();
+                        go.await();
+                        try {
+                            return cb.call(() -> {
+                                entered.incrementAndGet();
+                                enteredLatch.countDown();
+                                awaitQuietly(release);
+                                return "trial";
+                            });
+                        } catch (CircuitOpenException e) { rejected.countDown(); return "rejected"; }
+                    }));
+                    await(ready, "workers ready");
+                    go.countDown();
+                    await(rejected, "the other " + (n - 3) + " callers to be rejected (the breaker admits too many trial calls or rejects too many)");
+                    await(enteredLatch, "3 trial calls to be running");
+                    check(entered.get() == 3, "exactly 3 trial calls must be admitted, got " + entered.get());
+                    release.countDown();
+                    int trials = 0;
+                    for (Future<String> f : fs) if ("trial".equals(get(f))) trials++;
+                    check(trials == 3, "3 callers get a result, got " + trials);
+                    check(cb.state() == State.CLOSED, "3 successful trials close the breaker, state " + cb.state());
+                    check(events.equals(List.of("CLOSED->OPEN", "OPEN->HALF_OPEN", "HALF_OPEN->CLOSED")), "events: " + events);
+                } finally { ex.shutdownNow(); }
+            }
+        });
+
+        test("CONCURRENT: trial calls failing together re-open exactly once", () -> {
+            for (int rep = 0; rep < 10; rep++) {
+                ManualClock clock = new ManualClock();
+                CircuitBreakerApi cb = breaker(cfg(1, 4), clock);
+                List<String> events = record(cb);
+                trip(cb, 1);
+                clock.advance(COOL);
+                ExecutorService ex = pool(4);
+                try {
+                    CountDownLatch allInside = new CountDownLatch(4);
+                    List<Future<String>> fs = new ArrayList<>();
+                    for (int i = 0; i < 4; i++) fs.add(ex.submit(() -> {
+                        try {
+                            cb.call(() -> {
+                                allInside.countDown();
+                                awaitQuietly(allInside);
+                                throw new IllegalStateException("still down");
+                            });
+                            return "returned";
+                        } catch (IllegalStateException e) { return "failed"; }
+                    }));
+                    for (Future<String> f : fs) check("failed".equals(get(f)), "every trial call fails with the action's exception");
+                    check(cb.state() == State.OPEN, "state " + cb.state());
+                    check(events.equals(List.of("CLOSED->OPEN", "OPEN->HALF_OPEN", "HALF_OPEN->OPEN")),
+                            "four late failures from the same period must produce one HALF_OPEN->OPEN event, got " + events);
+                } finally { ex.shutdownNow(); }
+            }
+        });
+
+        test("CONCURRENT: the cool-down expiring under many readers gives one OPEN->HALF_OPEN event", () -> {
+            for (int rep = 0; rep < 20; rep++) {
+                ManualClock clock = new ManualClock();
+                CircuitBreakerApi cb = breaker(cfg(1, 1), clock);
+                List<String> events = record(cb);
+                trip(cb, 1);
+                clock.advance(COOL);
+                int n = 32;
+                ExecutorService ex = pool(n);
+                try {
+                    CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+                    List<Future<State>> fs = new ArrayList<>();
+                    for (int i = 0; i < n; i++) fs.add(ex.submit(() -> { ready.countDown(); go.await(); return cb.state(); }));
+                    await(ready, "workers ready");
+                    go.countDown();
+                    for (Future<State> f : fs) check(get(f) == State.HALF_OPEN, "every reader must see HALF_OPEN");
+                    check(events.equals(List.of("CLOSED->OPEN", "OPEN->HALF_OPEN")), "events: " + events);
+                } finally { ex.shutdownNow(); }
+            }
+        });
+
+        finish();
+    }
+}
+`
+    }
+  ],
+  "run": "javac -d out *.java && java -cp out Tests",
+  "rubric": [
+    {
+      "id": "core",
+      "label": "Core state machine works",
+      "points": 25,
+      "full": "All CLOSED, OPEN and HALF_OPEN rules pass: consecutive-failure trip, success reset, inclusive cool-down boundary, K trial calls to close, one failed trial re-opens with a restarted cool-down, the fallback receives the cause."
+    },
+    {
+      "id": "invariants",
+      "label": "Invariants and edge cases",
+      "points": 15,
+      "full": "Stale results from an earlier period are dropped, ignored exceptions never move a counter or hold a trial slot, the same exception instance is rethrown, listener events are exactly one per real transition and in order."
+    },
+    {
+      "id": "concurrency",
+      "label": "Concurrency safety",
+      "points": 20,
+      "full": "All four concurrency tests pass on repeated runs. You can explain the single atomic switch (CAS or equivalent), why only one thread publishes, how HALF_OPEN admission is bounded, and that no lock is held while the action runs."
+    },
+    {
+      "id": "extensibility",
+      "label": "Extensibility of the trip rule",
+      "points": 10,
+      "full": "The trip rule (and the failure classifier) can be swapped without editing the breaker core; adding a failure-rate or time-window rule touches one new class plus the wiring."
+    },
+    {
+      "id": "errors",
+      "label": "Error handling and config",
+      "points": 8,
+      "full": "CircuitOpenException for every rejection, user exceptions unwrapped, a failing listener or fallback cannot corrupt breaker state, invalid input is rejected early."
+    },
+    {
+      "id": "quality",
+      "label": "Code quality and naming",
+      "points": 10,
+      "full": "Small classes with one reason to change, states modelled explicitly instead of flag soup, no dead code, names that read like the domain, no public mutable state."
+    },
+    {
+      "id": "tests",
+      "label": "Own tests or demo",
+      "points": 7,
+      "full": "You wrote extra tests or a demo that cover something the shipped tests do not (a bonus feature, a failing listener, a second dependency), using the injected clock and latches, not sleeps."
+    },
+    {
+      "id": "bonus",
+      "label": "Bonus work",
+      "points": 5,
+      "full": "At least one bonus item (failure-rate window, time window, slow-call classification, bulkhead plus registry) is implemented cleanly and tested without changing existing classes beyond wiring."
+    }
+  ],
+  "checked": "2026-12-15"
+});
+
+} catch (e) { console.error('[bundle] mc-circuit-breaker.js:', e); } })();
+
+/* content/machine-coding/mc-file-system.js */
+;(function(){ try {
+SDH.addMachine({
+  id: "mc-file-system",
+  title: "In-memory file system with search",
+  subtitle: "Folders and files behind a shell-like API, typed errors, and search built from composable AND, OR and NOT filters.",
+  level: 2,
+  minutes: 90,
+  topic: "lld-file-system",
+  language: "java",
+  brief: [
+    {
+      t: "p",
+      text: "You are building the storage layer of a small in-memory shell. It keeps folders and files in a tree, supports the usual commands (`mkdir`, `cd`, `pwd`, `ls`, create, read, write, delete) with absolute and relative paths, and finds nodes with a search that can combine name, extension, size and modified-time conditions. Nothing touches a disk."
+    },
+    {
+      t: "p",
+      text: "`Api.java` already holds every type the tests use: the interface `FileSystemApi`, the record `NodeInfo`, the functional interface `Filter`, the builder interface `Filters`, and the exceptions. You write the classes behind them and return them from the two factories in `Solution.java`. How you structure your own classes is up to you; the tests only call the interfaces and the factories."
+    },
+    { t: "h", text: "The model" },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "One `FileSystemApi` instance is one file system with **one working directory**. It starts with only the root folder `/`, and the working directory starts at `/`.",
+        "A node is a file or a folder. A file holds text; its **size is the number of characters** in it. A folder has size 0. Every node has a name, and a modified time taken from `clock.instant()` of the clock given to `Solution.create`.",
+        "`NodeInfo(path, name, directory, size, modified)` is the read-only view of a node that `stat` returns and that every `Filter` receives. `path` is absolute (`/` for the root), `name` is the last component (empty for the root).",
+        "The working directory is remembered as a **path**, not as a pointer to a node. If that folder is deleted, relative paths fail with `NotFoundException` until the caller does `cd` to an absolute path that exists."
+      ]
+    },
+    { t: "h", text: "Operations (exact signatures from Api.java)" },
+    {
+      t: "table",
+      head: ["Method", "Behaviour"],
+      rows: [
+        [
+          "`void mkdir(String path, boolean parents)`",
+          "Creates a folder. With `parents = false` every folder on the way must already exist and the target must not exist. With `parents = true` missing folders on the way are created, and a target that is already a **folder** (including `/`) is not an error."
+        ],
+        [
+          "`void cd(String path)`",
+          "Changes the working directory. The target must be a folder. On any failure the working directory is unchanged."
+        ],
+        [
+          "`String pwd()`",
+          "Absolute, normalised working directory: `/` or `/a/b`, never a trailing slash."
+        ],
+        [
+          "`List<String> ls(String path)`",
+          "For a folder: its children sorted by `String.compareTo` on the **name**, each folder written with a trailing `/` (`a/`, `a.txt`). For a file: a list holding only its name."
+        ],
+        [
+          "`void createFile(String path)`",
+          "Creates an empty file. The parent must be an existing folder; the name must be free."
+        ],
+        [
+          "`void write(String path, String content)`",
+          "Replaces the whole content of an existing file (it does not append and does not create)."
+        ],
+        ["`String read(String path)`", "Returns the content of a file."],
+        [
+          "`void delete(String path, boolean recursive)`",
+          "Removes a file, an empty folder, or (with `recursive = true`) a folder and everything under it. `recursive` makes no difference for a file. Deleting `/` throws `IllegalArgumentException`."
+        ],
+        ["`NodeInfo stat(String path)`", "Describes one node."],
+        [
+          "`List<String> find(String start, Filter filter)`",
+          "Walks `start` and everything under it and returns the **absolute paths** of the nodes the filter accepts."
+        ]
+      ],
+      caption: "Every method accepts absolute and relative paths."
+    },
+    { t: "h", text: "Path rules" },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "A path starting with `/` is absolute; any other path is resolved against the working directory.",
+        "Components are separated by `/`. Empty components (from `//` or a trailing slash) and `.` are skipped. `..` removes the previous component; **`..` at the root stays at the root** (`/../..` is `/`).",
+        "Resolution is purely textual and happens before any lookup: `/a/b/../c` means `/a/c`. There are no links.",
+        "Walking a path from the root, the first component that is missing gives `NotFoundException`; the first component that is a **file** where a folder is needed gives `NotADirectoryException`."
+      ]
+    },
+    { t: "h", text: "Errors" },
+    {
+      t: "table",
+      head: ["Exception", "When"],
+      rows: [
+        [
+          "`NotFoundException`",
+          "A path, or a folder on the way to it, does not exist. Includes `mkdir` without `parents` when a parent is missing, and `createFile` when the parent folder is missing."
+        ],
+        [
+          "`AlreadyExistsException`",
+          "`mkdir` or `createFile` on a path where a file or folder already exists. Also `mkdir(path, true)` when the target is an existing **file**."
+        ],
+        [
+          "`NotADirectoryException`",
+          "`cd` or `ls` through a file, or a file in the middle of any path (for example `createFile(\"/f.txt/x\")` or `mkdir(\"/f.txt/sub\", true)` when `/f.txt` is a file)."
+        ],
+        ["`IsADirectoryException`", "`read` or `write` on a folder."],
+        [
+          "`NotEmptyException`",
+          "`delete` of a folder that has children when `recursive` is false."
+        ],
+        ["`IllegalArgumentException`", "`delete(\"/\", ...)`."]
+      ],
+      caption: "All five typed errors extend FsException. A call that fails changes nothing."
+    },
+    { t: "h", text: "Modified time" },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "A new file or folder gets `modified = clock.instant()`. `write` sets the file's `modified` to now.",
+        "A folder's `modified` changes when a **direct child is added or removed** (`mkdir`, `createFile`, `delete`). Writing to a file, or changes deeper in the tree, do not change the parent folder's `modified`."
+      ]
+    },
+    { t: "h", text: "Search" },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "`find` considers `start` itself and every node under it, files and folders. A file `start` is a tree of one node. A missing `start` gives `NotFoundException`.",
+        "Results are the nodes' absolute paths, **sorted ascending with `String.compareTo` on the whole path string**. This is not the same as a depth-first order: `/a`, `/a-1`, `/a.txt`, `/a/b` is the sorted order because `-` and `.` sort before `/`.",
+        "`Filters` builds the leaf filters. `nameLike(glob)` tests the node's **name**, files and folders alike: `*` matches any run of characters including none, every other character is literal (`.`, `(`, `[`, `+`, `?` are plain characters), the whole name must match, and matching is case-sensitive.",
+        "`extension(ext)`: files only, name ends with `\".\" + ext`, case-sensitive, `ext` given without the dot. `sizeBetween(min, max)`: files only, both ends inclusive. `modifiedAfter(t)`: files and folders, strictly after `t`.",
+        "`and`, `or` and `not` combine filters. `not(f)` is true exactly where `f` is false, folders and the start node included. Filters are immutable and may be reused for many searches.",
+        "`Filter` is a functional interface over `NodeInfo`, so a caller can write their own (`n -> n.name().length() == 5`) and pass it to `find` or to `and`, `or`, `not`. Your search must accept any filter, not only the ones you built."
+      ]
+    },
+    { t: "h", text: "Worked session" },
+    {
+      t: "code",
+      lang: "text",
+      caption: "Starts empty. fs = Solution.create(clock), f = Solution.filters(). Sizes are characters.",
+      code: `fs.mkdir("/home/asha/docs", true)
+fs.cd("/home/asha")
+fs.pwd()                                  -> "/home/asha"
+fs.createFile("notes.txt")
+fs.write("notes.txt", "buy milk")         // size 8
+fs.createFile("docs/report.pdf")
+fs.write("docs/report.pdf", <5000 chars>) // size 5000
+fs.ls(".")                                -> ["docs/", "notes.txt"]
+fs.cd("docs/../docs/./..")
+fs.pwd()                                  -> "/home/asha"
+fs.cd("/../..")
+fs.pwd()                                  -> "/"
+
+fs.mkdir("/home/asha/docs", false)        -> AlreadyExistsException
+fs.mkdir("/tmp/x", false)                 -> NotFoundException
+fs.read("/home/asha/docs")                -> IsADirectoryException
+fs.cd("/home/asha/notes.txt")             -> NotADirectoryException
+fs.delete("/home/asha/docs", false)       -> NotEmptyException
+
+fs.find("/", f.nameLike("*.txt"))                          -> ["/home/asha/notes.txt"]
+fs.find("/", f.sizeBetween(100, 10000))                    -> ["/home/asha/docs/report.pdf"]
+fs.find("/", f.or(f.extension("pdf"), f.nameLike("n*")))   -> ["/home/asha/docs/report.pdf", "/home/asha/notes.txt"]
+fs.find("/home", f.not(f.extension("pdf")))
+    -> ["/home", "/home/asha", "/home/asha/docs", "/home/asha/notes.txt"]   // folders and the start node are not pdf files`
+    },
+    {
+      t: "callout",
+      kind: "note",
+      title: "Time box",
+      text: "Aim for a working core in the first 45 minutes: tree, path resolution, the commands and the errors. Then search and filters, then thread safety. Run the tests early and often; they print one line per case."
+    }
+  ],
+  requirements: [
+    "Implement every method of `FileSystemApi` with the path rules, results and exact exception types in the brief; a failed call leaves the tree and the working directory unchanged.",
+    "Resolve all paths through one shared routine that handles absolute versus relative, empty components, `.`, `..`, and `..` at the root.",
+    "`mkdir` supports the `parents` flag; `createFile`, `write`, `read`, `delete` (with `recursive`), `stat`, `ls` and `pwd` behave as specified, including sorted `ls` with trailing slashes on folders.",
+    "Record the modified time from the injected `Clock` on create and write, and update a folder's modified time when a direct child is added or removed.",
+    "`find` returns absolute paths sorted by `String.compareTo`, includes the start node, and accepts any `Filter`, including ones written by the caller.",
+    "Implement `nameLike` (with `*` only, every other character literal), `extension`, `sizeBetween`, `modifiedAfter`, `and`, `or` and `not` exactly as defined.",
+    "Adding a new kind of filter must not require editing the tree, the commands or the search loop.",
+    "The instance is safe for many threads at once: concurrent creators of one path yield exactly one success, and a search running during writes never throws and never returns a corrupt result."
+  ],
+  bonus: [
+    "Make the file system thread-safe with a read-write lock: many readers in parallel, one writer, and a search that sees one consistent snapshot. Explain why a read lock cannot be upgraded.",
+    "Add a result limit to search (`find(start, filter, limit)`) that stops walking once enough hits are found, without changing the filter classes.",
+    "Add `nameLikeIgnoreCase`, or a case-insensitive flag, without touching the search.",
+    "Add a new filter after the fact (for example `contentContains` or `ownedBy`) in a new class only, and show in your own test that `find`, `and`, `or` and `not` did not change.",
+    "Support `?` and `[a-z]` in globs by changing only the glob-to-pattern function.",
+    "Add `move` or `copy`, rejecting a move of a folder into its own subtree, and explain how you keep it atomic."
+  ],
+  rules: [
+    "In memory only: no files, no database, no frameworks. Java 17 and the standard library only.",
+    "Edit `Solution.java` and add your own files; keep `Api.java` and `Tests.java` as shipped (you may add helpers next to them).",
+    "Run with `javac -d out *.java && java -cp out Tests`. All cases must print PASS before you score yourself.",
+    "Write your own `main` or extra tests for the cases the shipped tests do not cover (for example the bonus items).",
+    "Keep the code readable: small classes, meaningful names, no copy-pasted path handling.",
+    "Time box: 90 minutes. Stop and score yourself when the clock runs out, even if a bonus item is unfinished."
+  ],
+  pitfalls: [
+    "Splitting and joining path strings inside every command instead of one resolver; `..` at the root and trailing or double slashes then break in some commands only.",
+    "A `Directory extends File` hierarchy or a file with a nullable children map, instead of a shared node base with folder and file as separate types.",
+    "Keeping the working directory as a reference to a folder object, so a deleted working directory silently accepts new files.",
+    "Building the glob with `String.replace(\"*\", \".*\")` and compiling it as a regular expression: dots, brackets and parentheses in names are then treated as pattern syntax.",
+    "A search method with a parameter per criterion, or a switch over a criterion enum, so every new filter edits the search; or a `find` that returns depth-first order instead of sorting by full path.",
+    "Check-then-act without a lock: two creators of the same name both pass the existence check, or a search iterates a `HashMap` or `TreeMap` while a writer changes it.",
+    "Returning `null`, `false` or a generic `RuntimeException` instead of the typed errors, or leaving half-made folders behind after a failed `mkdir`.",
+    "Taking the read lock and then calling a method that takes the write lock (a read-to-write upgrade), which deadlocks.",
+    "Using `Instant.now()` instead of the injected clock, which makes modified-time behaviour untestable."
+  ],
+  files: [
+    {
+      name: "Api.java",
+      role: "starter",
+      note: "Interfaces, record, functional interface and exceptions. Compiles as given. Do not edit; read the comments, they are part of the spec.",
+      code: `import java.time.Instant;
+import java.util.List;
+
+/** Base type of every file-system error. Each error below has its own subclass. */
+class FsException extends RuntimeException {
+    FsException(String message) { super(message); }
+}
+
+/** A path, or a folder on the way to it, does not exist. */
+class NotFoundException extends FsException {
+    NotFoundException(String message) { super(message); }
+}
+
+/** Something already exists at the path you tried to create. */
+class AlreadyExistsException extends FsException {
+    AlreadyExistsException(String message) { super(message); }
+}
+
+/** A file was used where a folder is needed (cd onto a file, or a file in the middle of a path). */
+class NotADirectoryException extends FsException {
+    NotADirectoryException(String message) { super(message); }
+}
+
+/** A folder was used where a file is needed (read or write on a folder). */
+class IsADirectoryException extends FsException {
+    IsADirectoryException(String message) { super(message); }
+}
+
+/** A non-empty folder was deleted without asking for a recursive delete. */
+class NotEmptyException extends FsException {
+    NotEmptyException(String message) { super(message); }
+}
+
+/**
+ * A read-only snapshot of one node, handed to filters and returned by stat.
+ * path is absolute ("/" for the root), name is the last component ("" for the root),
+ * size is the content length in characters for a file and 0 for a folder.
+ */
+record NodeInfo(String path, String name, boolean directory, long size, Instant modified) {}
+
+/** One yes/no question about a node. Search calls it once for every node it visits. */
+@FunctionalInterface
+interface Filter {
+    boolean test(NodeInfo node);
+}
+
+/** Builders for the filters the brief names. Every method returns a new, reusable Filter. */
+interface Filters {
+    /** Name (last path component) matches the glob. '*' = any run of characters, including none. Whole name, case-sensitive. */
+    Filter nameLike(String glob);
+
+    /** Files only; the name ends with "." + ext (ext has no dot, case-sensitive). */
+    Filter extension(String ext);
+
+    /** Files only; min <= size <= max, both ends inclusive. */
+    Filter sizeBetween(long min, long max);
+
+    /** Files and folders; modified is strictly after t. */
+    Filter modifiedAfter(Instant t);
+
+    Filter and(Filter a, Filter b);
+
+    Filter or(Filter a, Filter b);
+
+    /** True exactly when f is false, for every node, folders included. */
+    Filter not(Filter f);
+}
+
+/** One in-memory file system with one working directory. Starts with only the root "/". */
+interface FileSystemApi {
+    /** Creates a folder. See the brief for the exact rules of the parents flag. */
+    void mkdir(String path, boolean parents);
+
+    /** Changes the working directory. On failure the working directory is unchanged. */
+    void cd(String path);
+
+    /** The working directory as an absolute, normalised path: "/" or "/a/b" (no trailing slash). */
+    String pwd();
+
+    /** Folder: child names sorted by String.compareTo on the name, folders written with a trailing "/". File: a list holding just its name. */
+    List<String> ls(String path);
+
+    /** Creates an empty file. */
+    void createFile(String path);
+
+    /** Replaces the whole content of an existing file. Never creates the file. */
+    void write(String path, String content);
+
+    String read(String path);
+
+    /** Deletes a file or folder. A non-empty folder needs recursive = true. The root cannot be deleted. */
+    void delete(String path, boolean recursive);
+
+    NodeInfo stat(String path);
+
+    /** Absolute paths of every node at or under start that the filter accepts, sorted by String.compareTo on the full path. */
+    List<String> find(String start, Filter filter);
+}
+`
+    },
+    {
+      name: "Solution.java",
+      role: "starter",
+      note: "Stub factories. Replace the two TODO bodies with your implementation. Add your own classes in this file or in new files.",
+      code: `import java.time.Clock;
+
+/** The only file the tests call into. Return your own implementation from both factories. */
+final class Solution {
+    private Solution() {}
+
+    /** A new, empty file system. Take every timestamp from the given clock (clock.instant()). */
+    static FileSystemApi create(Clock clock) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+
+    /** The filter builders. They do not depend on any file system instance. */
+    static Filters filters() {
+        throw new UnsupportedOperationException("TODO: return your filter builders");
+    }
+}
+`
+    },
+    {
+      name: "Tests.java",
+      role: "tests",
+      note: "Self-checking tests, never edited. Prints PASS or FAIL per case and a final RESULT line. Includes concurrency cases with a 10 s limit per task and a 90 s watchdog.",
+      code: `import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+
+/** Self-checking tests. Do not edit. They call only FileSystemApi, Filters and the two factories in Solution. */
+public class Tests {
+    // ---------- tiny harness ----------
+    static final List<String> names = new ArrayList<>();
+    static final List<Runnable> bodies = new ArrayList<>();
+    static final AtomicInteger passed = new AtomicInteger();
+
+    static void add(String name, Runnable body) { names.add(name); bodies.add(body); }
+
+    static void check(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
+
+    static void eq(Object expected, Object actual, String what) {
+        if (!Objects.equals(expected, actual)) throw new AssertionError(what + ": expected " + expected + " but got " + actual);
+    }
+
+    static void expectThrows(Class<? extends Throwable> type, Runnable body) {
+        try { body.run(); }
+        catch (Throwable t) {
+            if (type.isInstance(t)) return;
+            throw new AssertionError("expected " + type.getSimpleName() + " but got " + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : " (" + t.getMessage() + ")"));
+        }
+        throw new AssertionError("expected " + type.getSimpleName() + " but nothing was thrown");
+    }
+
+    static class TestClock extends Clock {
+        private volatile Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        void advanceDays(long d) { now = now.plus(Duration.ofDays(d)); }
+        Instant day(long d) { return Instant.parse("2026-01-01T00:00:00Z").plus(Duration.ofDays(d)); }
+        public ZoneId getZone() { return ZoneOffset.UTC; }
+        public Clock withZone(ZoneId z) { return this; }
+        public Instant instant() { return now; }
+    }
+
+    static List<String> L(String... s) { return List.of(s); }
+
+    static FileSystemApi fresh() { return Solution.create(new TestClock()); }
+
+    /**
+     * Sample tree (day 0 unless noted):
+     * /docs/a.txt (11 chars, rewritten on day 10), /docs/b.log (2000), /docs/old/c.txt (3), /docs/old/a.txt.bak (1),
+     * /src/Main.java (120), /src/Util.java (300, created day 10), /top.txt (1).
+     */
+    static FileSystemApi sample(TestClock c) {
+        FileSystemApi fs = Solution.create(c);
+        fs.mkdir("/docs/old", true);
+        fs.mkdir("/src", false);
+        fs.createFile("/docs/a.txt"); fs.write("/docs/a.txt", "hello");
+        fs.createFile("/docs/b.log"); fs.write("/docs/b.log", "x".repeat(2000));
+        fs.createFile("/docs/old/c.txt"); fs.write("/docs/old/c.txt", "abc");
+        fs.createFile("/docs/old/a.txt.bak"); fs.write("/docs/old/a.txt.bak", "z");
+        fs.createFile("/src/Main.java"); fs.write("/src/Main.java", "m".repeat(120));
+        fs.createFile("/top.txt"); fs.write("/top.txt", "t");
+        c.advanceDays(10);
+        fs.write("/docs/a.txt", "hello world");
+        fs.createFile("/src/Util.java"); fs.write("/src/Util.java", "u".repeat(300));
+        return fs;
+    }
+
+    // ---------- cases ----------
+    static void cases() {
+        add("mkdir and ls: names sorted, folders end with a slash", () -> {
+            FileSystemApi fs = fresh();
+            eq(L(), fs.ls("/"), "ls of an empty root");
+            fs.mkdir("/b", false); fs.mkdir("/a", false); fs.createFile("/c.txt"); fs.createFile("/a.txt");
+            eq(L("a/", "a.txt", "b/", "c.txt"), fs.ls("/"), "ls /");
+            eq(L(), fs.ls("/a"), "ls of an empty folder");
+            fs.createFile("/bx"); fs.createFile("/B"); fs.createFile("/_");
+            eq(L("B", "_", "a/", "a.txt", "b/", "bx", "c.txt"), fs.ls("/"), "String.compareTo order (uppercase first)");
+        });
+
+        add("mkdir with parents creates the whole chain and is idempotent on a folder", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/x/y/z", true);
+            eq(L("y/"), fs.ls("/x"), "ls /x");
+            eq(L("z/"), fs.ls("/x/y"), "ls /x/y");
+            fs.mkdir("/x/y/z", true);
+            fs.mkdir("/x/y/w", true);
+            eq(L("w/", "z/"), fs.ls("/x/y"), "ls /x/y");
+            fs.cd("/x");
+            fs.mkdir("p/q", true);
+            eq(L("p/", "y/"), fs.ls("."), "relative mkdir -p");
+            fs.mkdir("/", true);
+        });
+
+        add("mkdir errors: exists, missing parent, file in the path", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/a", false); fs.createFile("/f.txt");
+            expectThrows(AlreadyExistsException.class, () -> fs.mkdir("/a", false));
+            expectThrows(AlreadyExistsException.class, () -> fs.mkdir("/f.txt", false));
+            expectThrows(AlreadyExistsException.class, () -> fs.mkdir("/f.txt", true));
+            expectThrows(NotFoundException.class, () -> fs.mkdir("/no/such", false));
+            expectThrows(NotADirectoryException.class, () -> fs.mkdir("/f.txt/sub", false));
+            expectThrows(NotADirectoryException.class, () -> fs.mkdir("/f.txt/sub/deeper", true));
+            eq(L("a/", "f.txt"), fs.ls("/"), "failed calls change nothing");
+        });
+
+        add("cd and pwd with absolute, relative, dot, double slash and trailing slash", () -> {
+            FileSystemApi fs = fresh();
+            eq("/", fs.pwd(), "initial pwd");
+            fs.mkdir("/home/asha/docs", true);
+            fs.cd("/home/asha"); eq("/home/asha", fs.pwd(), "absolute");
+            fs.cd("docs"); eq("/home/asha/docs", fs.pwd(), "relative");
+            fs.cd(".."); eq("/home/asha", fs.pwd(), "..");
+            fs.cd("./docs/../docs/."); eq("/home/asha/docs", fs.pwd(), "dots");
+            fs.cd("../../asha//docs/"); eq("/home/asha/docs", fs.pwd(), "double and trailing slash");
+            fs.cd("/"); eq("/", fs.pwd(), "root");
+            fs.cd("home/asha/"); eq("/home/asha", fs.pwd(), "relative from root");
+        });
+
+        add("dot-dot at the root stays at the root", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/a", false); fs.createFile("/f.txt");
+            fs.cd("/../.."); eq("/", fs.pwd(), "cd /../..");
+            fs.cd(".."); eq("/", fs.pwd(), "cd .. at root");
+            fs.cd("/a/../../../a"); eq("/a", fs.pwd(), "overshooting dot-dot");
+            eq(fs.ls("/"), fs.ls("/../.."), "ls /../..");
+            eq(L("a/", "f.txt"), fs.ls("/a/../../"), "ls /a/../../");
+        });
+
+        add("cd errors leave the working directory unchanged", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/d", false); fs.createFile("/f.txt");
+            fs.cd("/d");
+            expectThrows(NotFoundException.class, () -> fs.cd("/nope"));
+            expectThrows(NotADirectoryException.class, () -> fs.cd("/f.txt"));
+            expectThrows(NotFoundException.class, () -> fs.cd("missing/deeper"));
+            eq("/d", fs.pwd(), "pwd after failed cd");
+        });
+
+        add("createFile: empty file, duplicates, missing parent, file used as folder", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/d", false);
+            fs.createFile("/d/a.txt");
+            eq("", fs.read("/d/a.txt"), "new file is empty");
+            eq(0L, fs.stat("/d/a.txt").size(), "new file size");
+            expectThrows(AlreadyExistsException.class, () -> fs.createFile("/d/a.txt"));
+            expectThrows(AlreadyExistsException.class, () -> fs.createFile("/d"));
+            expectThrows(NotFoundException.class, () -> fs.createFile("/zz/a.txt"));
+            expectThrows(NotADirectoryException.class, () -> fs.createFile("/d/a.txt/b"));
+            fs.cd("/d");
+            fs.createFile("b.txt");
+            eq(L("a.txt", "b.txt"), fs.ls("."), "relative createFile");
+        });
+
+        add("write replaces the content; read and stat report it", () -> {
+            FileSystemApi fs = fresh();
+            fs.createFile("/n.txt");
+            fs.write("/n.txt", "hello");
+            eq("hello", fs.read("/n.txt"), "read");
+            eq(5L, fs.stat("/n.txt").size(), "size");
+            fs.write("/n.txt", "hi");
+            eq("hi", fs.read("/n.txt"), "overwrite, not append");
+            eq(2L, fs.stat("/n.txt").size(), "size after overwrite");
+            fs.write("/n.txt", "");
+            eq(0L, fs.stat("/n.txt").size(), "size after empty write");
+            NodeInfo i = fs.stat("/n.txt");
+            eq("/n.txt", i.path(), "path"); eq("n.txt", i.name(), "name"); eq(false, i.directory(), "directory flag");
+            NodeInfo r = fs.stat("/");
+            eq("/", r.path(), "root path"); eq("", r.name(), "root name"); eq(true, r.directory(), "root is a directory");
+        });
+
+        add("read and write errors: folder, missing, file used as folder", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/d", false); fs.createFile("/f.txt");
+            expectThrows(IsADirectoryException.class, () -> fs.read("/d"));
+            expectThrows(IsADirectoryException.class, () -> fs.write("/d", "x"));
+            expectThrows(NotFoundException.class, () -> fs.read("/missing"));
+            expectThrows(NotFoundException.class, () -> fs.write("/missing", "x"));
+            expectThrows(NotADirectoryException.class, () -> fs.read("/f.txt/x"));
+            expectThrows(NotFoundException.class, () -> fs.stat("/missing"));
+            eq(L("d/", "f.txt"), fs.ls("/"), "write did not create anything");
+        });
+
+        add("delete: files, empty folders, non-empty folders, recursive, root", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/d", false); fs.createFile("/d/a.txt"); fs.createFile("/e.txt"); fs.mkdir("/empty", false);
+            expectThrows(NotEmptyException.class, () -> fs.delete("/d", false));
+            eq(L("a.txt"), fs.ls("/d"), "refused delete changes nothing");
+            fs.delete("/e.txt", false);
+            expectThrows(NotFoundException.class, () -> fs.read("/e.txt"));
+            expectThrows(NotFoundException.class, () -> fs.delete("/e.txt", false));
+            fs.delete("/empty", false);
+            fs.delete("/d/a.txt", true);
+            fs.delete("/d", false);
+            eq(L(), fs.ls("/"), "everything gone");
+            fs.mkdir("/p/q/r", true); fs.createFile("/p/q/r/f.txt");
+            fs.delete("/p", true);
+            expectThrows(NotFoundException.class, () -> fs.ls("/p/q"));
+            expectThrows(NotFoundException.class, () -> fs.delete("/nothing", true));
+            expectThrows(IllegalArgumentException.class, () -> fs.delete("/", true));
+            expectThrows(IllegalArgumentException.class, () -> fs.delete("/", false));
+        });
+
+        add("a deleted working directory: relative paths fail, absolute paths still work", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/a/b", true);
+            fs.cd("/a/b");
+            fs.delete("/a", true);
+            expectThrows(NotFoundException.class, () -> fs.ls("."));
+            expectThrows(NotFoundException.class, () -> fs.createFile("x.txt"));
+            fs.cd("/");
+            eq("/", fs.pwd(), "pwd after cd /");
+            fs.mkdir("/a", false);
+            eq(L(), fs.ls("/a"), "re-created folder");
+        });
+
+        add("ls on a file returns its name; ls errors", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/d", false); fs.createFile("/d/f.txt");
+            eq(L("f.txt"), fs.ls("/d/f.txt"), "ls of a file");
+            expectThrows(NotFoundException.class, () -> fs.ls("/nope"));
+            expectThrows(NotADirectoryException.class, () -> fs.ls("/d/f.txt/x"));
+        });
+
+        add("modified times: set on create and write, folders change when a child is added or removed", () -> {
+            TestClock c = new TestClock();
+            FileSystemApi fs = Solution.create(c);
+            fs.mkdir("/d", false);
+            fs.createFile("/d/f.txt");
+            eq(c.day(0), fs.stat("/d/f.txt").modified(), "file created");
+            eq(c.day(0), fs.stat("/d").modified(), "folder after child added");
+            c.advanceDays(3);
+            fs.write("/d/f.txt", "abc");
+            eq(c.day(3), fs.stat("/d/f.txt").modified(), "file after write");
+            eq(c.day(0), fs.stat("/d").modified(), "write does not touch the parent folder");
+            c.advanceDays(2);
+            fs.createFile("/d/g.txt");
+            eq(c.day(5), fs.stat("/d").modified(), "folder after second child");
+            c.advanceDays(1);
+            fs.delete("/d/g.txt", false);
+            eq(c.day(6), fs.stat("/d").modified(), "folder after child removed");
+            eq(c.day(3), fs.stat("/d/f.txt").modified(), "sibling untouched");
+        });
+
+        add("find by name wildcard: star, literals, whole name, case-sensitive", () -> {
+            FileSystemApi fs = sample(new TestClock());
+            Filters f = Solution.filters();
+            eq(L("/docs/a.txt", "/docs/old/c.txt", "/top.txt"), fs.find("/", f.nameLike("*.txt")), "*.txt");
+            eq(L("/docs/a.txt"), fs.find("/", f.nameLike("a.txt")), "exact name");
+            eq(L("/docs/a.txt"), fs.find("/", f.nameLike("a*txt")), "a*txt");
+            eq(L("/docs/a.txt", "/docs/old/a.txt.bak"), fs.find("/", f.nameLike("a.txt*")), "a.txt*");
+            eq(L("/docs/old"), fs.find("/", f.nameLike("old")), "folders match by name too");
+            eq(L("/docs/old", "/docs/old/a.txt.bak", "/docs/old/c.txt"), fs.find("/docs/old", f.nameLike("*")), "* matches every name, start included");
+            eq(L("/docs/a.txt", "/docs/old/a.txt.bak", "/src/Main.java", "/src/Util.java"), fs.find("/", f.nameLike("*a*")), "*a*");
+            eq(L(), fs.find("/", f.nameLike("*main*")), "case-sensitive");
+            eq(L(), fs.find("/", f.nameLike("a.t?t")), "? is not a wildcard");
+            eq(L(), fs.find("/", f.nameLike("a_txt")), "no match");
+        });
+
+        add("glob characters other than star are literal (dot, parentheses, brackets, plus)", () -> {
+            FileSystemApi fs = fresh();
+            Filters f = Solution.filters();
+            for (String n : new String[]{"a(1).txt", "aX1X.txt", "f[1].txt", "f1.txt", "c++.cpp", "cc.cpp", "a.txt", "aXtxt"}) fs.createFile("/" + n);
+            eq(L("/a(1).txt"), fs.find("/", f.nameLike("a(1).txt")), "parentheses");
+            eq(L("/f[1].txt"), fs.find("/", f.nameLike("f[1].txt")), "brackets");
+            eq(L("/c++.cpp"), fs.find("/", f.nameLike("c++.cpp")), "plus");
+            eq(L("/a.txt"), fs.find("/", f.nameLike("a.txt")), "dot is not any-character");
+            eq(L("/a(1).txt"), fs.find("/", f.nameLike("*(1)*")), "star around a literal group");
+        });
+
+        add("find by extension: files only, exact suffix after a dot, case-sensitive", () -> {
+            TestClock c = new TestClock();
+            FileSystemApi fs = sample(c);
+            Filters f = Solution.filters();
+            eq(L("/docs/a.txt", "/docs/old/c.txt", "/top.txt"), fs.find("/", f.extension("txt")), "txt");
+            eq(L("/docs/old/a.txt.bak"), fs.find("/", f.extension("bak")), "bak");
+            eq(L("/src/Main.java", "/src/Util.java"), fs.find("/", f.extension("java")), "java");
+            eq(L(), fs.find("/", f.extension("TXT")), "case-sensitive");
+            eq(L(), fs.find("/", f.extension("xt")), "ext must follow a dot");
+            fs.mkdir("/dir.txt", false);
+            eq(L("/docs/a.txt", "/docs/old/c.txt", "/top.txt"), fs.find("/", f.extension("txt")), "a folder named dir.txt is not a txt file");
+        });
+
+        add("find by size: inclusive bounds, files only", () -> {
+            FileSystemApi fs = sample(new TestClock());
+            Filters f = Solution.filters();
+            eq(L("/docs/a.txt", "/docs/old/c.txt", "/src/Main.java"), fs.find("/", f.sizeBetween(3, 120)), "3..120 includes both ends");
+            eq(L("/docs/old/a.txt.bak", "/top.txt"), fs.find("/", f.sizeBetween(0, 1)), "0..1 must not return folders");
+            eq(L("/docs/b.log"), fs.find("/", f.sizeBetween(2000, Long.MAX_VALUE)), "open upper end");
+            eq(L(), fs.find("/", f.sizeBetween(2001, Long.MAX_VALUE)), "nothing that large");
+            eq(L("/src/Util.java"), fs.find("/", f.sizeBetween(300, 300)), "single value");
+        });
+
+        add("find by modified time: strictly after, folders included", () -> {
+            TestClock c = new TestClock();
+            FileSystemApi fs = sample(c);
+            Filters f = Solution.filters();
+            eq(L("/docs/a.txt", "/src", "/src/Util.java"), fs.find("/", f.modifiedAfter(c.day(5))), "after day 5");
+            eq(L(), fs.find("/", f.modifiedAfter(c.day(10))), "strictly after: equal does not count");
+            eq(L("/docs/a.txt", "/src", "/src/Util.java"), fs.find("/", f.modifiedAfter(c.day(10).minusSeconds(1))), "one second before day 10");
+            eq(11, fs.find("/", f.modifiedAfter(c.day(0).minusSeconds(1))).size(), "everything including the root is after day 0 minus 1s");
+        });
+
+        add("AND, OR, NOT and nested combinations", () -> {
+            TestClock c = new TestClock();
+            FileSystemApi fs = sample(c);
+            Filters f = Solution.filters();
+            eq(L("/docs/a.txt"), fs.find("/", f.and(f.extension("txt"), f.modifiedAfter(c.day(5)))), "txt AND recent");
+            eq(L("/docs/b.log", "/src/Util.java"), fs.find("/", f.or(f.extension("log"), f.sizeBetween(300, 300))), "log OR size 300");
+            eq(L("/docs/old", "/docs/old/a.txt.bak"), fs.find("/docs/old", f.not(f.extension("txt"))), "NOT txt keeps folders and the start node");
+            eq(L("/docs/old/c.txt", "/top.txt"), fs.find("/", f.and(f.extension("txt"), f.not(f.modifiedAfter(c.day(5))))), "txt AND NOT recent");
+            Filter nested = f.or(f.and(f.extension("java"), f.sizeBetween(200, 1000)), f.and(f.nameLike("*.txt"), f.not(f.sizeBetween(2, Long.MAX_VALUE))));
+            eq(L("/src/Util.java", "/top.txt"), fs.find("/", nested), "(java AND 200..1000) OR (*.txt AND NOT size>=2)");
+            Filter reused = f.extension("txt");
+            eq(fs.find("/", reused), fs.find("/", reused), "a filter can be reused");
+        });
+
+        add("find: start node, relative start, file start, missing start", () -> {
+            FileSystemApi fs = sample(new TestClock());
+            Filters f = Solution.filters();
+            fs.cd("/docs");
+            eq(L("/docs/a.txt", "/docs/old/c.txt"), fs.find(".", f.extension("txt")), "relative start .");
+            eq(L("/docs/old/c.txt"), fs.find("old", f.extension("txt")), "relative start old");
+            eq(L("/src/Main.java", "/src/Util.java"), fs.find("../src", f.extension("java")), "relative start ../src");
+            eq(L("/top.txt"), fs.find("/top.txt", f.nameLike("*.txt")), "start is a file that matches");
+            eq(L(), fs.find("/top.txt", f.nameLike("*.log")), "start is a file that does not match");
+            expectThrows(NotFoundException.class, () -> fs.find("/nowhere", f.extension("txt")));
+            expectThrows(NotFoundException.class, () -> fs.find("nowhere", f.extension("txt")));
+        });
+
+        add("find result order is String.compareTo on the full path", () -> {
+            FileSystemApi fs = fresh();
+            fs.mkdir("/a", false); fs.createFile("/a/b"); fs.createFile("/a.txt"); fs.createFile("/a-1"); fs.createFile("/B");
+            eq(L("/", "/B", "/a", "/a-1", "/a.txt", "/a/b"), fs.find("/", n -> true), "'-' < '.' < '/' in the path string");
+            eq(L("/a", "/a/b"), fs.find("/a", n -> true), "start folder first");
+        });
+
+        add("a Filter written by the caller works with search and with the combinators", () -> {
+            FileSystemApi fs = sample(new TestClock());
+            Filters f = Solution.filters();
+            Filter fiveLetters = n -> !n.directory() && n.name().length() == 5;
+            eq(L("/docs/a.txt", "/docs/b.log", "/docs/old/c.txt"), fs.find("/", fiveLetters), "custom filter");
+            eq(L("/docs/a.txt", "/docs/old/c.txt"), fs.find("/", f.and(fiveLetters, f.extension("txt"))), "custom AND built-in");
+            Filter inDocs = n -> n.path().startsWith("/docs/");
+            eq(L("/docs/old/a.txt.bak"), fs.find("/", f.and(inDocs, f.not(f.or(fiveLetters, f.nameLike("old"))))), "custom NOT OR");
+        });
+
+        add("concurrent creators in one folder, with searchers running: nothing lost, nothing thrown", () -> {
+            FileSystemApi fs = fresh();
+            Filters f = Solution.filters();
+            fs.mkdir("/work", false);
+            int writers = 8, perWriter = 100, readers = 4;
+            ExecutorService pool = Executors.newFixedThreadPool(writers + readers);
+            try {
+                CountDownLatch go = new CountDownLatch(1);
+                List<Future<?>> all = new ArrayList<>();
+                for (int w = 0; w < writers; w++) {
+                    final int id = w;
+                    all.add(pool.submit(() -> {
+                        go.await();
+                        for (int i = 0; i < perWriter; i++) fs.createFile("/work/f" + id + "_" + i + ".dat");
+                        return null;
+                    }));
+                }
+                for (int r = 0; r < readers; r++) {
+                    all.add(pool.submit(() -> {
+                        go.await();
+                        for (int i = 0; i < 40; i++) {
+                            List<String> hits = fs.find("/work", f.nameLike("*.dat"));
+                            List<String> sorted = new ArrayList<>(hits);
+                            Collections.sort(sorted);
+                            if (!sorted.equals(hits)) throw new AssertionError("search result not sorted");
+                            for (String h : hits) if (!h.startsWith("/work/f") || !h.endsWith(".dat")) throw new AssertionError("bad hit " + h);
+                            fs.ls("/work");
+                        }
+                        return null;
+                    }));
+                }
+                go.countDown();
+                for (Future<?> fu : all) get(fu);
+            } finally { pool.shutdownNow(); }
+            eq(writers * perWriter, fs.ls("/work").size(), "files in /work");
+            eq(writers * perWriter, fs.find("/work", Solution.filters().extension("dat")).size(), "files found");
+        });
+
+        add("concurrent create of the same path: exactly one wins, the others get AlreadyExists", () -> {
+            for (String kind : new String[]{"file", "folder"}) {
+                FileSystemApi fs = fresh();
+                int threads = 16;
+                ExecutorService pool = Executors.newFixedThreadPool(threads);
+                try {
+                    CountDownLatch ready = new CountDownLatch(threads), go = new CountDownLatch(1);
+                    List<Future<String>> all = new ArrayList<>();
+                    for (int t = 0; t < threads; t++) {
+                        all.add(pool.submit(() -> {
+                            ready.countDown(); go.await();
+                            try {
+                                if (kind.equals("file")) fs.createFile("/race"); else fs.mkdir("/race", false);
+                                return "ok";
+                            } catch (AlreadyExistsException e) { return "exists"; }
+                        }));
+                    }
+                    check(awaitLatch(ready), "threads did not start");
+                    go.countDown();
+                    int ok = 0, exists = 0;
+                    for (Future<String> fu : all) { String r = get(fu); if (r.equals("ok")) ok++; else exists++; }
+                    eq(1, ok, kind + ": successful creators");
+                    eq(threads - 1, exists, kind + ": AlreadyExists results");
+                } finally { pool.shutdownNow(); }
+            }
+        });
+
+        add("concurrent creates and deletes in separate folders leave a consistent tree", () -> {
+            FileSystemApi fs = fresh();
+            Filters f = Solution.filters();
+            int threads = 6;
+            for (int t = 0; t < threads; t++) fs.mkdir("/w" + t, false);
+            ExecutorService pool = Executors.newFixedThreadPool(threads + 2);
+            try {
+                CountDownLatch go = new CountDownLatch(1);
+                AtomicBoolean done = new AtomicBoolean(false);
+                List<Future<?>> workers = new ArrayList<>();
+                for (int t = 0; t < threads; t++) {
+                    final int id = t;
+                    workers.add(pool.submit(() -> {
+                        go.await();
+                        for (int i = 0; i < 150; i++) {
+                            String p = "/w" + id + "/f" + i + ".log";
+                            fs.createFile(p);
+                            fs.write(p, "data" + i);
+                            if (i % 3 != 0) fs.delete(p, false);
+                        }
+                        return null;
+                    }));
+                }
+                List<Future<?>> scanners = new ArrayList<>();
+                for (int s = 0; s < 2; s++) {
+                    scanners.add(pool.submit(() -> {
+                        go.await();
+                        while (!done.get()) {
+                            for (String h : fs.find("/", f.extension("log"))) if (!h.endsWith(".log")) throw new AssertionError("bad hit " + h);
+                        }
+                        return null;
+                    }));
+                }
+                go.countDown();
+                for (Future<?> fu : workers) get(fu);
+                done.set(true);
+                for (Future<?> fu : scanners) get(fu);
+            } finally { pool.shutdownNow(); }
+            for (int t = 0; t < threads; t++) eq(50, fs.ls("/w" + t).size(), "files kept in /w" + t);
+            eq(threads * 50, fs.find("/", f.extension("log")).size(), "total .log files");
+        });
+    }
+
+    static boolean awaitLatch(CountDownLatch l) {
+        try { return l.await(10, TimeUnit.SECONDS); } catch (InterruptedException e) { return false; }
+    }
+
+    static <T> T get(Future<T> f) {
+        try { return f.get(10, TimeUnit.SECONDS); }
+        catch (ExecutionException e) { throw new AssertionError("worker failed: " + e.getCause(), e.getCause()); }
+        catch (TimeoutException e) { throw new AssertionError("timed out after 10 s (deadlock or livelock?)"); }
+        catch (InterruptedException e) { throw new AssertionError("interrupted"); }
+    }
+
+    public static void main(String[] args) {
+        cases();
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            System.out.println("FAIL watchdog: the run took longer than 90 s (deadlock?)");
+            System.out.println("RESULT passed=" + passed.get() + " total=" + names.size());
+            System.out.flush();
+            Runtime.getRuntime().halt(1);
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+        for (int i = 0; i < names.size(); i++) {
+            try { bodies.get(i).run(); passed.incrementAndGet(); System.out.println("PASS " + names.get(i)); }
+            catch (Throwable t) { System.out.println("FAIL " + names.get(i) + ": " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage())); }
+        }
+        System.out.println("RESULT passed=" + passed.get() + " total=" + names.size());
+        System.out.flush();
+        System.exit(passed.get() == names.size() ? 0 : 1);
+    }
+}
+`
+    }
+  ],
+  run: "javac -d out *.java && java -cp out Tests",
+  rubric: [
+    {
+      id: "core",
+      label: "Working core flows",
+      points: 25,
+      full: "mkdir (with and without parents), cd, pwd, ls, createFile, write, read, delete (file, empty folder, recursive) and stat all behave as specified, ls output is sorted with trailing slashes, and every shipped non-search test passes."
+    },
+    {
+      id: "paths",
+      label: "Path resolution and edge cases",
+      points: 15,
+      full: "One resolver handles absolute and relative paths, empty parts, dot, dot-dot and dot-dot at the root; the working directory is a path so a deleted folder gives NotFound; modified-time rules for files and folders are correct; no duplicated path logic across commands."
+    },
+    {
+      id: "errors",
+      label: "Error handling",
+      points: 10,
+      full: "Each failure throws the specified typed exception with a message naming the path; precedence between NotFound and NotADirectory follows the path walk; failed calls leave no partial changes; root deletion is rejected."
+    },
+    {
+      id: "search",
+      label: "Search and filter design",
+      points: 20,
+      full: "Filter is the only thing find knows; leaf filters and and/or/not are small separate pieces; globs quote every literal character; the result is sorted by full path string; a caller-written Filter works everywhere; a new filter type needs no edit to the tree or the search loop."
+    },
+    {
+      id: "concurrency",
+      label: "Concurrency safety",
+      points: 10,
+      full: "Mutations are exclusive and check-then-act is one critical section; reads and search are safe against concurrent writers (ideally a read-write lock with a consistent snapshot); no deadlock, no upgrade from read to write; the candidate can explain the cost of the chosen lock."
+    },
+    {
+      id: "quality",
+      label: "Code quality and naming",
+      points: 10,
+      full: "Small cohesive classes (node model, resolver, filters, file system), clear names, no dead code, no giant methods, immutability where it helps, comments only where the why is not obvious."
+    },
+    {
+      id: "tests",
+      label: "Own tests or demo",
+      points: 5,
+      full: "The candidate wrote extra tests or a main that exercises cases the shipped tests do not (bonus items, odd paths) and the output is easy to read."
+    },
+    {
+      id: "bonus",
+      label: "Bonus items",
+      points: 5,
+      full: "At least two bonus items done cleanly (for example a read-write lock, a result limit, case-insensitive match, a new filter added without touching the search), with a short note on the trade-off."
+    }
+  ],
+  checked: "2026-12-15"
+});
+
+} catch (e) { console.error('[bundle] mc-file-system.js:', e); } })();
+
+/* content/machine-coding/mc-flight-booking.js */
+;(function(){ try {
+SDH.addMachine({
+  id: 'mc-flight-booking',
+  title: 'Flight Booking',
+  subtitle: 'Flights, filtered search with layovers, expiring seat holds, refunds on cancellation, and no overselling.',
+  level: 2,
+  minutes: 90,
+  topic: 'lld-flight-booking',
+  language: 'java',
+  brief: [
+    { t: 'p', text: "You are building the in-memory core of a flight booking service. An admin adds flights. A traveller searches for direct flights and for connecting itineraries, filters by meal, airline and price, holds seats for a few minutes, confirms the hold to get a booking, and can cancel for a refund that depends on how close the departure is. Many travellers hit the same flight at the same time, so seats must never be oversold. There is no payment step, no database and no HTTP layer. Interviewers look for a sound model of connections over time, an atomic seat check, and rules (filters, refund) that can change without rewriting the search or the booking code." },
+    { t: 'h', text: 'Entities' },
+    { t: 'table', head: ['Entity', 'What it is'], rows: [
+      ['Flight', "Id, airline, source, destination, departure and arrival (`LocalDateTime` on one shared timeline), price per seat in minor units (`long`), seat capacity, and the set of meal options offered."],
+      ['Itinerary', "An ordered list of flights where each starts at the airport the previous one ended. `hops()` is the number of flights, so a direct flight has 1."],
+      ['SearchFilter', "Optional meal, airline and max price. A `null` field means no filtering on it."],
+      ['Hold', "Seats reserved for a user until `expiresAt`. It lowers availability but is not yet a booking."],
+      ['Booking', "A confirmed hold. `paid` = flight price x seats."]
+    ], caption: 'Exact types are in Api.java. You write the implementation behind Solution.create.' },
+    { t: 'h', text: 'Operations (see Api.java for exact types)' },
+    { t: 'table', head: ['Signature', 'Behaviour'], rows: [
+      ['`addFlight(flight)`', "`IllegalArgumentException` if arrival is not strictly after departure, source equals destination, price is negative, seats is below 1, or the id already exists."],
+      ['`searchDirect(source, destination, filter)`', "Matching direct flights, cheapest first (ties in any order). An unknown airport or no match gives an empty list."],
+      ['`cheapest(source, destination, filter, minLayover)`', "The itinerary with the lowest total price, or `Optional.empty()`."],
+      ['`fewestHops(source, destination, filter, minLayover)`', "The itinerary with the fewest flights. Among itineraries with the same number of flights, the one with the lowest total price. `Optional.empty()` if none."],
+      ['`availableSeats(flightId)`', "Capacity minus confirmed seats minus seats in active holds. Unknown flight: `NotFoundException`."],
+      ['`hold(flightId, userId, seats, ttl)`', "Reserves seats until now + ttl. See rules."],
+      ['`confirm(holdId)`', "Converts an active hold into a `Booking`."],
+      ['`cancel(bookingId)`', "Cancels, frees the seats, returns the refund."]
+    ] },
+    { t: 'h', text: 'Rules the tests rely on' },
+    { t: 'list', ordered: false, items: [
+      "**Search ignores seats and the clock.** Search looks at all added flights, whether or not seats are free and whether or not the departure is in the past.",
+      "**Filters are ANDed and apply to every flight.** A flight matches when it offers the meal (if set), is operated by the airline (if set) and has `price <= maxPrice` (if set). For an itinerary, **every leg** must match. `maxPrice` is per flight, not for the whole itinerary.",
+      "**Layover.** A flight can follow another if it departs from the airport where the previous one arrived and `next.departure >= previous.arrival + minLayover`. A gap of exactly `minLayover` is allowed; a minute less is not. `Duration.ZERO` is allowed.",
+      "**Itinerary choice.** Cheapest means the lowest sum of leg prices, with any number of legs. The tests never build two itineraries that tie on everything you are asked to minimise.",
+      "**Hold.** `seats < 1` or a non-positive `ttl` is `IllegalArgumentException`. Unknown flight is `NotFoundException`. Fewer free seats than requested is `SoldOutException` and changes nothing. Asking for exactly the free seats works. `expiresAt = now + ttl`, using `LocalDateTime.now(clock)`.",
+      "**Expiry.** A hold is active strictly before `expiresAt`. At `expiresAt` and later its seats are free again, with no timer or background thread needed.",
+      "**Confirm.** An active hold becomes a booking with `paid = price x seats`. A hold that expired, or an id that does not exist, is `HoldExpiredException`. A confirmed booking never expires and its seats are counted once.",
+      "**Refund.** Let `left = departure - now` at the moment of `cancel`. If `left >= 24 hours`, refund all of `paid`. If `2 hours <= left < 24 hours`, refund half of `paid`, rounded down. Otherwise, including after departure, refund 0. Cancel always frees the seats.",
+      "**Cancel is idempotent.** Cancelling the same booking again returns the same refund as the first time, without recomputing it and without freeing seats again. Unknown booking id is `NotFoundException`.",
+      "**Thread safety.** All methods may be called from many threads. Seats are never oversold, hold and booking ids are unique."
+    ] },
+    { t: 'h', text: 'Worked sample' },
+    { t: 'code', lang: 'text', code: "flights on 2027-03-10:\n  F1 AI  DEL->BOM 06:00-08:00 price 5000 meals {veg}\n  F2 XY  DEL->BOM 09:00-11:00 price 3000 meals {}\n  F5 XY  BOM->GOA 12:00-13:00 price 1500 meals {veg}\n  F6 AI  BOM->GOA 09:30-10:30 price 1000 meals {}\n\nsearchDirect(DEL, BOM, none)                      -> [F2, F1]\nsearchDirect(DEL, BOM, meal=veg)                  -> [F1]\nsearchDirect(DEL, BOM, airline=XY, meal=veg)      -> []\ncheapest(DEL, GOA, none, 60 min)                  -> F2 + F5, total 4500  (lands 11:00, leaves 12:00, gap 60)\ncheapest(DEL, GOA, none, 61 min)                  -> F1 + F6, total 6000  (lands 08:00, leaves 09:30, gap 90)\n\nclock = 2027-03-01 00:00, flight H1 departs 2027-03-10 12:00, price 10000, 5 seats\nhold(H1, u1, 2, 10 min)    -> expiresAt 00:10, availableSeats = 3\nclock 00:09:59             -> availableSeats = 3 (hold still active)\nclock 00:10:00             -> availableSeats = 5, confirm(hold) throws HoldExpiredException\nconfirm a fresh hold of 2  -> Booking paid 20000\ncancel at 2027-03-09 12:00 (24 h before)      -> 20000\ncancel at 2027-03-09 12:01 (23 h 59 m before) -> 10000" },
+    { t: 'callout', kind: 'note', title: 'Time and tests', text: "Tests move a custom `Clock` (UTC) and call your code again. Read the time only through the Clock you receive, never `LocalDateTime.now()`." }
+  ],
+  requirements: [
+    "`addFlight` validates input and stores flights; `searchDirect` returns matches cheapest first.",
+    "Combine the meal, airline and max price filters with AND, apply them to every leg of an itinerary, and treat a `null` field as not filtering.",
+    "`cheapest` and `fewestHops` find connecting itineraries of any length, honouring the minimum layover exactly, and return `Optional.empty()` when there is no route.",
+    "`hold` reserves seats with an expiry taken from the injected Clock; expired holds free their seats without any background thread.",
+    "`confirm` turns an active hold into a booking with the right `paid`, and rejects expired or unknown holds with `HoldExpiredException`.",
+    "`cancel` applies the refund tiers from the brief, frees seats, and is safe to call twice.",
+    "Never oversell a flight and never lose a seat: capacity, active holds and confirmed seats stay consistent under many concurrent holds, confirms and cancels.",
+    "Use the exception types named in the brief and validate inputs before changing any state."
+  ],
+  bonus: [
+    "Add a new filter (for example a departure time window) without editing the search code: model a filter as a predicate on a flight and compose them.",
+    "Make the refund rule a pluggable policy so a fare-class-aware rule can replace it without touching the booking code.",
+    "A seat map: individual seat labels (12A) chosen by the user, with holds and bookings on specific seats.",
+    "A multi-leg hold that is all-or-nothing: if one leg is sold out, the seats already held on earlier legs are released.",
+    "Allow `cheapest` to cap the number of legs, or to rank by total travel time as a second cost function."
+  ],
+  rules: [
+    "In memory only. No database, no frameworks, no libraries beyond the Java 17 standard library.",
+    "Run it with `javac -d out *.java && java -cp out Tests` from the folder with all files. Do not edit Tests.java or the signatures in Api.java.",
+    "Start from `Solution.create`. You may add as many classes as you like in new files or in Solution.java.",
+    "Write a small `main` or extra tests of your own for anything the provided tests do not cover, such as your bonus work.",
+    "Keep the code readable: small classes, clear names, no god class. Comment the reason for any lock, not the obvious.",
+    "Time box: 90 minutes. Get search and the hold-confirm-cancel flow working first, then concurrency, then polish."
+  ],
+  pitfalls: [
+    "Modelling the search as airports and edges only, so a connection ignores arrival and departure times and a flight that left before you landed is used as a connection.",
+    "Off-by-one on the layover or the hold expiry: a gap exactly equal to the minimum rejected, or a hold still counted at its expiry instant.",
+    "Counting seats without a lock, or taking one lock for the check and another for the update, so two travellers both get the last seat.",
+    "Holding expired seats forever because nothing ever purges them, or relying on a timer thread that makes tests non-deterministic.",
+    "Counting a confirmed hold twice (as hold and as booking), or forgetting to remove the hold on confirm.",
+    "Applying the max price to the itinerary total in one place and per leg in another, or applying filters only to the first leg.",
+    "Hard-coding the refund tiers inside `cancel`, or recomputing the refund on a repeated cancel so it changes with the clock.",
+    "A global lock around the whole system so searches and unrelated flights wait on each other.",
+    "Searching by trying all permutations of flights, which does not scale, instead of one pass over flights ordered by departure time."
+  ],
+  files: [
+    { name: 'Api.java', role: 'starter', note: 'Interfaces, records and exceptions the tests use. It compiles as given. Do not change the signatures.', code: `import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/** Base type of every domain failure. Unchecked so callers are not forced to declare it. */
+class BookingException extends RuntimeException {
+    public BookingException(String message) { super(message); }
+}
+
+/** Unknown flight or booking id. */
+class NotFoundException extends BookingException {
+    public NotFoundException(String message) { super(message); }
+}
+
+/** Fewer free seats than requested. */
+class SoldOutException extends BookingException {
+    public SoldOutException(String message) { super(message); }
+}
+
+/** The hold is expired, was never created, or is otherwise no longer valid for confirmation. */
+class HoldExpiredException extends BookingException {
+    public HoldExpiredException(String message) { super(message); }
+}
+
+/**
+ * A scheduled flight. price is per seat in minor units. meals are the meal options offered
+ * on board, for example "veg" and "nonveg". All times are on one shared timeline (no time zones).
+ */
+record Flight(String id, String airline, String source, String destination,
+              LocalDateTime departure, LocalDateTime arrival, long price, int seats, Set<String> meals) {}
+
+/**
+ * Search filters, combined with AND. A null field means "do not filter on this".
+ * meal: the flight must offer that meal. airline: the flight must be operated by that airline.
+ * maxPrice: the flight's price must be less than or equal to this value.
+ */
+record SearchFilter(String meal, String airline, Long maxPrice) {
+    static SearchFilter none() { return new SearchFilter(null, null, null); }
+}
+
+/** An ordered list of flights, each starting where the previous one ended. */
+record Itinerary(List<Flight> legs) {
+    public long totalPrice() { return legs.stream().mapToLong(Flight::price).sum(); }
+    public int hops() { return legs.size(); }
+}
+
+/** Seats held for a user until expiresAt. */
+record Hold(String id, String flightId, String userId, int seats, LocalDateTime expiresAt) {}
+
+/** A confirmed purchase. paid = flight price x seats at the time of confirmation. */
+record Booking(String id, String flightId, String userId, int seats, long paid) {}
+
+/** The whole public surface the tests use. All amounts are long minor units. */
+interface FlightSystem {
+    /** Admin. See the brief for the validation rules (IllegalArgumentException). */
+    void addFlight(Flight flight);
+
+    /** Direct flights from source to destination matching the filter, cheapest first. */
+    List<Flight> searchDirect(String source, String destination, SearchFilter filter);
+
+    /** Itinerary with the lowest total price, or empty if none exists. */
+    Optional<Itinerary> cheapest(String source, String destination, SearchFilter filter, Duration minLayover);
+
+    /** Itinerary with the fewest flights; among those, the lowest total price. Empty if none exists. */
+    Optional<Itinerary> fewestHops(String source, String destination, SearchFilter filter, Duration minLayover);
+
+    /** Free seats right now: capacity minus confirmed seats minus seats in active holds. */
+    int availableSeats(String flightId);
+
+    /** Reserves seats for ttl. Throws SoldOutException if not enough are free. */
+    Hold hold(String flightId, String userId, int seats, Duration ttl);
+
+    /** Turns an active hold into a booking. Throws HoldExpiredException if it is no longer active. */
+    Booking confirm(String holdId);
+
+    /** Cancels a booking, frees its seats and returns the refund in minor units. */
+    long cancel(String bookingId);
+}
+` },
+    { name: 'Solution.java', role: 'starter', note: 'Your entry point. Implement FlightSystem and return it from create.', code: `import java.time.Clock;
+
+/**
+ * Edit this file. Tests.java calls only FlightSystem and this factory, so you are free to
+ * structure your own classes (in this file or new files in this folder) however you like.
+ * Read the current time only through the clock you receive: LocalDateTime.now(clock).
+ */
+public class Solution {
+    static FlightSystem create(Clock clock) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+}
+` },
+    { name: 'Tests.java', role: 'tests', note: 'Self-checking tests (21 cases, 4 concurrent). Never edited. Prints PASS or FAIL per case and a RESULT line.', code: `import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntFunction;
+
+/**
+ * Self-checking tests. Do not edit. Run: javac -d out *.java && java -cp out Tests
+ * Every test builds its own fresh system through Solution.create(clock).
+ */
+public class Tests {
+    static final AtomicInteger passed = new AtomicInteger(), total = new AtomicInteger();
+
+    // ---------- tiny harness ----------
+    static void test(String name, Runnable body) {
+        total.incrementAndGet();
+        try {
+            body.run();
+            passed.incrementAndGet();
+            System.out.println("PASS " + name);
+        } catch (Throwable t) {
+            String msg = String.valueOf(t.getMessage());
+            if (!(t instanceof AssertionError)) msg = t.getClass().getSimpleName() + ": " + msg;
+            System.out.println("FAIL " + name + ": " + msg);
+        }
+    }
+
+    static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    static void eq(long expected, long actual, String what) {
+        if (expected != actual) throw new AssertionError(what + ": expected " + expected + " but was " + actual);
+    }
+
+    /** Insists on the given exception class or a subclass; any other outcome (including no exception) fails. */
+    static void expectThrows(Class<? extends Throwable> type, Runnable body) {
+        try {
+            body.run();
+        } catch (Throwable t) {
+            if (type.isInstance(t)) return;
+            throw new AssertionError("expected " + type.getSimpleName() + " but got " + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+        throw new AssertionError("expected " + type.getSimpleName() + " but nothing was thrown");
+    }
+
+    /** Runs n tasks that all start at the same moment. Each result is the return value or the Throwable thrown. */
+    static List<Object> parallel(int n, IntFunction<Object> task) {
+        ExecutorService pool = Executors.newFixedThreadPool(n, r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
+        try {
+            CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+            List<Future<Object>> futures = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                final int id = i;
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    go.await();
+                    try { return task.apply(id); } catch (Throwable t) { return t; }
+                }));
+            }
+            if (!ready.await(10, TimeUnit.SECONDS)) throw new AssertionError("worker threads did not start");
+            go.countDown();
+            List<Object> out = new ArrayList<>();
+            for (Future<Object> f : futures) {
+                try { out.add(f.get(10, TimeUnit.SECONDS)); }
+                catch (TimeoutException e) { throw new AssertionError("a thread did not finish within 10 s (deadlock?)"); }
+                catch (ExecutionException e) { throw new AssertionError("worker failed: " + e.getCause()); }
+            }
+            return out;
+        } catch (InterruptedException e) {
+            throw new AssertionError("interrupted");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    static long countOk(List<Object> results) { return results.stream().filter(r -> !(r instanceof Throwable)).count(); }
+
+    static long countFailed(List<Object> results, Class<? extends Throwable> type) {
+        long n = 0;
+        for (Object r : results) {
+            if (r instanceof Throwable t) {
+                if (!type.isInstance(t)) throw new AssertionError("unexpected failure: " + t);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    // ---------- fixtures ----------
+    static final LocalDateTime START = LocalDateTime.of(2027, 3, 1, 0, 0);
+
+    static class TestClock extends Clock {
+        private volatile LocalDateTime now = START;
+        void set(LocalDateTime t) { now = t; }
+        void advance(Duration d) { now = now.plus(d); }
+        public ZoneId getZone() { return ZoneOffset.UTC; }
+        public Clock withZone(ZoneId zone) { return this; }
+        public Instant instant() { return now.toInstant(ZoneOffset.UTC); }
+    }
+
+    /** Time on the day of the sample flights, 2027-03-10. */
+    static LocalDateTime at(int hour, int minute) { return LocalDateTime.of(2027, 3, 10, hour, minute); }
+
+    static Flight flight(String id, String airline, String from, String to, LocalDateTime dep, LocalDateTime arr,
+                         long price, int seats, String... meals) {
+        return new Flight(id, airline, from, to, dep, arr, price, seats, Set.of(meals));
+    }
+
+    static List<String> ids(Itinerary it) {
+        List<String> out = new ArrayList<>();
+        for (Flight f : it.legs()) out.add(f.id());
+        return out;
+    }
+
+    static List<String> ids(List<Flight> flights) {
+        List<String> out = new ArrayList<>();
+        for (Flight f : flights) out.add(f.id());
+        return out;
+    }
+
+    static void checkIds(Optional<Itinerary> found, String what, String... expected) {
+        check(found.isPresent(), what + ": expected an itinerary " + List.of(expected) + " but found none");
+        check(ids(found.get()).equals(List.of(expected)), what + ": expected " + List.of(expected) + " but got " + ids(found.get()));
+        List<Flight> legs = found.get().legs();
+        for (int i = 1; i < legs.size(); i++) {
+            check(legs.get(i - 1).destination().equals(legs.get(i).source()), what + ": legs must connect");
+        }
+    }
+
+    /** Network used by the search tests. All on 2027-03-10. Price in minor units.
+     *  DEL-BOM:  F1 AI 06:00-08:00 5000 veg | F2 XY 09:00-11:00 3000 (no meals)
+     *  DEL-BLR:  F3 AI 06:00-08:30 4000 veg,nonveg   BLR-BOM: F4 AI 10:00-11:30 2000 veg
+     *  BOM-GOA:  F5 XY 12:00-13:00 1500 veg | F6 AI 09:30-10:30 1000 (no meals)
+     *  DEL-GOA:  F7 AI 07:00-10:00 9000 veg
+     *  JAI-LKO J1 06:00-07:00 800 | LKO-PNQ J2 08:30-10:00 700 | PNQ-AMD J3 11:30-12:30 600
+     *  JAI-AMD J4 13:00-14:30 5000 | LKO-AMD J5 09:30-11:30 3000   (all airline JT) */
+    static FlightSystem network() {
+        FlightSystem s = Solution.create(new TestClock());
+        s.addFlight(flight("F1", "AI", "DEL", "BOM", at(6, 0), at(8, 0), 5000, 10, "veg"));
+        s.addFlight(flight("F2", "XY", "DEL", "BOM", at(9, 0), at(11, 0), 3000, 10));
+        s.addFlight(flight("F3", "AI", "DEL", "BLR", at(6, 0), at(8, 30), 4000, 10, "veg", "nonveg"));
+        s.addFlight(flight("F4", "AI", "BLR", "BOM", at(10, 0), at(11, 30), 2000, 10, "veg"));
+        s.addFlight(flight("F5", "XY", "BOM", "GOA", at(12, 0), at(13, 0), 1500, 10, "veg"));
+        s.addFlight(flight("F6", "AI", "BOM", "GOA", at(9, 30), at(10, 30), 1000, 10));
+        s.addFlight(flight("F7", "AI", "DEL", "GOA", at(7, 0), at(10, 0), 9000, 10, "veg"));
+        s.addFlight(flight("J1", "JT", "JAI", "LKO", at(6, 0), at(7, 0), 800, 10));
+        s.addFlight(flight("J2", "JT", "LKO", "PNQ", at(8, 30), at(10, 0), 700, 10));
+        s.addFlight(flight("J3", "JT", "PNQ", "AMD", at(11, 30), at(12, 30), 600, 10));
+        s.addFlight(flight("J4", "JT", "JAI", "AMD", at(13, 0), at(14, 30), 5000, 10));
+        s.addFlight(flight("J5", "JT", "LKO", "AMD", at(9, 30), at(11, 30), 3000, 10));
+        return s;
+    }
+
+    static final Duration MIN60 = Duration.ofMinutes(60);
+    static final SearchFilter NONE = SearchFilter.none();
+
+    /** One flight DEL-BOM departing 2027-03-10 12:00 at price 10000. */
+    static FlightSystem withFlight(TestClock clock, int seats) {
+        FlightSystem s = Solution.create(clock);
+        s.addFlight(flight("H1", "AI", "DEL", "BOM", at(12, 0), at(14, 0), 10000, seats, "veg"));
+        return s;
+    }
+
+    // ---------- main ----------
+    public static void main(String[] args) {
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            System.out.println("FAIL watchdog: tests did not finish within 90 s (deadlock or endless loop)");
+            System.out.println("RESULT passed=" + passed.get() + " total=" + (total.get() + 1));
+            System.out.flush();
+            Runtime.getRuntime().halt(1);
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        test("addFlight rejects invalid flights", () -> {
+            FlightSystem s = Solution.create(new TestClock());
+            expectThrows(IllegalArgumentException.class, () -> s.addFlight(flight("A", "AI", "DEL", "BOM", at(10, 0), at(9, 0), 100, 5)));
+            expectThrows(IllegalArgumentException.class, () -> s.addFlight(flight("A", "AI", "DEL", "BOM", at(10, 0), at(10, 0), 100, 5)));
+            expectThrows(IllegalArgumentException.class, () -> s.addFlight(flight("A", "AI", "DEL", "BOM", at(10, 0), at(12, 0), 100, 0)));
+            expectThrows(IllegalArgumentException.class, () -> s.addFlight(flight("A", "AI", "DEL", "BOM", at(10, 0), at(12, 0), -1, 5)));
+            expectThrows(IllegalArgumentException.class, () -> s.addFlight(flight("A", "AI", "DEL", "DEL", at(10, 0), at(12, 0), 100, 5)));
+            s.addFlight(flight("A", "AI", "DEL", "BOM", at(10, 0), at(12, 0), 100, 5));
+            expectThrows(IllegalArgumentException.class, () -> s.addFlight(flight("A", "XY", "BOM", "GOA", at(10, 0), at(12, 0), 100, 5)));
+            eq(1, s.searchDirect("DEL", "BOM", NONE).size(), "only the valid flight exists");
+            eq(0, s.searchDirect("BOM", "GOA", NONE).size(), "the duplicate id was not added");
+        });
+
+        test("direct search returns matching flights cheapest first", () -> {
+            FlightSystem s = network();
+            check(ids(s.searchDirect("DEL", "BOM", NONE)).equals(List.of("F2", "F1")), "DEL-BOM cheapest first, got " + ids(s.searchDirect("DEL", "BOM", NONE)));
+            check(ids(s.searchDirect("BOM", "GOA", NONE)).equals(List.of("F6", "F5")), "BOM-GOA cheapest first");
+            check(ids(s.searchDirect("DEL", "GOA", NONE)).equals(List.of("F7")), "DEL-GOA has one direct flight");
+            check(s.searchDirect("GOA", "DEL", NONE).isEmpty(), "no flights in the other direction");
+            check(s.searchDirect("DEL", "XXX", NONE).isEmpty(), "unknown airport gives an empty list, not an exception");
+        });
+
+        test("filters combine with AND", () -> {
+            FlightSystem s = network();
+            check(ids(s.searchDirect("DEL", "BOM", new SearchFilter("veg", null, null))).equals(List.of("F1")), "meal only");
+            check(ids(s.searchDirect("DEL", "BOM", new SearchFilter(null, "XY", null))).equals(List.of("F2")), "airline only");
+            check(ids(s.searchDirect("DEL", "BOM", new SearchFilter(null, null, 4000L))).equals(List.of("F2")), "max price only");
+            check(s.searchDirect("DEL", "BOM", new SearchFilter("veg", "XY", null)).isEmpty(), "XY AND veg matches nothing");
+            check(s.searchDirect("DEL", "BOM", new SearchFilter(null, "AI", 4000L)).isEmpty(), "AI AND max 4000 matches nothing");
+            check(ids(s.searchDirect("DEL", "BOM", new SearchFilter("veg", "AI", 5000L))).equals(List.of("F1")), "all three together");
+            check(s.searchDirect("DEL", "BOM", new SearchFilter("nonveg", null, null)).isEmpty(), "no flight offers nonveg on this route");
+        });
+
+        test("max price is inclusive", () -> {
+            FlightSystem s = network();
+            check(ids(s.searchDirect("DEL", "BOM", new SearchFilter(null, null, 5000L))).equals(List.of("F2", "F1")), "5000 includes the 5000 flight");
+            check(ids(s.searchDirect("DEL", "BOM", new SearchFilter(null, null, 4999L))).equals(List.of("F2")), "4999 excludes it");
+            check(s.searchDirect("DEL", "BOM", new SearchFilter(null, null, 2999L)).isEmpty(), "2999 excludes everything");
+        });
+
+        test("cheapest itinerary: a connection can beat the direct flight, and a direct flight can beat a connection", () -> {
+            FlightSystem s = network();
+            checkIds(s.cheapest("DEL", "GOA", NONE, MIN60), "DEL-GOA", "F2", "F5");
+            eq(4500, s.cheapest("DEL", "GOA", NONE, MIN60).get().totalPrice(), "total price");
+            checkIds(s.cheapest("DEL", "BOM", NONE, MIN60), "DEL-BOM", "F2");
+            check(s.cheapest("GOA", "DEL", NONE, MIN60).isEmpty(), "no route back");
+        });
+
+        test("fewest hops prefers fewer flights over price, ties go to the cheaper itinerary", () -> {
+            FlightSystem s = network();
+            checkIds(s.fewestHops("DEL", "GOA", NONE, MIN60), "unfiltered", "F7");
+            SearchFilter cheapLegs = new SearchFilter(null, null, 5000L); // removes F7
+            checkIds(s.fewestHops("DEL", "GOA", cheapLegs, MIN60), "two hops, cheapest pair at 60 min", "F2", "F5");
+            checkIds(s.fewestHops("DEL", "GOA", cheapLegs, Duration.ofMinutes(90)), "two hops, cheapest pair at 90 min", "F1", "F6");
+            eq(1, s.fewestHops("DEL", "BOM", NONE, MIN60).get().hops(), "direct is one hop");
+        });
+
+        test("minimum layover: exactly the minimum is allowed, one minute less is not", () -> {
+            FlightSystem s = network();
+            checkIds(s.cheapest("DEL", "GOA", NONE, Duration.ZERO), "layover 0", "F2", "F5");
+            checkIds(s.cheapest("DEL", "GOA", NONE, Duration.ofMinutes(60)), "layover 60 (F2 lands 11:00, F5 leaves 12:00)", "F2", "F5");
+            checkIds(s.cheapest("DEL", "GOA", NONE, Duration.ofMinutes(61)), "layover 61", "F1", "F6");
+            checkIds(s.cheapest("DEL", "GOA", NONE, Duration.ofMinutes(90)), "layover 90 (F1 lands 08:00, F6 leaves 09:30)", "F1", "F6");
+            checkIds(s.cheapest("DEL", "GOA", NONE, Duration.ofMinutes(91)), "layover 91", "F1", "F5");
+            checkIds(s.cheapest("DEL", "GOA", NONE, Duration.ofMinutes(241)), "layover 241 leaves only the direct flight", "F7");
+        });
+
+        test("three-leg itineraries are found; cheapest and fewest hops differ", () -> {
+            FlightSystem s = network();
+            checkIds(s.cheapest("JAI", "AMD", NONE, MIN60), "cheapest JAI-AMD", "J1", "J2", "J3");
+            eq(2100, s.cheapest("JAI", "AMD", NONE, MIN60).get().totalPrice(), "three legs total");
+            checkIds(s.fewestHops("JAI", "AMD", NONE, MIN60), "fewest hops JAI-AMD", "J4");
+            checkIds(s.cheapest("JAI", "AMD", NONE, Duration.ofMinutes(90)), "layover 90 still allows 07:00 -> 08:30", "J1", "J2", "J3");
+            checkIds(s.cheapest("JAI", "AMD", NONE, Duration.ofMinutes(91)), "layover 91 breaks the chain", "J1", "J5");
+            checkIds(s.fewestHops("JAI", "AMD", NONE, Duration.ofMinutes(91)), "fewest hops with layover 91", "J4");
+        });
+
+        test("filters apply to every leg of an itinerary", () -> {
+            FlightSystem s = network();
+            checkIds(s.cheapest("DEL", "GOA", new SearchFilter("veg", null, null), MIN60), "veg on every leg", "F1", "F5");
+            checkIds(s.fewestHops("DEL", "GOA", new SearchFilter("veg", null, null), MIN60), "veg fewest hops", "F7");
+            checkIds(s.cheapest("DEL", "GOA", new SearchFilter(null, "AI", null), MIN60), "airline AI on every leg", "F1", "F6");
+            checkIds(s.cheapest("DEL", "GOA", new SearchFilter(null, "AI", 5000L), MIN60), "AI and each leg <= 5000", "F1", "F6");
+            checkIds(s.fewestHops("DEL", "GOA", new SearchFilter(null, "AI", 5000L), MIN60), "AI and each leg <= 5000, fewest hops", "F1", "F6");
+            check(s.cheapest("DEL", "GOA", new SearchFilter(null, "ZZ", null), MIN60).isEmpty(), "no flights of that airline");
+            check(s.fewestHops("DEL", "GOA", new SearchFilter("nonveg", null, null), MIN60).isEmpty(), "nonveg exists only on F3, so no route");
+            check(s.cheapest("DEL", "GOA", new SearchFilter(null, null, 900L), MIN60).isEmpty(), "every leg must be within the max price");
+        });
+
+        test("hold takes seats, sold out is reported, exactly the free seats can be held", () -> {
+            TestClock clock = new TestClock();
+            FlightSystem s = withFlight(clock, 5);
+            eq(5, s.availableSeats("H1"), "initial seats");
+            Hold h = s.hold("H1", "u1", 2, Duration.ofMinutes(10));
+            check(h.id() != null && h.flightId().equals("H1") && h.userId().equals("u1") && h.seats() == 2, "hold fields");
+            check(h.expiresAt().equals(START.plusMinutes(10)), "expiresAt is now plus ttl");
+            eq(3, s.availableSeats("H1"), "seats after hold");
+            expectThrows(SoldOutException.class, () -> s.hold("H1", "u2", 4, Duration.ofMinutes(10)));
+            eq(3, s.availableSeats("H1"), "failed hold changes nothing");
+            s.hold("H1", "u2", 3, Duration.ofMinutes(10));
+            eq(0, s.availableSeats("H1"), "all seats held");
+            expectThrows(SoldOutException.class, () -> s.hold("H1", "u3", 1, Duration.ofMinutes(10)));
+        });
+
+        test("hold validates its arguments", () -> {
+            FlightSystem s = withFlight(new TestClock(), 5);
+            expectThrows(NotFoundException.class, () -> s.hold("NOPE", "u1", 1, Duration.ofMinutes(10)));
+            expectThrows(NotFoundException.class, () -> s.availableSeats("NOPE"));
+            expectThrows(IllegalArgumentException.class, () -> s.hold("H1", "u1", 0, Duration.ofMinutes(10)));
+            expectThrows(IllegalArgumentException.class, () -> s.hold("H1", "u1", 1, Duration.ZERO));
+            expectThrows(IllegalArgumentException.class, () -> s.hold("H1", "u1", 1, Duration.ofMinutes(-5)));
+            eq(5, s.availableSeats("H1"), "invalid requests hold nothing");
+        });
+
+        test("a hold is active strictly before expiresAt and frees its seats at expiresAt", () -> {
+            TestClock clock = new TestClock();
+            FlightSystem s = withFlight(clock, 5);
+            Hold early = s.hold("H1", "u1", 2, Duration.ofMinutes(10));
+            clock.advance(Duration.ofMinutes(10).minusSeconds(1));
+            eq(3, s.availableSeats("H1"), "still held one second before expiry");
+            Booking b = s.confirm(early.id());
+            check(b != null, "confirm one second before expiry works");
+            Hold late = s.hold("H1", "u2", 2, Duration.ofMinutes(10));
+            clock.advance(Duration.ofMinutes(10));
+            eq(3, s.availableSeats("H1"), "expired hold released its seats, the confirmed booking did not");
+            expectThrows(HoldExpiredException.class, () -> s.confirm(late.id()));
+            eq(3, s.availableSeats("H1"), "failed confirm changes nothing");
+            expectThrows(HoldExpiredException.class, () -> s.confirm("H-unknown"));
+        });
+
+        test("expired seats can be taken by someone else", () -> {
+            TestClock clock = new TestClock();
+            FlightSystem s = withFlight(clock, 1);
+            Hold a = s.hold("H1", "u1", 1, Duration.ofMinutes(5));
+            expectThrows(SoldOutException.class, () -> s.hold("H1", "u2", 1, Duration.ofMinutes(5)));
+            clock.advance(Duration.ofMinutes(5));
+            Hold b = s.hold("H1", "u2", 1, Duration.ofMinutes(5));
+            check(s.confirm(b.id()) != null, "second user confirms");
+            expectThrows(HoldExpiredException.class, () -> s.confirm(a.id()));
+            eq(0, s.availableSeats("H1"), "the seat belongs to u2");
+        });
+
+        test("confirm creates a booking that never expires", () -> {
+            TestClock clock = new TestClock();
+            FlightSystem s = withFlight(clock, 5);
+            Hold h = s.hold("H1", "u1", 2, Duration.ofMinutes(10));
+            clock.advance(Duration.ofMinutes(5));
+            Booking b = s.confirm(h.id());
+            check(b.id() != null && b.flightId().equals("H1") && b.userId().equals("u1") && b.seats() == 2, "booking fields");
+            eq(20000, b.paid(), "paid = price x seats");
+            eq(3, s.availableSeats("H1"), "confirming does not count the seats twice");
+            clock.advance(Duration.ofDays(5));
+            eq(3, s.availableSeats("H1"), "a confirmed booking never expires");
+        });
+
+        test("refund tiers: full at 24h or more, half from 2h up to 24h, nothing under 2h", () -> {
+            LocalDateTime dep = at(12, 0);
+            Object[][] cases = {
+                {dep.minusHours(48), 20000L}, {dep.minusHours(24), 20000L},
+                {dep.minusHours(24).plusMinutes(1), 10000L}, {dep.minusHours(2), 10000L},
+                {dep.minusHours(2).plusMinutes(1), 0L}, {dep.plusHours(1), 0L}
+            };
+            for (Object[] c : cases) {
+                TestClock clock = new TestClock();
+                FlightSystem s = withFlight(clock, 5);
+                Booking b = s.confirm(s.hold("H1", "u1", 2, Duration.ofMinutes(10)).id());
+                clock.set((LocalDateTime) c[0]);
+                eq((Long) c[1], s.cancel(b.id()), "refund when cancelling at " + c[0]);
+                eq(5, s.availableSeats("H1"), "seats are freed by cancel at " + c[0]);
+            }
+        });
+
+        test("half refund rounds down", () -> {
+            TestClock clock = new TestClock();
+            FlightSystem s = Solution.create(clock);
+            s.addFlight(flight("ODD", "AI", "DEL", "BOM", at(12, 0), at(14, 0), 1001, 5));
+            Booking b = s.confirm(s.hold("ODD", "u1", 1, Duration.ofMinutes(10)).id());
+            clock.set(at(7, 0));
+            eq(500, s.cancel(b.id()), "half of 1001 rounded down");
+        });
+
+        test("cancel twice returns the same refund and frees seats once; unknown booking", () -> {
+            TestClock clock = new TestClock();
+            FlightSystem s = withFlight(clock, 10);
+            Booking keep = s.confirm(s.hold("H1", "u1", 2, Duration.ofMinutes(10)).id());
+            Booking b = s.confirm(s.hold("H1", "u2", 3, Duration.ofMinutes(10)).id());
+            eq(5, s.availableSeats("H1"), "after two bookings");
+            eq(30000, s.cancel(b.id()), "full refund well before departure");
+            eq(8, s.availableSeats("H1"), "three seats freed");
+            clock.set(at(7, 0));
+            eq(30000, s.cancel(b.id()), "second cancel returns the original refund, not a recomputed one");
+            eq(8, s.availableSeats("H1"), "seats are not freed twice");
+            expectThrows(NotFoundException.class, () -> s.cancel("B-unknown"));
+            check(keep != null, "other booking untouched");
+        });
+
+        test("concurrent: two buyers race for the last seat, exactly one gets it", () -> {
+            for (int round = 0; round < 30; round++) {
+                FlightSystem s = withFlight(new TestClock(), 1);
+                List<Object> results = parallel(2, i -> s.hold("H1", "u" + i, 1, Duration.ofMinutes(10)));
+                eq(1, countOk(results), "holds granted in round " + round);
+                eq(1, countFailed(results, SoldOutException.class), "the loser gets SoldOutException");
+                eq(0, s.availableSeats("H1"), "no seat left, none negative");
+            }
+        });
+
+        test("concurrent: many holds against a limited number of seats never oversell", () -> {
+            for (int round = 0; round < 10; round++) {
+                FlightSystem s = withFlight(new TestClock(), 10);
+                List<Object> results = parallel(40, i -> s.hold("H1", "u" + i, 1, Duration.ofMinutes(10)));
+                eq(10, countOk(results), "holds granted in round " + round);
+                eq(30, countFailed(results, SoldOutException.class), "the rest are sold out");
+                eq(0, s.availableSeats("H1"), "no seat left");
+                Set<String> idsSeen = new HashSet<>();
+                for (Object r : results) if (r instanceof Hold h) idsSeen.add(h.id());
+                eq(10, idsSeen.size(), "hold ids are unique");
+            }
+        });
+
+        test("concurrent: hold then confirm from many threads books exactly the capacity", () -> {
+            for (int round = 0; round < 10; round++) {
+                FlightSystem s = withFlight(new TestClock(), 5);
+                List<Object> results = parallel(20, i -> s.confirm(s.hold("H1", "u" + i, 1, Duration.ofHours(1)).id()));
+                eq(5, countOk(results), "bookings in round " + round);
+                eq(15, countFailed(results, SoldOutException.class), "the rest could not even hold");
+                eq(0, s.availableSeats("H1"), "flight is full, never oversold");
+                Set<String> bookingIds = new HashSet<>();
+                for (Object r : results) if (r instanceof Booking b) bookingIds.add(b.id());
+                eq(5, bookingIds.size(), "booking ids are unique");
+            }
+        });
+
+        test("concurrent: cancelling one booking from many threads frees its seats once", () -> {
+            for (int round = 0; round < 10; round++) {
+                FlightSystem s = withFlight(new TestClock(), 10);
+                s.confirm(s.hold("H1", "keep", 2, Duration.ofMinutes(10)).id());
+                Booking b = s.confirm(s.hold("H1", "u1", 3, Duration.ofMinutes(10)).id());
+                List<Object> results = parallel(8, i -> s.cancel(b.id()));
+                eq(8, countOk(results), "every cancel returns normally in round " + round);
+                for (Object r : results) eq(30000, (Long) r, "every cancel reports the same refund");
+                eq(8, s.availableSeats("H1"), "seats freed once: 10 - 2 kept");
+            }
+        });
+
+        System.out.println("RESULT passed=" + passed.get() + " total=" + total.get());
+        System.exit(passed.get() == total.get() ? 0 : 1);
+    }
+}
+` }
+  ],
+  run: 'javac -d out *.java && java -cp out Tests',
+  rubric: [
+    { id: 'search', label: 'Search and itineraries', points: 20, full: "Direct search, cheapest and fewest-hops work for any number of legs, honour the layover boundary exactly, apply filters to every leg, and return empty results cleanly." },
+    { id: 'holds', label: 'Holds, confirm and cancel flow', points: 20, full: "Hold, expiry at the exact instant, confirm, cancel and refund tiers all match the brief, with no double counting of seats and idempotent cancel." },
+    { id: 'invariants', label: 'Invariants and edge cases', points: 12, full: "Boundaries (exactly the free seats, 24 h and 2 h refund edges, max price inclusive), input validation and failed operations that change nothing are all handled." },
+    { id: 'concurrency', label: 'Concurrency safety', points: 20, full: "Free-seat check and reservation are one atomic step per flight, confirm and cancel use the same guard, locks are per flight rather than global, and the concurrent tests pass on every run." },
+    { id: 'extensibility', label: 'Extensibility of filters and refund', points: 10, full: "Filters compose as predicates and the refund rule is a swappable policy, so a new filter or rule is a new class, not an edit of search or booking code." },
+    { id: 'quality', label: 'Code quality and naming', points: 8, full: "Small cohesive classes, immutable value types, money in long minor units, a clear separation between search, seat inventory and booking, and locks documented by the invariant they guard." },
+    { id: 'own-tests', label: 'Own tests or demo', points: 5, full: "A runnable main or extra tests covering at least one thing the provided tests do not, such as your bonus feature." },
+    { id: 'bonus', label: 'Bonus work', points: 5, full: "At least one bonus item is implemented cleanly without weakening the core guarantees." }
+  ],
+  checked: '2026-12-15'
+});
+
+} catch (e) { console.error('[bundle] mc-flight-booking.js:', e); } })();
+
+/* content/machine-coding/mc-food-ordering.js */
+;(function(){ try {
+SDH.addMachine({
+  id: "mc-food-ordering",
+  title: "Food Ordering: restaurant selection with capacity",
+  subtitle: "Menus, a pluggable restaurant-selection strategy, an order lifecycle that frees capacity, and a hard capacity limit under concurrent orders.",
+  level: 2,
+  minutes: 90,
+  topic: "lld-food-ordering",
+  language: "java",
+  brief: [
+    {
+      t: "p",
+      text: "Build the ordering core of a food delivery service, in memory. Restaurants publish a menu and accept only a limited number of orders at the same time (their **capacity**). A customer sends the items they want and the service picks one restaurant for the whole order using a **selection policy**, accepts it, and tracks it until it is delivered. Delivering an order frees one unit of that restaurant's capacity."
+    },
+    {
+      t: "p",
+      text: "There is no cart, payment, delivery partner or user interface. The interesting parts are choosing the restaurant with exact, testable rules, keeping the order lifecycle legal, and never accepting more orders than a restaurant's capacity even when many customers order at once. The same domain is explored at product level in the reference design for this topic, which you can read after you finish."
+    },
+    {
+      t: "h",
+      text: "Entities"
+    },
+    {
+      t: "table",
+      head: [
+        "Entity",
+        "Meaning"
+      ],
+      rows: [
+        [
+          "Restaurant",
+          "Id, name, `capacity` (maximum orders that are ACCEPTED or DISPATCHED at once), `rating` (0.0 to 5.0) and a menu."
+        ],
+        [
+          "Menu item",
+          "An `itemId` with a price. Prices are `long` **minor units** (for example paise or cents). Never use floating point for money."
+        ],
+        [
+          "Order",
+          "Id, customer, the chosen restaurant, the requested lines, the total price fixed at placement, a status and the time it was placed."
+        ],
+        [
+          "SelectionPolicy",
+          "`LOWEST_PRICE` or `HIGHEST_RATING`. Decides which eligible restaurant gets the order."
+        ],
+        [
+          "OrderStatus",
+          "`ACCEPTED`, then `DISPATCHED`, then `DELIVERED`. Nothing else is allowed."
+        ]
+      ]
+    },
+    {
+      t: "h",
+      text: "Operations (match Api.java exactly)"
+    },
+    {
+      t: "code",
+      lang: "java",
+      code: `void addRestaurant(String restaurantId, String name, int capacity, double rating);
+void setMenuItem(String restaurantId, String itemId, long priceMinor);   // add or replace a price
+void removeMenuItem(String restaurantId, String itemId);
+void updateRating(String restaurantId, double rating);                     // replaces the rating
+
+Order placeOrder(String customerId, List<OrderLine> lines, SelectionPolicy policy);
+Order getOrder(String orderId);                                            // snapshot, current status
+void markDispatched(String orderId);                                       // ACCEPTED -> DISPATCHED
+void markDelivered(String orderId);                                        // DISPATCHED -> DELIVERED, frees capacity
+int activeOrders(String restaurantId);                                     // ACCEPTED + DISPATCHED`
+    },
+    {
+      t: "p",
+      text: "Your entry point is `Solution.create(Clock clock)`, which must return your `OrderingApi`. The tests call only that factory and the interface, so you are free to design the classes behind it any way you like."
+    },
+    {
+      t: "h",
+      text: "Exact rules"
+    },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "**Eligible restaurant.** A restaurant is eligible for an order when every requested `itemId` is on its menu at that moment **and** its `activeOrders` is below its `capacity`.",
+        "**Order total.** The sum of `price * quantity` over the lines, using the prices at the moment of placement. The total is stored on the order and never changes afterwards, even if the menu changes later.",
+        "**LOWEST_PRICE.** Choose the eligible restaurant with the smallest total. Ties go to the restaurant whose id is smaller by `String.compareTo`. Ratings are ignored.",
+        "**HIGHEST_RATING.** Choose the eligible restaurant with the highest rating. Ties go to the smaller id by `String.compareTo`. Prices are ignored (the order is still charged that restaurant's prices).",
+        "**Nothing eligible.** Throw `NoRestaurantAvailableException` and change nothing. This also applies when an item is on no menu at all, or when no restaurants exist.",
+        "**Placement.** A new order has status `ACCEPTED` and occupies one unit of capacity immediately. `placedAt` is `clock.instant()` of the injected clock. `id` is a unique non-blank string (its format is yours). `lines` keeps the order the caller gave.",
+        "**Lifecycle.** `markDispatched` is legal only from ACCEPTED, `markDelivered` only from DISPATCHED. Any other call throws `InvalidStateException` and changes nothing. A DISPATCHED order still occupies capacity; only `markDelivered` frees it, exactly once.",
+        "**Menu and rating changes.** They affect later placements only. Orders already placed keep their restaurant, lines and total. `removeMenuItem` for an item that is not on the menu does nothing.",
+        "**Validation** (all throw `InvalidRequestException`, checked before any selection, and a failed call changes nothing): blank ids or names, `capacity < 1`, rating outside 0.0 to 5.0, `priceMinor < 1`, an empty line list, `quantity < 1`, the same `itemId` on two lines, a null policy, a duplicate restaurant id.",
+        "**Unknown ids.** Any method given a restaurant id that was never added throws `UnknownRestaurantException`; any method given an unknown order id throws `UnknownOrderException`.",
+        "**Concurrency.** Any method may be called from many threads at once. The number of ACCEPTED plus DISPATCHED orders of a restaurant must never exceed its capacity, and concurrent calls must never free the same order's capacity twice."
+      ]
+    },
+    {
+      t: "h",
+      text: "Worked sample"
+    },
+    {
+      t: "code",
+      lang: "text",
+      caption: "Order ids below (o1, o2, ...) are labels; your service chooses real ids. Totals are minor units.",
+      code: `addRestaurant r1 "Spice Hub"   capacity 2, rating 4.2   menu: burger 250, fries 100
+addRestaurant r2 "Grill House" capacity 1, rating 4.8   menu: burger 240, fries 120
+
+1. placeOrder(burger x2, fries x1, LOWEST_PRICE)
+     r1 = 2*250 + 100 = 600, r2 = 2*240 + 120 = 600   -> tie, smaller id wins
+     => o1 at r1, total 600, ACCEPTED                 (active: r1=1, r2=0)
+2. placeOrder(burger x1, HIGHEST_RATING)
+     r2 has the best rating (4.8)
+     => o2 at r2, total 240                           (active: r1=1, r2=1)
+3. placeOrder(burger x1, HIGHEST_RATING)
+     r2 is at capacity (1 of 1), so only r1 is eligible
+     => o3 at r1, total 250                           (active: r1=2, r2=1)
+4. placeOrder(burger x1, LOWEST_PRICE)
+     r1 and r2 are both full   => NoRestaurantAvailableException
+5. markDelivered(o2)           => InvalidStateException (o2 is still ACCEPTED)
+6. markDispatched(o2); markDelivered(o2)              (active: r1=2, r2=0)
+7. placeOrder(burger x1, HIGHEST_RATING)
+     => o4 at r2, total 240                           (active: r1=2, r2=1)`
+    },
+    {
+      t: "callout",
+      kind: "tip",
+      title: "Where the variation point is",
+      text: "The restaurant-selection rule is the part that will change next (distance, preparation time, a weighted score). Keep `placeOrder` independent of how restaurants are ranked, so a new rule is a new class and not another `if` in the ordering flow."
+    }
+  ],
+  requirements: [
+    "Implement every `OrderingApi` method with the exact rules in the brief, including the tie-breaks by restaurant id.",
+    "Select the restaurant through a replaceable strategy abstraction instead of a `switch` inside the ordering flow.",
+    "Fix the order total at placement time in long minor units and keep it unchanged when the menu changes.",
+    "Make the order lifecycle a single guarded place: only ACCEPTED -> DISPATCHED -> DELIVERED, anything else throws `InvalidStateException`.",
+    "Track each restaurant's active orders so capacity is occupied on placement and freed exactly once on delivery.",
+    "Never exceed a restaurant's capacity when many threads place orders at the same time, and make the check-and-reserve step atomic.",
+    "Throw the specified exception types for validation failures, unknown ids, no eligible restaurant and illegal status changes, leaving state untouched on every failure.",
+    "Take the order timestamp from the injected `Clock`, never from wall time."
+  ],
+  bonus: [
+    "Add a third selection rule (for example the best rating among restaurants within 10 percent of the lowest price) without editing any existing strategy or the ordering flow.",
+    "Put coupons and a surge multiplier in a separate pricing layer that runs after selection, and decide in your notes whether selection should rank by the discounted or the list price.",
+    "Add order cancellation (ACCEPTED or DISPATCHED to CANCELLED) that frees capacity exactly once and is safe against a concurrent delivery.",
+    "Add a per-customer idempotency key so a retried `placeOrder` returns the first order instead of creating a second one.",
+    "Replace one global lock with a finer scheme (per restaurant) and explain how you keep selection plus reservation atomic."
+  ],
+  rules: [
+    "Everything in memory. No frameworks, no database, no network, no build tool: Java 17 and the standard library only.",
+    "Run with the command below. `Tests.java` and the types in `Api.java` are fixed; do not edit them. Put your classes in `Solution.java` or new `.java` files in the same folder.",
+    "Time box: about 90 minutes. Get all tests green first, then refactor and add your own tests or a small `main` demo.",
+    "Use the injected `Clock` for time and `long` minor units for money.",
+    "Keep the code readable the way you would for a review: small classes, clear names, no unexplained magic numbers.",
+    "Write your own tests or a demo `main` for the cases the provided tests do not cover (your strategy, bonus features)."
+  ],
+  pitfalls: [
+    "Checking capacity and then incrementing the counter as two separate steps. Two threads both pass the check and the restaurant ends up over capacity.",
+    "Locking only the counter but not the selection: a restaurant picked as best can become full before the reservation happens, and the order lands on the wrong restaurant or exceeds capacity.",
+    "A `switch` or `if` chain on `SelectionPolicy` inside `placeOrder`. Adding a strategy then edits the core flow, which is exactly what the variation point should avoid.",
+    "Computing the total from the live menu each time `getOrder` is called, so a later price change rewrites old orders.",
+    "Ignoring the tie-break rules, or implementing them with an unstable comparison so equal-price restaurants are picked at random.",
+    "Freeing capacity in `markDispatched`, or freeing it twice when two threads deliver the same order.",
+    "Using `double` for prices and totals.",
+    "Changing state before validation finishes, so a rejected order still consumes capacity.",
+    "Exposing mutable internals (the menu map, the order object) so callers can change the status without going through the guarded transition."
+  ],
+  files: [
+    {
+      name: "Api.java",
+      role: "starter",
+      note: "Interfaces, records, enums and exceptions the tests rely on. Compiles as given; do not edit.",
+      code: `import java.time.Instant;
+import java.util.List;
+
+/** Lifecycle of an order. Allowed moves: ACCEPTED -> DISPATCHED -> DELIVERED. */
+enum OrderStatus { ACCEPTED, DISPATCHED, DELIVERED }
+
+/** How the restaurant for an order is chosen. See the brief for the exact rules and tie-breaks. */
+enum SelectionPolicy { LOWEST_PRICE, HIGHEST_RATING }
+
+/** One requested item. quantity must be at least 1. */
+record OrderLine(String itemId, int quantity) { }
+
+/**
+ * An immutable snapshot of an order. totalMinor is fixed when the order is placed
+ * and never changes afterwards, even if the menu changes. status is the status at
+ * the moment the snapshot was returned.
+ */
+record Order(String id, String customerId, String restaurantId, List<OrderLine> lines,
+             long totalMinor, OrderStatus status, Instant placedAt) { }
+
+class OrderingException extends RuntimeException {
+    OrderingException(String message) { super(message); }
+}
+
+/** Bad argument: blank id, non-positive quantity or price, empty order, duplicate item, bad rating... */
+class InvalidRequestException extends OrderingException {
+    InvalidRequestException(String message) { super(message); }
+}
+
+class UnknownRestaurantException extends OrderingException {
+    UnknownRestaurantException(String message) { super(message); }
+}
+
+class UnknownOrderException extends OrderingException {
+    UnknownOrderException(String message) { super(message); }
+}
+
+/** No restaurant serves every item and has spare capacity. */
+class NoRestaurantAvailableException extends OrderingException {
+    NoRestaurantAvailableException(String message) { super(message); }
+}
+
+/** The requested status change is not allowed from the order's current status. */
+class InvalidStateException extends OrderingException {
+    InvalidStateException(String message) { super(message); }
+}
+
+interface OrderingApi {
+    /** Registers a restaurant with an empty menu. capacity >= 1, rating in [0.0, 5.0]. Duplicate id: InvalidRequestException. */
+    void addRestaurant(String restaurantId, String name, int capacity, double rating);
+
+    /** Adds the item to the menu or replaces its price. priceMinor >= 1. Unknown restaurant: UnknownRestaurantException. */
+    void setMenuItem(String restaurantId, String itemId, long priceMinor);
+
+    /** Removes the item from the menu. Removing an item that is not on the menu does nothing. */
+    void removeMenuItem(String restaurantId, String itemId);
+
+    /** Replaces the restaurant's rating. rating in [0.0, 5.0]. */
+    void updateRating(String restaurantId, double rating);
+
+    /** Chooses a restaurant with the given policy and creates an ACCEPTED order that occupies one unit of its capacity. */
+    Order placeOrder(String customerId, List<OrderLine> lines, SelectionPolicy policy);
+
+    /** Returns a snapshot of the order. Unknown id: UnknownOrderException. */
+    Order getOrder(String orderId);
+
+    /** ACCEPTED -> DISPATCHED. Any other current status: InvalidStateException. */
+    void markDispatched(String orderId);
+
+    /** DISPATCHED -> DELIVERED and frees one unit of the restaurant's capacity. Any other current status: InvalidStateException. */
+    void markDelivered(String orderId);
+
+    /** Number of the restaurant's orders that are ACCEPTED or DISPATCHED. */
+    int activeOrders(String restaurantId);
+}
+`
+    },
+    {
+      name: "Solution.java",
+      role: "starter",
+      note: "The only file the tests call into. Replace the stub in create() with your implementation; add classes here or in new files.",
+      code: `import java.time.Clock;
+
+/** Edit this file (and add your own classes in new files if you like). Tests only call Solution.create. */
+class Solution {
+    static OrderingApi create(Clock clock) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+}
+`
+    },
+    {
+      name: "Tests.java",
+      role: "tests",
+      note: "Self-checking tests with concurrency cases. Prints PASS/FAIL per case and a final RESULT line. Do not edit.",
+      code: `import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Self-checking tests. Do not edit. Run: javac -d out *.java && java -cp out Tests */
+public class Tests {
+    static final AtomicInteger total = new AtomicInteger(), passed = new AtomicInteger();
+    static final Instant NOW = Instant.parse("2026-01-10T12:00:00Z");
+
+    interface Body { void run() throws Exception; }
+
+    static void test(String name, Runnable body) {
+        total.incrementAndGet();
+        try {
+            body.run();
+            passed.incrementAndGet();
+            System.out.println("PASS " + name);
+        } catch (Throwable t) {
+            String why = t.getMessage() != null ? t.getMessage() : t.toString();
+            if (!(t instanceof AssertionError)) why = t.getClass().getSimpleName() + ": " + why;
+            System.out.println("FAIL " + name + ": " + why);
+        }
+    }
+
+    static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    static void expectThrows(Class<? extends Throwable> type, Runnable body) {
+        try {
+            body.run();
+        } catch (Throwable t) {
+            if (type.isInstance(t)) return;
+            throw new AssertionError("expected " + type.getSimpleName() + " but got " + t);
+        }
+        throw new AssertionError("expected " + type.getSimpleName() + " but nothing was thrown");
+    }
+
+    static OrderingApi svc() { return Solution.create(Clock.fixed(NOW, ZoneOffset.UTC)); }
+
+    static List<OrderLine> lines(Object... pairs) {
+        List<OrderLine> out = new ArrayList<>();
+        for (int i = 0; i < pairs.length; i += 2) out.add(new OrderLine((String) pairs[i], (Integer) pairs[i + 1]));
+        return out;
+    }
+
+    static void restaurant(OrderingApi s, String id, int cap, double rating, Object... menu) {
+        s.addRestaurant(id, "Name " + id, cap, rating);
+        for (int i = 0; i < menu.length; i += 2) s.setMenuItem(id, (String) menu[i], ((Number) menu[i + 1]).longValue());
+    }
+
+    static Order place(OrderingApi s, SelectionPolicy p, Object... pairs) { return s.placeOrder("cust", lines(pairs), p); }
+
+    /** The worked sample from the brief. */
+    static OrderingApi sample() {
+        OrderingApi s = svc();
+        restaurant(s, "r1", 2, 4.2, "burger", 250, "fries", 100);
+        restaurant(s, "r2", 1, 4.8, "burger", 240, "fries", 120);
+        return s;
+    }
+
+    /** Runs n tasks that all start at the same moment. Every task result is awaited for at most 10 s. */
+    static <T> List<T> parallel(int n, java.util.function.IntFunction<Callable<T>> factory) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        try {
+            CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+            List<Future<T>> futures = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                Callable<T> task = factory.apply(i);
+                futures.add(pool.submit(() -> { ready.countDown(); go.await(); return task.call(); }));
+            }
+            check(ready.await(10, TimeUnit.SECONDS), "workers did not start");
+            go.countDown();
+            List<T> results = new ArrayList<>();
+            for (Future<T> f : futures) results.add(f.get(10, TimeUnit.SECONDS));
+            return results;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    static Callable<String> attemptPlace(OrderingApi s, SelectionPolicy p, Object... pairs) {
+        return () -> {
+            try { return s.placeOrder("c", lines(pairs), p).id(); }
+            catch (NoRestaurantAvailableException e) { return null; }
+        };
+    }
+
+    static long count(List<String> results) { return results.stream().filter(r -> r != null).count(); }
+
+    public static void main(String[] args) {
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            System.out.println("FAIL watchdog: tests still running after 90 s (deadlock or endless loop?)");
+            System.out.println("RESULT passed=" + passed.get() + " total=" + total.get());
+            System.exit(1);
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        test("lowest price: cheapest restaurant that serves every item wins", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 5, 3.0, "pizza", 500, "cola", 100);
+            restaurant(s, "b", 5, 5.0, "pizza", 450, "cola", 100);
+            restaurant(s, "c", 5, 1.0, "pizza", 400);
+            Order o = place(s, SelectionPolicy.LOWEST_PRICE, "pizza", 2, "cola", 1);
+            check(o.restaurantId().equals("b"), "expected b (950), got " + o.restaurantId());
+            check(o.totalMinor() == 1000, "total should be 2*450+100=1000, got " + o.totalMinor());
+        });
+
+        test("lowest price: quantities are priced, not just unit prices", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 5, 3.0, "x", 100, "y", 10);
+            restaurant(s, "b", 5, 3.0, "x", 90, "y", 40);
+            Order one = place(s, SelectionPolicy.LOWEST_PRICE, "x", 1, "y", 1);
+            check(one.restaurantId().equals("a") && one.totalMinor() == 110, "1x+1y: a=110, b=130, got " + one.restaurantId() + " " + one.totalMinor());
+            Order many = place(s, SelectionPolicy.LOWEST_PRICE, "x", 1, "y", 10);
+            check(many.restaurantId().equals("a") && many.totalMinor() == 200, "1x+10y: a=200, b=490");
+        });
+
+        test("lowest price: restaurant missing an item is skipped", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "cheap", 5, 5.0, "burger", 100);
+            restaurant(s, "full-menu", 5, 1.0, "burger", 300, "fries", 100);
+            Order o = place(s, SelectionPolicy.LOWEST_PRICE, "burger", 1, "fries", 1);
+            check(o.restaurantId().equals("full-menu"), "only full-menu serves both items");
+        });
+
+        test("lowest price: equal totals go to the smaller restaurant id", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "r2", 5, 5.0, "burger", 240, "fries", 120);
+            restaurant(s, "r1", 5, 1.0, "burger", 250, "fries", 100);
+            Order o = place(s, SelectionPolicy.LOWEST_PRICE, "burger", 2, "fries", 1);
+            check(o.totalMinor() == 600, "total should be 600, got " + o.totalMinor());
+            check(o.restaurantId().equals("r1"), "tie on 600 must go to r1, got " + o.restaurantId());
+        });
+
+        test("highest rating: best rated restaurant that serves every item wins", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 5, 4.1, "burger", 100);
+            restaurant(s, "b", 5, 4.7, "burger", 900);
+            restaurant(s, "c", 5, 4.9, "fries", 50);
+            Order o = place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1);
+            check(o.restaurantId().equals("b"), "c is best rated but has no burger; expected b, got " + o.restaurantId());
+            check(o.totalMinor() == 900, "total 900");
+        });
+
+        test("highest rating: equal ratings go to the smaller restaurant id", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "b", 5, 4.5, "burger", 100);
+            restaurant(s, "a", 5, 4.5, "burger", 300);
+            Order o = place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1);
+            check(o.restaurantId().equals("a"), "rating tie must go to a, got " + o.restaurantId());
+        });
+
+        test("a restaurant at capacity is skipped and the next best is used", () -> {
+            OrderingApi s = sample();
+            Order first = place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1);
+            check(first.restaurantId().equals("r2"), "r2 is best rated");
+            Order second = place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1);
+            check(second.restaurantId().equals("r1"), "r2 is full (capacity 1), expected r1, got " + second.restaurantId());
+        });
+
+        test("capacity boundary: exactly capacity orders are accepted, the next is rejected", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "only", 3, 4.0, "tea", 20);
+            for (int i = 0; i < 3; i++) place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1);
+            check(s.activeOrders("only") == 3, "3 active orders expected");
+            expectThrows(NoRestaurantAvailableException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1));
+            check(s.activeOrders("only") == 3, "a rejected order must not change the active count");
+        });
+
+        test("rejects when no restaurant serves the items or the item is unknown", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 5, 4.0, "burger", 100);
+            restaurant(s, "b", 5, 4.0, "fries", 100);
+            expectThrows(NoRestaurantAvailableException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "burger", 1, "fries", 1));
+            expectThrows(NoRestaurantAvailableException.class, () -> place(s, SelectionPolicy.HIGHEST_RATING, "sushi", 1));
+            expectThrows(NoRestaurantAvailableException.class, () -> place(svc(), SelectionPolicy.LOWEST_PRICE, "burger", 1));
+        });
+
+        test("a new order is ACCEPTED with id, customer, lines, total and clock time", () -> {
+            OrderingApi s = sample();
+            Order o = s.placeOrder("alice", lines("burger", 2, "fries", 1), SelectionPolicy.LOWEST_PRICE);
+            check(o.id() != null && !o.id().isBlank(), "order needs an id");
+            check(o.customerId().equals("alice"), "customer id");
+            check(o.restaurantId().equals("r1"), "restaurant");
+            check(o.lines().equals(lines("burger", 2, "fries", 1)), "lines must be kept in the given order");
+            check(o.totalMinor() == 600, "total");
+            check(o.status() == OrderStatus.ACCEPTED, "status must be ACCEPTED");
+            check(NOW.equals(o.placedAt()), "placedAt must come from the injected clock, got " + o.placedAt());
+            Order again = s.getOrder(o.id());
+            check(again.equals(o), "getOrder should return the same snapshot, got " + again);
+        });
+
+        test("order ids are unique", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 50, 4.0, "tea", 10);
+            Set<String> ids = new HashSet<>();
+            for (int i = 0; i < 30; i++) ids.add(place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1).id());
+            check(ids.size() == 30, "30 orders must have 30 distinct ids, got " + ids.size());
+        });
+
+        test("lifecycle: ACCEPTED -> DISPATCHED -> DELIVERED", () -> {
+            OrderingApi s = sample();
+            Order o = place(s, SelectionPolicy.LOWEST_PRICE, "burger", 1);
+            s.markDispatched(o.id());
+            check(s.getOrder(o.id()).status() == OrderStatus.DISPATCHED, "should be DISPATCHED");
+            s.markDelivered(o.id());
+            check(s.getOrder(o.id()).status() == OrderStatus.DELIVERED, "should be DELIVERED");
+        });
+
+        test("illegal status changes throw InvalidStateException", () -> {
+            OrderingApi s = sample();
+            Order o = place(s, SelectionPolicy.LOWEST_PRICE, "burger", 1);
+            expectThrows(InvalidStateException.class, () -> s.markDelivered(o.id()));
+            check(s.getOrder(o.id()).status() == OrderStatus.ACCEPTED, "failed move must not change status");
+            s.markDispatched(o.id());
+            expectThrows(InvalidStateException.class, () -> s.markDispatched(o.id()));
+            s.markDelivered(o.id());
+            expectThrows(InvalidStateException.class, () -> s.markDelivered(o.id()));
+            expectThrows(InvalidStateException.class, () -> s.markDispatched(o.id()));
+        });
+
+        test("capacity is held until delivery, then freed exactly once", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "solo", 1, 4.0, "tea", 20);
+            Order o = place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1);
+            s.markDispatched(o.id());
+            check(s.activeOrders("solo") == 1, "DISPATCHED still occupies capacity");
+            expectThrows(NoRestaurantAvailableException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1));
+            s.markDelivered(o.id());
+            check(s.activeOrders("solo") == 0, "DELIVERED frees capacity");
+            expectThrows(InvalidStateException.class, () -> s.markDelivered(o.id()));
+            check(s.activeOrders("solo") == 0, "a rejected second delivery must not free capacity again");
+            place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1);
+            expectThrows(NoRestaurantAvailableException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1));
+        });
+
+        test("menu price change applies to new orders, never to placed ones", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 5, 4.0, "burger", 100);
+            Order old = place(s, SelectionPolicy.LOWEST_PRICE, "burger", 2);
+            s.setMenuItem("a", "burger", 150);
+            check(s.getOrder(old.id()).totalMinor() == 200, "placed order keeps its total");
+            Order fresh = place(s, SelectionPolicy.LOWEST_PRICE, "burger", 2);
+            check(fresh.totalMinor() == 300, "new order uses the new price, got " + fresh.totalMinor());
+        });
+
+        test("price change can change which restaurant is cheapest", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 5, 4.0, "burger", 100);
+            restaurant(s, "b", 5, 4.0, "burger", 120);
+            check(place(s, SelectionPolicy.LOWEST_PRICE, "burger", 1).restaurantId().equals("a"), "a first");
+            s.setMenuItem("a", "burger", 130);
+            check(place(s, SelectionPolicy.LOWEST_PRICE, "burger", 1).restaurantId().equals("b"), "b is cheaper after the change");
+        });
+
+        test("removing a menu item makes the restaurant ineligible; removing a missing item is a no-op", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 5, 5.0, "burger", 100, "fries", 50);
+            restaurant(s, "b", 5, 1.0, "burger", 500, "fries", 50);
+            s.removeMenuItem("a", "fries");
+            s.removeMenuItem("a", "never-existed");
+            check(place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1, "fries", 1).restaurantId().equals("b"), "a no longer has fries");
+        });
+
+        test("rating update changes the HIGHEST_RATING choice", () -> {
+            OrderingApi s = svc();
+            restaurant(s, "a", 5, 4.0, "burger", 100);
+            restaurant(s, "b", 5, 3.0, "burger", 100);
+            check(place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1).restaurantId().equals("a"), "a first");
+            s.updateRating("b", 4.5);
+            check(place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1).restaurantId().equals("b"), "b after rating update");
+            s.updateRating("b", 0.0);
+            s.updateRating("a", 5.0);
+            check(place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1).restaurantId().equals("a"), "boundary ratings 0.0 and 5.0 are valid");
+        });
+
+        test("worked sample from the brief", () -> {
+            OrderingApi s = sample();
+            Order o1 = place(s, SelectionPolicy.LOWEST_PRICE, "burger", 2, "fries", 1);
+            check(o1.restaurantId().equals("r1") && o1.totalMinor() == 600, "o1: r1 600");
+            Order o2 = place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1);
+            check(o2.restaurantId().equals("r2") && o2.totalMinor() == 240, "o2: r2 240");
+            Order o3 = place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1);
+            check(o3.restaurantId().equals("r1") && o3.totalMinor() == 250, "o3: r1 250");
+            expectThrows(NoRestaurantAvailableException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "burger", 1));
+            s.markDispatched(o2.id());
+            s.markDelivered(o2.id());
+            Order o5 = place(s, SelectionPolicy.HIGHEST_RATING, "burger", 1);
+            check(o5.restaurantId().equals("r2"), "after o2 is delivered r2 is free again");
+            check(s.activeOrders("r1") == 2 && s.activeOrders("r2") == 1, "active counts r1=2 r2=1");
+        });
+
+        test("invalid placeOrder arguments throw InvalidRequestException", () -> {
+            OrderingApi s = sample();
+            expectThrows(InvalidRequestException.class, () -> s.placeOrder("c", List.of(), SelectionPolicy.LOWEST_PRICE));
+            expectThrows(InvalidRequestException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "burger", 0));
+            expectThrows(InvalidRequestException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "burger", -2));
+            expectThrows(InvalidRequestException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "burger", 1, "burger", 2));
+            expectThrows(InvalidRequestException.class, () -> s.placeOrder("c", lines("burger", 1), null));
+            check(s.activeOrders("r1") == 0 && s.activeOrders("r2") == 0, "invalid orders must not occupy capacity");
+        });
+
+        test("invalid restaurant and menu arguments throw InvalidRequestException", () -> {
+            OrderingApi s = svc();
+            s.addRestaurant("a", "A", 1, 5.0);
+            expectThrows(InvalidRequestException.class, () -> s.addRestaurant("a", "Again", 2, 3.0));
+            expectThrows(InvalidRequestException.class, () -> s.addRestaurant("z", "Z", 0, 3.0));
+            expectThrows(InvalidRequestException.class, () -> s.addRestaurant("z", "Z", 1, 5.1));
+            expectThrows(InvalidRequestException.class, () -> s.addRestaurant("z", "Z", 1, -0.1));
+            expectThrows(InvalidRequestException.class, () -> s.setMenuItem("a", "tea", 0));
+            expectThrows(InvalidRequestException.class, () -> s.setMenuItem("a", "tea", -5));
+            expectThrows(InvalidRequestException.class, () -> s.updateRating("a", 6.0));
+            s.addRestaurant("ok", "Ok", 1, 0.0);
+        });
+
+        test("unknown ids throw UnknownRestaurantException and UnknownOrderException", () -> {
+            OrderingApi s = sample();
+            expectThrows(UnknownRestaurantException.class, () -> s.setMenuItem("nope", "tea", 10));
+            expectThrows(UnknownRestaurantException.class, () -> s.removeMenuItem("nope", "tea"));
+            expectThrows(UnknownRestaurantException.class, () -> s.updateRating("nope", 3.0));
+            expectThrows(UnknownRestaurantException.class, () -> s.activeOrders("nope"));
+            expectThrows(UnknownOrderException.class, () -> s.getOrder("nope"));
+            expectThrows(UnknownOrderException.class, () -> s.markDispatched("nope"));
+            expectThrows(UnknownOrderException.class, () -> s.markDelivered("nope"));
+        });
+
+        test("concurrent orders never exceed one restaurant's capacity", () -> {
+            for (int round = 0; round < 20; round++) {
+                try {
+                    OrderingApi s = svc();
+                    restaurant(s, "solo", 5, 4.0, "tea", 20);
+                    List<String> results = parallel(40, i -> attemptPlace(s, SelectionPolicy.LOWEST_PRICE, "tea", 1));
+                    check(count(results) == 5, "round " + round + ": exactly 5 of 40 may succeed, got " + count(results));
+                    check(s.activeOrders("solo") == 5, "active count must be 5");
+                    check(new HashSet<>(results.stream().filter(r -> r != null).toList()).size() == 5, "order ids must be distinct");
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        test("concurrent orders across two restaurants fill each exactly once", () -> {
+            for (int round = 0; round < 20; round++) {
+                try {
+                    OrderingApi s = svc();
+                    restaurant(s, "a", 3, 5.0, "tea", 20);
+                    restaurant(s, "b", 4, 1.0, "tea", 25);
+                    SelectionPolicy[] policies = SelectionPolicy.values();
+                    List<String> results = parallel(30, i -> attemptPlace(s, policies[i % 2], "tea", 1));
+                    check(count(results) == 7, "round " + round + ": 3+4=7 orders may succeed, got " + count(results));
+                    check(s.activeOrders("a") == 3 && s.activeOrders("b") == 4, "a=3 b=4 expected, got a=" + s.activeOrders("a") + " b=" + s.activeOrders("b"));
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        test("concurrent place and complete: active never exceeds capacity and ends at zero", () -> {
+            for (int round = 0; round < 10; round++) {
+                try {
+                    OrderingApi s = svc();
+                    restaurant(s, "solo", 2, 4.0, "tea", 20);
+                    AtomicInteger violations = new AtomicInteger(), placed = new AtomicInteger();
+                    parallel(8, i -> () -> {
+                        for (int k = 0; k < 50; k++) {
+                            try {
+                                Order o = s.placeOrder("c" + i, lines("tea", 1), SelectionPolicy.LOWEST_PRICE);
+                                placed.incrementAndGet();
+                                int active = s.activeOrders("solo");
+                                if (active < 1 || active > 2) violations.incrementAndGet();
+                                s.markDispatched(o.id());
+                                s.markDelivered(o.id());
+                            } catch (NoRestaurantAvailableException e) {
+                                Thread.yield();
+                            }
+                        }
+                        return null;
+                    });
+                    check(violations.get() == 0, "round " + round + ": active count left [1, capacity] " + violations.get() + " times");
+                    check(placed.get() > 0, "no order was ever accepted");
+                    check(s.activeOrders("solo") == 0, "all orders delivered, active must be 0, got " + s.activeOrders("solo"));
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        test("concurrent double delivery frees capacity once", () -> {
+            for (int round = 0; round < 20; round++) {
+                try {
+                    OrderingApi s = svc();
+                    restaurant(s, "solo", 1, 4.0, "tea", 20);
+                    Order o = place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1);
+                    s.markDispatched(o.id());
+                    List<String> results = parallel(6, i -> () -> {
+                        try { s.markDelivered(o.id()); return "ok"; }
+                        catch (InvalidStateException e) { return null; }
+                    });
+                    check(count(results) == 1, "round " + round + ": exactly one delivery may succeed, got " + count(results));
+                    check(s.activeOrders("solo") == 0, "active must be 0, got " + s.activeOrders("solo"));
+                    place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1);
+                    expectThrows(NoRestaurantAvailableException.class, () -> place(s, SelectionPolicy.LOWEST_PRICE, "tea", 1));
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        System.out.println("RESULT passed=" + passed.get() + " total=" + total.get());
+        System.exit(passed.get() == total.get() ? 0 : 1);
+    }
+}
+`
+    }
+  ],
+  run: "javac -d out *.java && java -cp out Tests",
+  rubric: [
+    {
+      id: "core",
+      label: "Core flows are correct",
+      points: 25,
+      full: "All provided tests for both policies, tie-breaks, order totals, the lifecycle and the worked sample pass, and the ordering flow reads top to bottom: validate, find eligible restaurants, rank, reserve capacity, create the order."
+    },
+    {
+      id: "invariants",
+      label: "Invariants and edge cases",
+      points: 15,
+      full: "Capacity boundaries (exactly full, one over), price snapshots, menu removal, rating updates and rejected requests leave no half-applied state; the status transition rule exists in exactly one place."
+    },
+    {
+      id: "concurrency",
+      label: "Concurrency safety",
+      points: 20,
+      full: "Selection and capacity reservation are one atomic step, delivery frees capacity exactly once, no lock is held across caller-supplied code, and the candidate can explain why the tests cannot hang or over-accept."
+    },
+    {
+      id: "extensibility",
+      label: "Extensibility of the selection rule",
+      points: 15,
+      full: "Selection is behind an interface; a new strategy is added without editing existing strategies or the ordering flow, and the final id tie-break is not duplicated in every strategy."
+    },
+    {
+      id: "errors",
+      label: "Error handling",
+      points: 10,
+      full: "Every failure uses the specified exception type with a useful message, validation happens before any change, and nothing swallows exceptions or returns null for an error."
+    },
+    {
+      id: "quality",
+      label: "Code quality and naming",
+      points: 8,
+      full: "Small cohesive classes, immutable value types where possible, no leaked mutable state, money in long minor units, and names that read like the brief."
+    },
+    {
+      id: "tests",
+      label: "Own tests or demo",
+      points: 5,
+      full: "At least a handful of extra tests or a demo `main` that exercise the candidate's own strategy or bonus work and one failure path."
+    },
+    {
+      id: "bonus",
+      label: "Bonus items",
+      points: 2,
+      full: "At least one bonus item (new strategy, pricing layer, cancellation, idempotency) is implemented cleanly without breaking the provided tests."
+    }
+  ],
+  checked: "2026-12-15"
+});
+
+} catch (e) { console.error('[bundle] mc-food-ordering.js:', e); } })();
+
+/* content/machine-coding/mc-library-management.js */
+;(function(){ try {
+SDH.addMachine({
+  id: "mc-library-management",
+  title: "Library Management: loans, reservations and fines",
+  subtitle: "Copies of a title, a per-member loan limit, a FIFO reservation queue that holds returned copies, exact late fines and audit queries.",
+  level: 1,
+  minutes: 90,
+  topic: "lld-library-management",
+  language: "java",
+  brief: [
+    {
+      t: "p",
+      text: "Build the core of a small library system, in memory. The library owns **titles**, each with one or more identical physical copies. **Members** borrow a copy for a fixed period and return it. When every copy of a title is out, members can join a **reservation queue**; a returned copy is held for the first person in line. Late returns cost a fine. Staff can search the catalog and run audit queries."
+    },
+    {
+      t: "p",
+      text: "There is no payment, notification or user interface. The skill being tested is modelling: a title is not a copy, a loan is a fact with dates, and the reservation queue has to stay fair while copies come back in any order and many callers act at once."
+    },
+    {
+      t: "h",
+      text: "Constants"
+    },
+    {
+      t: "table",
+      head: [
+        "Rule",
+        "Value"
+      ],
+      rows: [
+        [
+          "Loan period",
+          "14 days. `dueOn = borrowedOn + 14 days`."
+        ],
+        [
+          "Loan limit per member",
+          "3 active loans at the same time."
+        ],
+        [
+          "Copies of one title per member",
+          "At most 1 active loan per title."
+        ],
+        [
+          "Fine",
+          "50 minor units per late day, no cap. Money is `long` minor units."
+        ]
+      ]
+    },
+    {
+      t: "h",
+      text: "Operations (match Api.java exactly)"
+    },
+    {
+      t: "code",
+      lang: "java",
+      code: `void addBook(String isbn, String title, String author, int copies);
+void registerMember(String memberId, String name);
+Loan borrow(String memberId, String isbn);
+ReturnReceipt returnBook(String memberId, String isbn);
+int reserve(String memberId, String isbn);                // returns 1-based queue position
+List<String> reservationQueue(String isbn);
+
+BookInfo getBook(String isbn);
+List<BookInfo> searchByTitle(String text);
+List<BookInfo> searchByAuthor(String text);
+List<BookInfo> availableBooks();
+
+List<String> borrowers(String isbn);                      // who has the title now
+List<Loan> loansOf(String memberId);
+List<Loan> overdueLoans();                                // as of today
+long finesOwed(String memberId);`
+    },
+    {
+      t: "p",
+      text: "Your entry point is `Solution.create(Clock clock)`, which must return your `LibraryApi`. The tests call only that factory and the interface, so structure the classes behind it as you see fit. \"Today\" is always `LocalDate.now(clock)`; the tests move a clock they control."
+    },
+    {
+      t: "h",
+      text: "Exact rules"
+    },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "**Catalog.** `addBook` creates a title with `copies` copies (at least 1). Calling it again with an existing isbn adds copies and keeps the title and author from the first call.",
+        "**Available copies.** `availableCopies` is the number of copies on the shelf that are **not held** for a reserver. Copies on loan and held copies are not available. `totalCopies` counts all copies the library owns.",
+        "**Borrow checks, in this order:** unknown member (`UnknownMemberException`), unknown isbn (`UnknownBookException`), member already has an active loan of the title (`AlreadyBorrowedException`), member already has 3 active loans (`LimitExceededException`), then copy availability (`NoCopyAvailableException`). A failed borrow changes nothing.",
+        "**Who may take a copy.** With `k` copies of the title currently held, the first `k` members of its queue may borrow (each takes a held copy and leaves the queue). Anyone else may borrow only a copy that is available. A queued member who is not among the first `k`, and any outsider while no copy is available, gets `NoCopyAvailableException`.",
+        "**Return.** `returnBook` removes the loan and returns a `ReturnReceipt`. If the title's queue has a member who does not yet have a held copy, the returned copy becomes held for the earliest such member, in queue order. Otherwise it becomes available. Adding copies with `addBook` follows the same rule for each new copy. Returning without an active loan throws `NoSuchLoanException`.",
+        "**Limit and reservations.** If a member whose copy is held is at the loan limit, `borrow` throws `LimitExceededException`; the copy stays held and the reservation stays in the queue.",
+        "**Reserve.** Allowed only when no copy is available (a held copy is not available). Checks, in order: unknown member, unknown isbn, member has an active loan of the title (`AlreadyBorrowedException`), member already in the queue (`AlreadyReservedException`), a copy is available (`CopyAvailableException`). The position returned is the 1-based place in the queue; members who already have a held copy still count as queue entries.",
+        "**Fine.** `daysLate` = whole calendar days from `dueOn` to the return date when positive, else 0. Returning on the due date or earlier is free. `fine = 50 * daysLate`. The fine is added to the member's total when the book is returned. `finesOwed` is the sum of recorded fines only; overdue books that have not been returned yet add nothing, and fines never block borrowing.",
+        "**Search.** `searchByTitle` and `searchByAuthor` are case-insensitive substring matches. `availableBooks` lists titles with `availableCopies >= 1`. All three sort by title (case-insensitive), then isbn. Blank or null search text throws `InvalidRequestException`; no match gives an empty list.",
+        "**Audit.** `borrowers(isbn)` is the member ids holding a copy now, sorted ascending. `loansOf(member)` sorts by `borrowedOn`, then isbn. `overdueLoans()` lists active loans with `dueOn` strictly before today (a loan is not overdue on its due date), sorted by `dueOn`, then member id, then isbn. `reservationQueue` is oldest first.",
+        "**Validation.** Blank or null isbn, title, author, member id or name, `copies < 1`, or a duplicate member id throw `InvalidRequestException`. Unknown ids in query methods throw `UnknownMemberException` or `UnknownBookException`.",
+        "**Concurrency.** Any method may be called from many threads. Copies must never be over-lent, the loan limit and the one-copy-per-title rule must hold under parallel borrows, and the reservation queue must stay consistent."
+      ]
+    },
+    {
+      t: "h",
+      text: "Worked sample"
+    },
+    {
+      t: "code",
+      lang: "text",
+      caption: "Clock starts on 2026-03-01. Dates are yyyy-mm-dd.",
+      code: `addBook i1 "Rust in Practice"   "A. Rao"  1 copy
+addBook i2 "Distributed Basics" "A. Rao"  2 copies
+addBook i3 "Gardening Notes"    "L. Chen" 1 copy      members: m1, m2, m3, m4
+
+2026-03-01
+  borrow(m1, i1)      => Loan(m1, i1, 2026-03-01, due 2026-03-15)
+  borrow(m2, i1)      => NoCopyAvailableException
+  reserve(m2, i1)     => 1          reserve(m3, i1) => 2
+  borrow(m1, i1)      => AlreadyBorrowedException
+  reserve(m4, i2)     => CopyAvailableException (2 copies free, just borrow)
+  availableBooks()    => [Distributed Basics, Gardening Notes]
+  searchByAuthor("rao") => [Distributed Basics, Rust in Practice]
+
+2026-03-20 (19 days later)
+  overdueLoans()      => [Loan(m1, i1, 2026-03-01, due 2026-03-15)]
+  returnBook(m1, i1)  => ReturnReceipt(m1, i1, daysLate 5, fine 250)
+  finesOwed(m1)       => 250
+  getBook(i1)         => availableCopies 0   (the copy is held for m2)
+  borrow(m4, i1)      => NoCopyAvailableException
+  borrow(m2, i1)      => Loan due 2026-04-03; queue is now [m3]`
+    },
+    {
+      t: "callout",
+      kind: "tip",
+      title: "Where the variation point is",
+      text: "Fine rules change often: a daily cap, a different rate, a grace period, waivers for some members. Keep the fine calculation behind its own abstraction so a new rule is a new class and `returnBook` stays untouched."
+    }
+  ],
+  requirements: [
+    "Implement every `LibraryApi` method with the exact rules and the exception checking order in the brief.",
+    "Separate the title from its physical copies: track copies per title as counts or objects, and never put loan state on the title itself.",
+    "Compute due dates, overdue status and fines from the injected `Clock`, never from wall time.",
+    "Compute fines with the stated rule (50 per late day, free on the due date) behind a replaceable fine abstraction.",
+    "Keep the reservation queue FIFO per title and hold a returned copy for the first waiting member, so nobody can jump the queue.",
+    "Enforce the loan limit of 3 and one active loan per title atomically, so parallel borrows cannot exceed either.",
+    "Provide the audit queries (`borrowers`, `loansOf`, `overdueLoans`, `finesOwed`) with the stated sort orders.",
+    "Throw the specified exception types and leave state unchanged when a call fails."
+  ],
+  bonus: [
+    "Add a new fine policy (a daily cap, or a grace period of 2 days) without editing the existing policy classes or `returnBook`.",
+    "Add reservation expiry: a held copy not borrowed within 3 days is released to the next member in the queue, driven by the injected clock.",
+    "Add member tiers with different loan limits and loan periods (for example standard 3 loans and 14 days, premium 5 loans and 21 days) as data, not subclasses.",
+    "Add `cancelReservation` that passes a held copy on to the next waiting member.",
+    "Replace one global lock with a lock per title plus a safe way to enforce the per-member limit, and explain the lock ordering."
+  ],
+  rules: [
+    "Everything in memory. No frameworks, no database, no network, no build tool: Java 17 and the standard library only.",
+    "Run with the command below. `Tests.java` and the types in `Api.java` are fixed; do not edit them. Put your classes in `Solution.java` or new `.java` files in the same folder.",
+    "Time box: about 90 minutes. Get all tests green first, then refactor and add your own tests or a small `main` demo.",
+    "Use the injected `Clock` for every date and `long` minor units for money.",
+    "Keep the code readable the way you would for a review: small classes, clear names, no unexplained magic numbers.",
+    "Write your own tests or a demo `main` for the cases the provided tests do not cover (your fine policy, bonus features)."
+  ],
+  pitfalls: [
+    "Modelling a book and its physical copy as one class with a `borrowedBy` field, which makes several copies of one title and per-title reservations awkward.",
+    "Letting a returned copy go back to the shelf while people are queued, so a later arrival can borrow it ahead of the first reserver.",
+    "Counting held copies as available in `availableBooks`, `availableCopies` or the reserve check.",
+    "Checking the loan limit and then adding the loan in two steps, so parallel borrows of different titles push a member past 3.",
+    "Off-by-one fines: charging on the due date, or counting the due date as a late day. The rule is days strictly after `dueOn`.",
+    "Adding overdue-but-unreturned books to `finesOwed`, or computing days late from wall time instead of the injected clock.",
+    "A fine rule hard-coded inside `returnBook`, so the next policy edits the return flow.",
+    "Returning internal mutable collections from queries, so callers can reorder the reservation queue.",
+    "Throwing a generic `IllegalStateException` or returning null where the brief names a specific exception."
+  ],
+  files: [
+    {
+      name: "Api.java",
+      role: "starter",
+      note: "Interfaces, records and exceptions the tests rely on. Compiles as given; do not edit.",
+      code: `import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * Catalog entry for one title. totalCopies counts every physical copy the library owns.
+ * availableCopies counts copies that are on the shelf and not held for a reserver.
+ */
+record BookInfo(String isbn, String title, String author, int totalCopies, int availableCopies) { }
+
+/** An active loan. dueOn is borrowedOn plus 14 days. */
+record Loan(String memberId, String isbn, LocalDate borrowedOn, LocalDate dueOn) { }
+
+/** Result of returning a copy. daysLate is 0 when returned on or before the due date. */
+record ReturnReceipt(String memberId, String isbn, int daysLate, long fineMinor) { }
+
+class LibraryException extends RuntimeException {
+    LibraryException(String message) { super(message); }
+}
+
+/** Blank or null argument, copies below 1, duplicate member id, blank search text. */
+class InvalidRequestException extends LibraryException {
+    InvalidRequestException(String message) { super(message); }
+}
+
+class UnknownMemberException extends LibraryException {
+    UnknownMemberException(String message) { super(message); }
+}
+
+class UnknownBookException extends LibraryException {
+    UnknownBookException(String message) { super(message); }
+}
+
+/** The member already has an active loan of this title. */
+class AlreadyBorrowedException extends LibraryException {
+    AlreadyBorrowedException(String message) { super(message); }
+}
+
+/** The member already has the maximum number of active loans. */
+class LimitExceededException extends LibraryException {
+    LimitExceededException(String message) { super(message); }
+}
+
+/** No copy is available to this member right now (all out, or the free copies are held for other reservers). */
+class NoCopyAvailableException extends LibraryException {
+    NoCopyAvailableException(String message) { super(message); }
+}
+
+/** A reservation was requested but a copy is available, so the member should borrow instead. */
+class CopyAvailableException extends LibraryException {
+    CopyAvailableException(String message) { super(message); }
+}
+
+/** The member is already in this title's reservation queue. */
+class AlreadyReservedException extends LibraryException {
+    AlreadyReservedException(String message) { super(message); }
+}
+
+/** The member has no active loan of this title. */
+class NoSuchLoanException extends LibraryException {
+    NoSuchLoanException(String message) { super(message); }
+}
+
+interface LibraryApi {
+    /** Adds a title with the given number of copies (>= 1). If the isbn already exists the copies are added and the original title and author are kept. */
+    void addBook(String isbn, String title, String author, int copies);
+
+    /** Registers a member. Duplicate id: InvalidRequestException. */
+    void registerMember(String memberId, String name);
+
+    /** Borrows one copy of the title for the member and returns the loan. */
+    Loan borrow(String memberId, String isbn);
+
+    /** Returns the member's copy of the title, records any fine, and passes the copy to the first waiting reserver if there is one. */
+    ReturnReceipt returnBook(String memberId, String isbn);
+
+    /** Joins the title's reservation queue and returns the 1-based position. Only allowed when no copy is available. */
+    int reserve(String memberId, String isbn);
+
+    /** Member ids in reservation order, first in line first. Empty when nobody waits. */
+    List<String> reservationQueue(String isbn);
+
+    BookInfo getBook(String isbn);
+
+    /** Case-insensitive substring match on the title, sorted by title (case-insensitive) then isbn. Blank text: InvalidRequestException. */
+    List<BookInfo> searchByTitle(String text);
+
+    /** Case-insensitive substring match on the author, same ordering as searchByTitle. */
+    List<BookInfo> searchByAuthor(String text);
+
+    /** Titles with at least one available copy, same ordering as searchByTitle. */
+    List<BookInfo> availableBooks();
+
+    /** Member ids that currently hold a copy of the title, sorted ascending. */
+    List<String> borrowers(String isbn);
+
+    /** The member's active loans sorted by borrowedOn, then isbn. */
+    List<Loan> loansOf(String memberId);
+
+    /** Active loans whose due date is before today, sorted by dueOn, then memberId, then isbn. */
+    List<Loan> overdueLoans();
+
+    /** Total of the fines recorded at returns for this member, in minor units. */
+    long finesOwed(String memberId);
+}
+`
+    },
+    {
+      name: "Solution.java",
+      role: "starter",
+      note: "The only file the tests call into. Replace the stub in create() with your implementation; add classes here or in new files.",
+      code: `import java.time.Clock;
+
+/** Edit this file (and add your own classes in new files if you like). Tests only call Solution.create. */
+class Solution {
+    static LibraryApi create(Clock clock) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+}
+`
+    },
+    {
+      name: "Tests.java",
+      role: "tests",
+      note: "Self-checking tests with concurrency cases and a controllable clock. Prints PASS/FAIL per case and a final RESULT line. Do not edit.",
+      code: `import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Self-checking tests. Do not edit. Run: javac -d out *.java && java -cp out Tests */
+public class Tests {
+    static final AtomicInteger total = new AtomicInteger(), passed = new AtomicInteger();
+
+    /** A clock the tests can move forward. Day 0 is 2026-03-01. */
+    static class TestClock extends Clock {
+        private volatile Instant now = Instant.parse("2026-03-01T09:00:00Z");
+        void advanceDays(long days) { now = now.plusSeconds(days * 86_400); }
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return now; }
+    }
+
+    static void test(String name, Runnable body) {
+        total.incrementAndGet();
+        try {
+            body.run();
+            passed.incrementAndGet();
+            System.out.println("PASS " + name);
+        } catch (Throwable t) {
+            String why = t.getMessage() != null ? t.getMessage() : t.toString();
+            if (!(t instanceof AssertionError)) why = t.getClass().getSimpleName() + ": " + why;
+            System.out.println("FAIL " + name + ": " + why);
+        }
+    }
+
+    static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    static void expectThrows(Class<? extends Throwable> type, Runnable body) {
+        try {
+            body.run();
+        } catch (Throwable t) {
+            if (type.isInstance(t)) return;
+            throw new AssertionError("expected " + type.getSimpleName() + " but got " + t);
+        }
+        throw new AssertionError("expected " + type.getSimpleName() + " but nothing was thrown");
+    }
+
+    static final LocalDate D0 = LocalDate.of(2026, 3, 1);
+
+    static LibraryApi lib(TestClock clock) { return Solution.create(clock); }
+
+    static LibraryApi lib(TestClock clock, String... memberIds) {
+        LibraryApi l = Solution.create(clock);
+        for (String id : memberIds) l.registerMember(id, "Member " + id);
+        return l;
+    }
+
+    static List<String> isbns(List<BookInfo> infos) {
+        List<String> out = new ArrayList<>();
+        for (BookInfo b : infos) out.add(b.isbn());
+        return out;
+    }
+
+    /** The worked sample from the brief. */
+    static LibraryApi sample(TestClock clock) {
+        LibraryApi l = lib(clock, "m1", "m2", "m3", "m4");
+        l.addBook("i1", "Rust in Practice", "A. Rao", 1);
+        l.addBook("i2", "Distributed Basics", "A. Rao", 2);
+        l.addBook("i3", "Gardening Notes", "L. Chen", 1);
+        return l;
+    }
+
+    static <T> List<T> parallel(int n, java.util.function.IntFunction<Callable<T>> factory) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        try {
+            CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+            List<Future<T>> futures = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                Callable<T> task = factory.apply(i);
+                futures.add(pool.submit(() -> { ready.countDown(); go.await(); return task.call(); }));
+            }
+            check(ready.await(10, TimeUnit.SECONDS), "workers did not start");
+            go.countDown();
+            List<T> results = new ArrayList<>();
+            for (Future<T> f : futures) results.add(f.get(10, TimeUnit.SECONDS));
+            return results;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Returns "ok" on success or the exception class name, so a test can count outcomes. */
+    static String outcome(Runnable r) {
+        try { r.run(); return "ok"; } catch (LibraryException e) { return e.getClass().getSimpleName(); }
+    }
+
+    static long countOf(List<String> results, String what) { return results.stream().filter(what::equals).count(); }
+
+    public static void main(String[] args) {
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            System.out.println("FAIL watchdog: tests still running after 90 s (deadlock or endless loop?)");
+            System.out.println("RESULT passed=" + passed.get() + " total=" + total.get());
+            System.exit(1);
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        test("catalog: addBook and getBook report copies", () -> {
+            LibraryApi l = lib(new TestClock());
+            l.addBook("i1", "Rust in Practice", "A. Rao", 3);
+            BookInfo b = l.getBook("i1");
+            check(b.equals(new BookInfo("i1", "Rust in Practice", "A. Rao", 3, 3)), "got " + b);
+        });
+
+        test("catalog: adding an existing isbn adds copies and keeps the first title and author", () -> {
+            LibraryApi l = lib(new TestClock());
+            l.addBook("i1", "Rust in Practice", "A. Rao", 1);
+            l.addBook("i1", "Other Title", "Other Author", 2);
+            check(l.getBook("i1").equals(new BookInfo("i1", "Rust in Practice", "A. Rao", 3, 3)), "got " + l.getBook("i1"));
+        });
+
+        test("search by title: case-insensitive substring, sorted by title then isbn", () -> {
+            LibraryApi l = lib(new TestClock());
+            l.addBook("i3", "Gardening Notes", "L. Chen", 1);
+            l.addBook("i1", "rust in Practice", "A. Rao", 1);
+            l.addBook("i2", "Distributed Basics", "A. Rao", 1);
+            l.addBook("i5", "Advanced Rust", "Z. Kim", 1);
+            l.addBook("i4", "Advanced Rust", "Y. Lee", 1);
+            check(isbns(l.searchByTitle("RUST")).equals(List.of("i4", "i5", "i1")), "RUST gave " + isbns(l.searchByTitle("RUST")));
+            check(isbns(l.searchByTitle("ing")).equals(List.of("i3")), "'ing' should match only Gardening Notes");
+            check(isbns(l.searchByTitle("zzz")).isEmpty(), "no match gives an empty list");
+        });
+
+        test("search by author: case-insensitive substring", () -> {
+            LibraryApi l = sample(new TestClock());
+            check(isbns(l.searchByAuthor("rao")).equals(List.of("i2", "i1")), "got " + isbns(l.searchByAuthor("rao")));
+            check(isbns(l.searchByAuthor("L. CH")).equals(List.of("i3")), "got " + isbns(l.searchByAuthor("L. CH")));
+        });
+
+        test("search with blank text throws InvalidRequestException", () -> {
+            LibraryApi l = sample(new TestClock());
+            expectThrows(InvalidRequestException.class, () -> l.searchByTitle(""));
+            expectThrows(InvalidRequestException.class, () -> l.searchByTitle("  "));
+            expectThrows(InvalidRequestException.class, () -> l.searchByAuthor(null));
+        });
+
+        test("availableBooks lists titles with a free copy and tracks borrowing", () -> {
+            LibraryApi l = sample(new TestClock());
+            check(isbns(l.availableBooks()).equals(List.of("i2", "i3", "i1")), "all three at first, got " + isbns(l.availableBooks()));
+            l.borrow("m1", "i1");
+            check(isbns(l.availableBooks()).equals(List.of("i2", "i3")), "i1 has no free copy");
+            l.borrow("m1", "i2");
+            check(l.getBook("i2").availableCopies() == 1 && isbns(l.availableBooks()).contains("i2"), "i2 still has one free copy");
+        });
+
+        test("borrow returns a loan due 14 days after today", () -> {
+            TestClock c = new TestClock();
+            LibraryApi l = sample(c);
+            c.advanceDays(10);
+            Loan loan = l.borrow("m1", "i2");
+            check(loan.equals(new Loan("m1", "i2", D0.plusDays(10), D0.plusDays(24))), "got " + loan);
+            check(l.getBook("i2").availableCopies() == 1, "one copy left");
+            check(l.loansOf("m1").equals(List.of(loan)), "loansOf should list the loan");
+        });
+
+        test("a member cannot borrow a second copy of the same title", () -> {
+            LibraryApi l = sample(new TestClock());
+            l.borrow("m1", "i2");
+            expectThrows(AlreadyBorrowedException.class, () -> l.borrow("m1", "i2"));
+            check(l.getBook("i2").availableCopies() == 1, "failed borrow must not take a copy");
+            l.borrow("m2", "i2");
+        });
+
+        test("loan limit is 3: the 3rd borrow works, the 4th throws, a return makes room", () -> {
+            LibraryApi l = lib(new TestClock(), "m1");
+            for (int i = 1; i <= 4; i++) l.addBook("b" + i, "Title " + i, "Author", 2);
+            l.borrow("m1", "b1"); l.borrow("m1", "b2"); l.borrow("m1", "b3");
+            expectThrows(LimitExceededException.class, () -> l.borrow("m1", "b4"));
+            check(l.getBook("b4").availableCopies() == 2, "failed borrow must not take a copy");
+            l.returnBook("m1", "b2");
+            l.borrow("m1", "b4");
+            check(l.loansOf("m1").size() == 3, "3 active loans");
+        });
+
+        test("borrow throws NoCopyAvailableException when every copy is out", () -> {
+            LibraryApi l = sample(new TestClock());
+            l.borrow("m1", "i1");
+            expectThrows(NoCopyAvailableException.class, () -> l.borrow("m2", "i1"));
+        });
+
+        test("borrowers lists member ids sorted, and shrinks on return", () -> {
+            LibraryApi l = sample(new TestClock());
+            l.borrow("m3", "i2");
+            l.borrow("m1", "i2");
+            check(l.borrowers("i2").equals(List.of("m1", "m3")), "got " + l.borrowers("i2"));
+            l.returnBook("m3", "i2");
+            check(l.borrowers("i2").equals(List.of("m1")), "got " + l.borrowers("i2"));
+            check(l.borrowers("i3").isEmpty(), "nobody has i3");
+        });
+
+        test("loansOf sorts by borrowedOn then isbn", () -> {
+            TestClock c = new TestClock();
+            LibraryApi l = sample(c);
+            l.borrow("m1", "i3");
+            l.borrow("m1", "i1");
+            c.advanceDays(2);
+            l.borrow("m1", "i2");
+            List<Loan> loans = l.loansOf("m1");
+            check(loans.stream().map(Loan::isbn).toList().equals(List.of("i1", "i3", "i2")), "got " + loans);
+            check(l.loansOf("m2").isEmpty(), "m2 has no loans");
+        });
+
+        test("fine is 50 per started late day; due date itself and earlier are free", () -> {
+            for (int[] row : new int[][] { {-3, 0}, {0, 0}, {1, 50}, {2, 100}, {10, 500}, {40, 2000} }) {
+                TestClock c = new TestClock();
+                LibraryApi l = lib(c, "m1");
+                l.addBook("i1", "T", "A", 1);
+                l.borrow("m1", "i1");
+                c.advanceDays(14 + row[0]);
+                ReturnReceipt r = l.returnBook("m1", "i1");
+                int late = Math.max(0, row[0]);
+                check(r.equals(new ReturnReceipt("m1", "i1", late, row[1])), "returned " + row[0] + " days after due: " + r);
+                check(l.finesOwed("m1") == row[1], "finesOwed " + l.finesOwed("m1") + " expected " + row[1]);
+            }
+        });
+
+        test("fines add up per member across returns", () -> {
+            TestClock c = new TestClock();
+            LibraryApi l = lib(c, "m1", "m2");
+            l.addBook("i1", "T1", "A", 2);
+            l.addBook("i2", "T2", "A", 2);
+            check(l.finesOwed("m1") == 0, "a new member owes nothing");
+            l.borrow("m1", "i1"); l.borrow("m1", "i2"); l.borrow("m2", "i1");
+            c.advanceDays(16);
+            l.returnBook("m1", "i1");
+            c.advanceDays(3);
+            l.returnBook("m1", "i2");
+            check(l.finesOwed("m1") == 2 * 50 + 5 * 50, "m1 owes 350, got " + l.finesOwed("m1"));
+            check(l.finesOwed("m2") == 0, "m2 has not returned anything");
+        });
+
+        test("returning without a loan throws NoSuchLoanException", () -> {
+            LibraryApi l = sample(new TestClock());
+            expectThrows(NoSuchLoanException.class, () -> l.returnBook("m1", "i1"));
+            l.borrow("m1", "i1");
+            l.returnBook("m1", "i1");
+            expectThrows(NoSuchLoanException.class, () -> l.returnBook("m1", "i1"));
+            expectThrows(NoSuchLoanException.class, () -> l.returnBook("m2", "i1"));
+            check(l.getBook("i1").availableCopies() == 1, "failed returns must not add copies");
+        });
+
+        test("reserve: only when no copy is available, positions are 1-based, no duplicates", () -> {
+            LibraryApi l = sample(new TestClock());
+            expectThrows(CopyAvailableException.class, () -> l.reserve("m2", "i1"));
+            l.borrow("m1", "i1");
+            check(l.reserve("m2", "i1") == 1, "first reserver is position 1");
+            check(l.reserve("m3", "i1") == 2, "second reserver is position 2");
+            expectThrows(AlreadyReservedException.class, () -> l.reserve("m2", "i1"));
+            expectThrows(AlreadyBorrowedException.class, () -> l.reserve("m1", "i1"));
+            check(l.reservationQueue("i1").equals(List.of("m2", "m3")), "queue " + l.reservationQueue("i1"));
+            check(l.reservationQueue("i3").isEmpty(), "no queue on i3");
+        });
+
+        test("a returned copy is held for the first reserver (FIFO)", () -> {
+            LibraryApi l = sample(new TestClock());
+            l.borrow("m1", "i1");
+            l.reserve("m2", "i1");
+            l.reserve("m3", "i1");
+            l.returnBook("m1", "i1");
+            check(l.getBook("i1").availableCopies() == 0, "the held copy is not available");
+            check(!isbns(l.availableBooks()).contains("i1"), "held copy must not show in availableBooks");
+            expectThrows(NoCopyAvailableException.class, () -> l.borrow("m4", "i1"));
+            expectThrows(NoCopyAvailableException.class, () -> l.borrow("m3", "i1"));
+            l.borrow("m2", "i1");
+            check(l.reservationQueue("i1").equals(List.of("m3")), "m2 left the queue, got " + l.reservationQueue("i1"));
+            l.returnBook("m2", "i1");
+            expectThrows(NoCopyAvailableException.class, () -> l.borrow("m4", "i1"));
+            l.borrow("m3", "i1");
+            check(l.reservationQueue("i1").isEmpty(), "queue empty");
+            l.returnBook("m3", "i1");
+            check(l.getBook("i1").availableCopies() == 1, "with nobody waiting the copy is available again");
+            l.borrow("m4", "i1");
+        });
+
+        test("two returned copies are held for the first two reservers", () -> {
+            LibraryApi l = sample(new TestClock());
+            l.borrow("m1", "i2");
+            l.borrow("m4", "i2");
+            l.reserve("m2", "i2");
+            l.reserve("m3", "i2");
+            l.returnBook("m1", "i2");
+            l.returnBook("m4", "i2");
+            check(l.getBook("i2").availableCopies() == 0, "both copies are held");
+            l.borrow("m3", "i2");
+            l.borrow("m2", "i2");
+            check(l.reservationQueue("i2").isEmpty(), "queue empty");
+            check(l.borrowers("i2").equals(List.of("m2", "m3")), "borrowers " + l.borrowers("i2"));
+        });
+
+        test("a reserver can join while another member holds a copy for them in front", () -> {
+            LibraryApi l = sample(new TestClock());
+            l.borrow("m1", "i1");
+            l.reserve("m2", "i1");
+            l.returnBook("m1", "i1");
+            check(l.reserve("m3", "i1") == 2, "a held copy does not count as available, m3 queues behind m2");
+            l.borrow("m2", "i1");
+            check(l.reservationQueue("i1").equals(List.of("m3")), "queue " + l.reservationQueue("i1"));
+        });
+
+        test("copies added to a title with waiting reservers go to them first", () -> {
+            LibraryApi l = sample(new TestClock());
+            l.borrow("m1", "i1");
+            l.reserve("m2", "i1");
+            l.reserve("m3", "i1");
+            l.addBook("i1", "Rust in Practice", "A. Rao", 3);
+            BookInfo b = l.getBook("i1");
+            check(b.totalCopies() == 4 && b.availableCopies() == 1, "4 copies, 2 held, 1 on loan, 1 free; got " + b);
+            l.borrow("m4", "i1");
+            check(l.getBook("i1").availableCopies() == 0, "m4 took the last free copy");
+            l.borrow("m3", "i1");
+            l.borrow("m2", "i1");
+            check(l.reservationQueue("i1").isEmpty(), "both reservers got their held copies");
+        });
+
+        test("a held copy stays held when the reserver is at the loan limit", () -> {
+            LibraryApi l = lib(new TestClock(), "m1", "m2");
+            l.addBook("i1", "Held", "A", 1);
+            for (int i = 2; i <= 4; i++) l.addBook("b" + i, "Title " + i, "A", 1);
+            l.borrow("m1", "i1");
+            l.borrow("m2", "b2"); l.borrow("m2", "b3"); l.borrow("m2", "b4");
+            l.reserve("m2", "i1");
+            l.returnBook("m1", "i1");
+            expectThrows(LimitExceededException.class, () -> l.borrow("m2", "i1"));
+            check(l.reservationQueue("i1").equals(List.of("m2")), "reservation must be kept");
+            check(l.getBook("i1").availableCopies() == 0, "copy is still held");
+            l.returnBook("m2", "b4");
+            l.borrow("m2", "i1");
+            check(l.reservationQueue("i1").isEmpty(), "reservation consumed");
+        });
+
+        test("overdue list: due date itself is not overdue; sorted; empties after return", () -> {
+            TestClock c = new TestClock();
+            LibraryApi l = sample(c);
+            l.borrow("m2", "i3");       // day 0, due day 14
+            c.advanceDays(1);
+            l.borrow("m1", "i1");       // day 1, due day 15
+            l.borrow("m1", "i2");       // day 1, due day 15
+            c.advanceDays(13);          // day 14
+            check(l.overdueLoans().isEmpty(), "nothing is overdue on the due date itself");
+            c.advanceDays(1);           // day 15
+            List<Loan> o = l.overdueLoans();
+            check(o.size() == 1 && o.get(0).equals(new Loan("m2", "i3", D0, D0.plusDays(14))), "day 15: " + o);
+            c.advanceDays(1);           // day 16
+            o = l.overdueLoans();
+            check(o.size() == 3, "day 16: three overdue, got " + o);
+            check(o.get(0).memberId().equals("m2") && o.get(1).isbn().equals("i1") && o.get(2).isbn().equals("i2"),
+                    "sorted by due date, then member, then isbn: " + o);
+            l.returnBook("m2", "i3");
+            check(l.overdueLoans().size() == 2, "returned loan leaves the list");
+        });
+
+        test("unknown member or book throws the specific exception", () -> {
+            LibraryApi l = sample(new TestClock());
+            expectThrows(UnknownMemberException.class, () -> l.borrow("ghost", "i1"));
+            expectThrows(UnknownBookException.class, () -> l.borrow("m1", "nope"));
+            expectThrows(UnknownMemberException.class, () -> l.returnBook("ghost", "i1"));
+            expectThrows(UnknownBookException.class, () -> l.returnBook("m1", "nope"));
+            expectThrows(UnknownMemberException.class, () -> l.reserve("ghost", "i1"));
+            expectThrows(UnknownBookException.class, () -> l.reserve("m1", "nope"));
+            expectThrows(UnknownBookException.class, () -> l.getBook("nope"));
+            expectThrows(UnknownBookException.class, () -> l.borrowers("nope"));
+            expectThrows(UnknownBookException.class, () -> l.reservationQueue("nope"));
+            expectThrows(UnknownMemberException.class, () -> l.loansOf("ghost"));
+            expectThrows(UnknownMemberException.class, () -> l.finesOwed("ghost"));
+        });
+
+        test("invalid arguments throw InvalidRequestException", () -> {
+            LibraryApi l = sample(new TestClock());
+            expectThrows(InvalidRequestException.class, () -> l.addBook("x", "T", "A", 0));
+            expectThrows(InvalidRequestException.class, () -> l.addBook("x", "T", "A", -1));
+            expectThrows(InvalidRequestException.class, () -> l.addBook("", "T", "A", 1));
+            expectThrows(InvalidRequestException.class, () -> l.addBook("x", " ", "A", 1));
+            expectThrows(InvalidRequestException.class, () -> l.addBook("x", "T", null, 1));
+            expectThrows(InvalidRequestException.class, () -> l.registerMember("m1", "Again"));
+            expectThrows(InvalidRequestException.class, () -> l.registerMember(" ", "Nobody"));
+            expectThrows(UnknownBookException.class, () -> l.getBook("x"));
+        });
+
+        test("worked sample from the brief", () -> {
+            TestClock c = new TestClock();
+            LibraryApi l = sample(c);
+            check(l.borrow("m1", "i1").dueOn().equals(D0.plusDays(14)), "m1 borrows i1, due 03-15");
+            expectThrows(NoCopyAvailableException.class, () -> l.borrow("m2", "i1"));
+            check(l.reserve("m2", "i1") == 1 && l.reserve("m3", "i1") == 2, "positions 1 and 2");
+            expectThrows(AlreadyBorrowedException.class, () -> l.borrow("m1", "i1"));
+            expectThrows(CopyAvailableException.class, () -> l.reserve("m4", "i2"));
+            check(isbns(l.availableBooks()).equals(List.of("i2", "i3")), "available: i2, i3");
+            check(isbns(l.searchByAuthor("rao")).equals(List.of("i2", "i1")), "rao: i2, i1");
+            c.advanceDays(19);
+            check(l.overdueLoans().equals(List.of(new Loan("m1", "i1", D0, D0.plusDays(14)))), "m1 is overdue on 03-20");
+            ReturnReceipt r = l.returnBook("m1", "i1");
+            check(r.daysLate() == 5 && r.fineMinor() == 250, "5 days late, fine 250, got " + r);
+            check(l.finesOwed("m1") == 250, "m1 owes 250");
+            check(l.getBook("i1").availableCopies() == 0, "copy held for m2");
+            expectThrows(NoCopyAvailableException.class, () -> l.borrow("m4", "i1"));
+            check(l.borrow("m2", "i1").dueOn().equals(LocalDate.of(2026, 4, 3)), "m2 due 04-03");
+            check(l.reservationQueue("i1").equals(List.of("m3")), "m3 still waits");
+        });
+
+        test("concurrent borrows never hand out more copies than exist", () -> {
+            for (int round = 0; round < 20; round++) {
+                try {
+                    LibraryApi l = lib(new TestClock());
+                    l.addBook("i1", "T", "A", 3);
+                    for (int i = 0; i < 25; i++) l.registerMember("m" + i, "M");
+                    List<String> res = parallel(25, i -> () -> outcome(() -> l.borrow("m" + i, "i1")));
+                    check(countOf(res, "ok") == 3, "round " + round + ": exactly 3 borrows may succeed, got " + countOf(res, "ok"));
+                    check(countOf(res, "NoCopyAvailableException") == 22, "the other 22 must fail with NoCopyAvailableException: " + res);
+                    check(l.borrowers("i1").size() == 3 && l.getBook("i1").availableCopies() == 0, "3 borrowers, 0 available");
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        test("concurrent borrows by one member respect the loan limit", () -> {
+            for (int round = 0; round < 20; round++) {
+                try {
+                    LibraryApi l = lib(new TestClock(), "m1");
+                    for (int i = 0; i < 10; i++) l.addBook("b" + i, "Title " + i, "A", 1);
+                    List<String> res = parallel(10, i -> () -> outcome(() -> l.borrow("m1", "b" + i)));
+                    check(countOf(res, "ok") == 3, "round " + round + ": exactly 3 may succeed, got " + countOf(res, "ok"));
+                    check(countOf(res, "LimitExceededException") == 7, "the rest must fail with LimitExceededException: " + res);
+                    check(l.loansOf("m1").size() == 3, "3 active loans");
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        test("concurrent borrows of one title by one member give a single loan", () -> {
+            for (int round = 0; round < 20; round++) {
+                try {
+                    LibraryApi l = lib(new TestClock(), "m1");
+                    l.addBook("i1", "T", "A", 5);
+                    List<String> res = parallel(8, i -> () -> outcome(() -> l.borrow("m1", "i1")));
+                    check(countOf(res, "ok") == 1, "round " + round + ": exactly 1 may succeed, got " + countOf(res, "ok"));
+                    check(countOf(res, "AlreadyBorrowedException") == 7, "the rest must fail with AlreadyBorrowedException: " + res);
+                    check(l.getBook("i1").availableCopies() == 4, "4 copies must remain");
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        test("concurrent reservations get distinct positions and a FIFO queue", () -> {
+            for (int round = 0; round < 20; round++) {
+                try {
+                    LibraryApi l = lib(new TestClock(), "holder");
+                    l.addBook("i1", "T", "A", 1);
+                    l.borrow("holder", "i1");
+                    for (int i = 0; i < 12; i++) l.registerMember("m" + i, "M");
+                    List<Integer> pos = parallel(12, i -> () -> l.reserve("m" + i, "i1"));
+                    Set<Integer> distinct = new HashSet<>(pos);
+                    check(distinct.size() == 12 && distinct.containsAll(List.of(1, 12)), "positions must be 1..12 without repeats, got " + pos);
+                    List<String> queue = l.reservationQueue("i1");
+                    check(queue.size() == 12, "queue size " + queue.size());
+                    for (int i = 0; i < 12; i++) check(queue.indexOf("m" + i) + 1 == pos.get(i), "returned position must match queue order for m" + i);
+                    l.returnBook("holder", "i1");
+                    expectThrows(NoCopyAvailableException.class, () -> l.borrow("holder", "i1"));
+                    l.borrow(queue.get(0), "i1");
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        test("concurrent borrow and return keep copy counts consistent", () -> {
+            for (int round = 0; round < 10; round++) {
+                try {
+                    LibraryApi l = lib(new TestClock());
+                    l.addBook("i1", "T", "A", 2);
+                    for (int i = 0; i < 6; i++) l.registerMember("m" + i, "M");
+                    AtomicInteger bad = new AtomicInteger(), done = new AtomicInteger();
+                    parallel(6, i -> () -> {
+                        for (int k = 0; k < 100; k++) {
+                            try {
+                                l.borrow("m" + i, "i1");
+                                done.incrementAndGet();
+                                if (l.borrowers("i1").size() > 2) bad.incrementAndGet();
+                                l.returnBook("m" + i, "i1");
+                            } catch (NoCopyAvailableException e) {
+                                Thread.yield();
+                            }
+                        }
+                        return null;
+                    });
+                    check(bad.get() == 0, "round " + round + ": more than 2 borrowers at once " + bad.get() + " times");
+                    check(done.get() > 0, "no borrow ever succeeded");
+                    check(l.getBook("i1").availableCopies() == 2 && l.borrowers("i1").isEmpty(), "everything returned: 2 available, got " + l.getBook("i1"));
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        System.out.println("RESULT passed=" + passed.get() + " total=" + total.get());
+        System.exit(passed.get() == total.get() ? 0 : 1);
+    }
+}
+`
+    }
+  ],
+  run: "javac -d out *.java && java -cp out Tests",
+  rubric: [
+    {
+      id: "core",
+      label: "Core flows are correct",
+      points: 25,
+      full: "Borrow, return, reserve, the hold-for-first-reserver rule, fines and the worked sample all pass the provided tests, and the checks in borrow and reserve happen in the order the brief gives."
+    },
+    {
+      id: "model",
+      label: "Entity modelling and invariants",
+      points: 15,
+      full: "Titles, copies, loans and queue entries are distinct concepts; available versus held versus on-loan counts always add up; failed calls leave no partial change."
+    },
+    {
+      id: "concurrency",
+      label: "Concurrency safety",
+      points: 20,
+      full: "The last copy, the 3-loan limit, the one-copy-per-title rule and queue positions are all atomic, the lock scope is justified, and no lock is held while calling anything the library does not own."
+    },
+    {
+      id: "extensibility",
+      label: "Extensibility of fines",
+      points: 15,
+      full: "Fines go through an interface; a new policy is added without editing the existing policy or the return flow, and the wiring point (factory or constructor) is obvious."
+    },
+    {
+      id: "errors",
+      label: "Error handling",
+      points: 10,
+      full: "Each failure uses the specified exception type with a clear message, validation precedes mutation, and queries return copies or immutable views."
+    },
+    {
+      id: "quality",
+      label: "Code quality and naming",
+      points: 8,
+      full: "Small cohesive classes, immutable values for loans and receipts, date arithmetic done once in one place, and names that read like the brief."
+    },
+    {
+      id: "tests",
+      label: "Own tests or demo",
+      points: 5,
+      full: "Extra tests or a demo `main` cover the candidate's own fine policy or bonus features plus at least one reservation edge case."
+    },
+    {
+      id: "bonus",
+      label: "Bonus items",
+      points: 2,
+      full: "At least one bonus item (new fine policy, reservation expiry, tiers, cancellation) is implemented cleanly without breaking the provided tests."
+    }
+  ],
+  checked: "2026-12-15"
+});
+
+} catch (e) { console.error('[bundle] mc-library-management.js:', e); } })();
+
+/* content/machine-coding/mc-parking-lot.js */
+;(function(){ try {
+SDH.addMachine({
+  "id": "mc-parking-lot",
+  "title": "Multi-floor Parking Lot",
+  "subtitle": "Tickets, slot types, a pluggable allocation strategy, an exact hourly fee on an injected clock, and no slot ever handed out twice.",
+  "level": 1,
+  "minutes": 90,
+  "topic": "lld-parking-lot",
+  "language": "java",
+  "brief": [
+    {
+      "t": "p",
+      "text": "A shopping centre has a multi-storey car park with several entry and exit gates that all work at the same time. A vehicle arrives, the system picks a free slot of the right kind and prints a ticket. When the vehicle leaves, the driver presents the ticket and pays a fee based on how long it stayed. Your job is the core of that system: the allocation of slots, the tickets, the fee, and the availability counts. No UI, no payment gateway, no persistence."
+    },
+    {
+      "t": "p",
+      "text": "The shipped `Api.java` holds the types below; do not change it. You implement the two factories in `Solution.java` and return your own class behind `ParkingLotApi`. The tests see nothing but the interface and the factories, so structure your classes as you like. Time comes only from the `java.time.Clock` you are given (the tests use `ManualClock`); never read the wall clock and never sleep."
+    },
+    {
+      "t": "h",
+      "text": "Entities"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Type",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "`VehicleType`",
+          "`MOTORCYCLE`, `CAR`, `TRUCK`. `type.slotType()` gives the one slot type it may use."
+        ],
+        [
+          "`SlotType`",
+          "`SMALL`, `MEDIUM`, `LARGE`. **A vehicle only ever parks in its own slot type**: motorcycle in SMALL, car in MEDIUM, truck in LARGE. A free LARGE slot is never given to a car (a bonus idea, not a rule)."
+        ],
+        [
+          "`Layout`",
+          "The building. `Layout.of(\"SMM\", \"SML\")` is two floors of three slots. Floors are numbered from 0. The character position is the slot number minus one, so slot numbers start at 1 on every floor, and a lower number is closer to the entrance. Floor 0 is closest to the entrance, then floor 1, and so on."
+        ],
+        [
+          "`Slot`",
+          "`(floor, number, type)`, one physical slot."
+        ],
+        [
+          "`Vehicle`",
+          "`(plate, type)`. A blank plate or null type is rejected by the constructor."
+        ],
+        [
+          "`Ticket`",
+          "`(id, plate, vehicleType, floor, slot, entryTime)`. `entryTime` is `clock.instant()` at the moment of parking. Ticket ids are non-blank and unique; their format is up to you."
+        ]
+      ],
+      "caption": "Value types shipped in Api.java."
+    },
+    {
+      "t": "h",
+      "text": "Operations"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Signature",
+        "Behaviour"
+      ],
+      "rows": [
+        [
+          "`Ticket park(Vehicle v)`",
+          "Allocates a slot and returns the ticket. Throws `LotFullException` when no free slot of the vehicle's slot type exists anywhere in the building, and `VehicleAlreadyParkedException` when that plate already has an active ticket. A rejected call changes nothing: no slot is used and the plate is not marked as parked."
+        ],
+        [
+          "`long unpark(String ticketId)`",
+          "Frees the slot and returns the fee. Throws `InvalidTicketException` for an id that was never issued (null and blank included) and `TicketAlreadyUsedException` (a subclass of `InvalidTicketException`) when the ticket has already been used to leave. A rejected call changes nothing; in particular a second use of a ticket must never free a slot that now holds another vehicle."
+        ],
+        [
+          "`int available(int floor, SlotType t)`",
+          "Free slots of that type on that floor. A floor outside the building is an `IllegalArgumentException`."
+        ],
+        [
+          "`int available(SlotType t)`",
+          "Free slots of that type in the whole building."
+        ],
+        [
+          "`Solution.create(Layout, Clock)`",
+          "A lot with the **default** behaviour: nearest allocation and the hourly pricing below."
+        ],
+        [
+          "`Solution.create(Layout, AllocationStrategy, PricingRule, Clock)`",
+          "The same lot with your plugged-in strategy and pricing rule instead of the defaults."
+        ]
+      ]
+    },
+    {
+      "t": "h",
+      "text": "Allocation"
+    },
+    {
+      "t": "list",
+      "ordered": false,
+      "items": [
+        "The lot first filters the free slots down to those of the vehicle's slot type and sorts them **nearest first**: lowest floor, then lowest slot number. It then calls `strategy.choose(vehicle, freeCompatibleSlots)` and the strategy returns one of them.",
+        "The default strategy takes the first element of that list, i.e. the nearest slot.",
+        "The list given to a strategy contains only slots that are currently free and of the right type, and is never empty: if there is no such slot the lot throws `LotFullException` without calling the strategy.",
+        "A strategy may be asked more than once per `park` (for example when another gate claimed the chosen slot first and the lot tries again), so it must be a pure function of its arguments."
+      ]
+    },
+    {
+      "t": "h",
+      "text": "Pricing: the default hourly rule"
+    },
+    {
+      "t": "p",
+      "text": "The fee is computed from the exact time between `ticket.entryTime()` and `clock.instant()` at the moment of `unpark`, as a `Duration` with full precision (do not round it to minutes or seconds first)."
+    },
+    {
+      "t": "list",
+      "ordered": true,
+      "items": [
+        "If the stay is **15 minutes or less** (exactly 15:00 included, and zero), the fee is 0.",
+        "Otherwise the stay is billed in **started hours**: `hours = ceil(stay / 1 hour)`. So 15:00.001 up to exactly 60:00 is 1 hour; 60:00.001 up to exactly 120:00 is 2 hours; and so on. There is no daily cap.",
+        "The fee is `hours * rate` in whole currency units, with the rate per hour of **10 for a motorcycle, 20 for a car and 50 for a truck**.",
+        "A custom `PricingRule` replaces all of this: the lot calls `rule.fee(vehicleType, stay)` once per `unpark` and returns its result."
+      ]
+    },
+    {
+      "t": "h",
+      "text": "Worked sample"
+    },
+    {
+      "t": "p",
+      "text": "`Layout.of(\"SMM\", \"SML\")`: floor 0 has slot 1 SMALL, slots 2 and 3 MEDIUM; floor 1 has slot 1 SMALL, slot 2 MEDIUM, slot 3 LARGE. Default strategy and pricing."
+    },
+    {
+      "t": "code",
+      "lang": "text",
+      "code": "10:00  park(CAR KA-01)         -> ticket A: floor 0, slot 2\n10:00  park(CAR KA-02)         -> ticket B: floor 0, slot 3\n10:05  park(MOTORCYCLE MH-09)  -> ticket C: floor 0, slot 1\n10:10  park(CAR KA-03)         -> ticket D: floor 1, slot 2\n10:10  park(CAR KA-04)         -> LotFullException (all 3 MEDIUM slots taken)\n10:10  park(CAR KA-01)         -> VehicleAlreadyParkedException\n10:10  available(0, MEDIUM)=0  available(MEDIUM)=0  available(SMALL)=1  available(1, LARGE)=1\n10:14  unpark(A)               -> 0        (14 minutes, inside the 15-minute grace)\n10:14  park(CAR KA-04)         -> floor 0, slot 2   (the slot A freed is the nearest again)\n11:05  unpark(C)               -> 10       (60:00 exactly = 1 hour at 10)\n11:05  unpark(B)               -> 40       (65 minutes = 2 started hours at 20)\n11:05  unpark(B)               -> TicketAlreadyUsedException\n11:05  unpark(\"nope\")          -> InvalidTicketException\n11:05  available(0, MEDIUM)    -> 1        (B's slot is free, KA-04 still holds slot 2)"
+    },
+    {
+      "t": "callout",
+      "kind": "note",
+      "title": "Concurrency in one sentence",
+      "text": "Several gates call `park` and `unpark` at once. Two vehicles must never receive the same slot, one ticket must free its slot exactly once however many gates scan it, and one plate must never hold two tickets. The tests check all three with many threads released at the same instant."
+    }
+  ],
+  "requirements": [
+    "Model floors, slots, slot types, vehicles and tickets from the given `Layout`; each vehicle type uses only its own slot type.",
+    "`park` returns a ticket with the floor, slot number, plate, type and the clock's entry time, and ids that are unique.",
+    "Default allocation is nearest to the entrance (lowest floor, then lowest slot number) and a freed slot becomes eligible again immediately.",
+    "The allocation strategy is pluggable through `AllocationStrategy`, and receives exactly the free, compatible slots in nearest-first order.",
+    "`unpark` computes the fee with the exact hourly rule (15 minutes free, started hours, 10/20/50) and frees the slot.",
+    "Fee computation is pluggable through `PricingRule` without editing the lot.",
+    "Lot full, unknown ticket, used ticket, duplicate plate and bad floor are rejected with the stated exceptions, leaving all counts unchanged.",
+    "`available(floor, type)` and `available(type)` are always consistent with the tickets that are active.",
+    "Thread safe: no double allocation of a slot, no double free, no two tickets for one plate, with many gates working concurrently."
+  ],
+  "bonus": [
+    "Add a second allocation strategy (for example fill the highest floor first, or spread vehicles evenly across floors) and a second pricing rule (for example a flat evening rate) as new classes, without editing the existing strategy, rule or the lot.",
+    "Allow a vehicle to use a larger slot when its own type is full (motorcycle in MEDIUM, car in LARGE) behind a configurable rule, keeping the 'smallest fit first' preference.",
+    "Reserved and EV-charging slots: a new slot attribute and a vehicle requirement, handled without a growing chain of `if` statements.",
+    "A display board observer that is told when availability changes (listener interface, no polling) and a simple console implementation.",
+    "A lost-ticket exit by plate with a fixed penalty fee, going through the same exit path as a normal ticket.",
+    "Make the nearest-slot lookup fast (a sorted free set per slot type) instead of scanning every slot on every park."
+  ],
+  "rules": [
+    "In memory only. Java 17 and the standard library only: no frameworks, no libraries, no database.",
+    "Do not edit `Api.java` or `Tests.java`. Implement both factories in `Solution.java`; add as many classes as you want.",
+    "Compile and run with the command shown: `javac -d out *.java && java -cp out Tests`. Every test must print PASS before you score yourself.",
+    "All time comes from the injected clock: no `System.currentTimeMillis`, no `Instant.now()`, no sleeping in your code or your own tests.",
+    "Keep the code readable: small classes, clear names, no god class. Do not make the lot a singleton.",
+    "Write a few tests or a `main` demo of your own for what the shipped tests do not cover (your bonus work, extra fee cases).",
+    "Time box: 90 minutes. Get the single-threaded flow green first, then make it thread safe, then take a bonus item."
+  ],
+  "pitfalls": [
+    "Putting the fee rules and the slot choice as `if` / `switch` chains inside the lot instead of behind `PricingRule` and `AllocationStrategy`. The brief asks for both to be replaceable.",
+    "Rounding the stay to whole minutes or hours with integer division before applying the rule: 60 minutes and 1 second must be 2 hours, 15:00 exactly must be free, 15:01 must not.",
+    "Finding the nearest free slot by scanning and then marking it occupied as two separate steps. Two gates pick the same slot. Claim must be a single atomic action that only one thread can win, with a retry when it loses.",
+    "Freeing the slot in `unpark` before checking that the ticket is still active: a double scan frees a slot that a new vehicle already holds. Remove or flip the ticket atomically first.",
+    "Computing availability by counting a separate counter that can drift from the real slots, so `available` disagrees with the tickets after a failed park or a double exit.",
+    "Leaving the plate marked as parked when `park` throws `LotFullException`, so the same vehicle can never enter again.",
+    "Using floor and slot numbers from zero, or handing a vehicle a slot of another type because it is 'free anyway'.",
+    "Making the lot a singleton or putting static mutable state in it: two lots in one process (as the tests create) then share slots.",
+    "Reading `LocalDateTime.now()` or similar inside the lot instead of the injected clock, which makes the fee untestable."
+  ],
+  "files": [
+    {
+      "name": "Api.java",
+      "role": "starter",
+      "note": "Value types, strategy and pricing interfaces, exceptions, ParkingLotApi and ManualClock. Compiles as given; do not edit.",
+      "code": `import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
+
+enum VehicleType {
+    MOTORCYCLE, CAR, TRUCK;
+
+    /** The only slot type this vehicle may use. */
+    SlotType slotType() {
+        return switch (this) {
+            case MOTORCYCLE -> SlotType.SMALL;
+            case CAR -> SlotType.MEDIUM;
+            case TRUCK -> SlotType.LARGE;
+        };
+    }
+}
+
+enum SlotType { SMALL, MEDIUM, LARGE }
+
+/** A vehicle asking for a slot. The plate must be non-blank and the type non-null, else IllegalArgumentException. */
+record Vehicle(String plate, VehicleType type) {
+    Vehicle {
+        if (plate == null || plate.isBlank()) throw new IllegalArgumentException("plate must not be blank");
+        if (type == null) throw new IllegalArgumentException("type must not be null");
+    }
+}
+
+/** One physical slot. floor starts at 0, number starts at 1 on every floor. */
+record Slot(int floor, int number, SlotType type) { }
+
+/** What the entry gate hands out. floor and slot identify where the vehicle was sent. */
+record Ticket(String id, String plate, VehicleType vehicleType, int floor, int slot, Instant entryTime) { }
+
+/**
+ * The building. floors.get(0) is floor 0; the character position in a floor string is the slot number minus 1,
+ * and a lower number is closer to the entrance. Layout.of("SMM", "SML") is two floors of three slots each:
+ * floor 0 has slot 1 SMALL, slot 2 MEDIUM, slot 3 MEDIUM.
+ */
+record Layout(List<List<SlotType>> floors) {
+    Layout {
+        if (floors == null || floors.isEmpty()) throw new IllegalArgumentException("at least one floor is required");
+        List<List<SlotType>> copy = new ArrayList<>();
+        for (List<SlotType> f : floors) copy.add(List.copyOf(f));
+        floors = List.copyOf(copy);
+    }
+
+    /** Each string is one floor; S = SMALL, M = MEDIUM, L = LARGE. Any other character is an IllegalArgumentException. */
+    static Layout of(String... floors) {
+        List<List<SlotType>> out = new ArrayList<>();
+        for (String f : floors) {
+            List<SlotType> slots = new ArrayList<>();
+            for (char c : f.toCharArray()) {
+                switch (c) {
+                    case 'S' -> slots.add(SlotType.SMALL);
+                    case 'M' -> slots.add(SlotType.MEDIUM);
+                    case 'L' -> slots.add(SlotType.LARGE);
+                    default -> throw new IllegalArgumentException("unknown slot letter: " + c);
+                }
+            }
+            out.add(slots);
+        }
+        return new Layout(out);
+    }
+}
+
+/** Decides which free slot a vehicle gets. See the brief for what the lot passes in. */
+interface AllocationStrategy {
+    Optional<Slot> choose(Vehicle vehicle, List<Slot> freeCompatibleSlots);
+}
+
+/** Computes the fee for one stay, in whole currency units. */
+interface PricingRule {
+    long fee(VehicleType type, Duration parked);
+}
+
+class LotFullException extends RuntimeException {
+    public LotFullException(String message) { super(message); }
+}
+
+/** The ticket id is unknown (or null or blank). */
+class InvalidTicketException extends RuntimeException {
+    public InvalidTicketException(String message) { super(message); }
+}
+
+/** The ticket was valid but has already been used to leave. Is an InvalidTicketException. */
+class TicketAlreadyUsedException extends InvalidTicketException {
+    public TicketAlreadyUsedException(String message) { super(message); }
+}
+
+/** A vehicle with this plate is already parked. */
+class VehicleAlreadyParkedException extends RuntimeException {
+    public VehicleAlreadyParkedException(String message) { super(message); }
+}
+
+/** The one type the tests talk to. Your implementation class can be named and structured however you like. */
+interface ParkingLotApi {
+    Ticket park(Vehicle vehicle);
+
+    /** Frees the slot and returns the fee for the stay. */
+    long unpark(String ticketId);
+
+    /** Free slots of one type on one floor. An unknown floor is an IllegalArgumentException. */
+    int available(int floor, SlotType type);
+
+    /** Free slots of one type in the whole building. */
+    int available(SlotType type);
+}
+
+/** A clock that only moves when a test says so. Safe to share between threads. */
+final class ManualClock extends Clock {
+    private final AtomicLong nanos = new AtomicLong();
+    private final Instant start;
+
+    ManualClock() { this(Instant.parse("2026-03-02T10:00:00Z")); }
+    ManualClock(Instant start) { this.start = start; }
+
+    void advance(Duration d) { nanos.addAndGet(d.toNanos()); }
+
+    @Override public Instant instant() { return start.plusNanos(nanos.get()); }
+    @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+    @Override public Clock withZone(ZoneId zone) { return this; }
+}
+`
+    },
+    {
+      "name": "Solution.java",
+      "role": "starter",
+      "note": "Your work starts here: implement the two factories (and any classes you need).",
+      "code": `import java.time.Clock;
+
+/**
+ * The tests create your parking lot only through these two factories.
+ * Put your implementation in this file or in new files next to it; the tests never see your class names.
+ */
+class Solution {
+    /** Default behaviour: nearest slot first, and the hourly pricing rule from the brief. */
+    static ParkingLotApi create(Layout layout, Clock clock) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+
+    /** Same lot with your own allocation strategy and pricing rule plugged in. */
+    static ParkingLotApi create(Layout layout, AllocationStrategy strategy, PricingRule pricing, Clock clock) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+}
+`
+    },
+    {
+      "name": "Tests.java",
+      "role": "tests",
+      "note": "Self-checking tests, including four concurrency cases. Never edit it.",
+      "code": `import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Self-checking tests. Do not edit. Run: javac -d out *.java && java -cp out Tests */
+public class Tests {
+    static int total, passed;
+    static boolean finished;
+
+    // ---------- tiny harness ----------
+    static void test(String name, Runnable body) {
+        synchronized (Tests.class) { total++; }
+        try {
+            body.run();
+            synchronized (Tests.class) { passed++; }
+            System.out.println("PASS " + name);
+        } catch (Throwable t) {
+            System.out.println("FAIL " + name + ": " + t);
+        }
+    }
+
+    static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    static <E extends Throwable> E expectThrows(Class<E> type, Runnable body) {
+        try {
+            body.run();
+        } catch (Throwable t) {
+            if (type.isInstance(t)) return type.cast(t);
+            throw new AssertionError("expected " + type.getSimpleName() + " but got " + t, t);
+        }
+        throw new AssertionError("expected " + type.getSimpleName() + " but nothing was thrown");
+    }
+
+    static synchronized void finish() {
+        if (finished) return;
+        finished = true;
+        System.out.println("RESULT passed=" + passed + " total=" + total);
+        System.out.flush();
+        System.exit(passed == total ? 0 : 1);
+    }
+
+    // ---------- helpers ----------
+    static Vehicle car(String plate) { return new Vehicle(plate, VehicleType.CAR); }
+    static Vehicle bike(String plate) { return new Vehicle(plate, VehicleType.MOTORCYCLE); }
+    static Vehicle truck(String plate) { return new Vehicle(plate, VehicleType.TRUCK); }
+
+    static void at(Ticket t, int floor, int slot) {
+        check(t.floor() == floor && t.slot() == slot,
+                "expected floor " + floor + " slot " + slot + " but got floor " + t.floor() + " slot " + t.slot());
+    }
+
+    /** Parks, lets the given time pass, leaves, and returns the fee. */
+    static long stay(VehicleType type, Duration d) {
+        ManualClock clock = new ManualClock();
+        ParkingLotApi lot = Solution.create(Layout.of("SML"), clock);
+        Ticket t = lot.park(new Vehicle("P-1", type));
+        clock.advance(d);
+        return lot.unpark(t.id());
+    }
+
+    static void fee(VehicleType type, Duration d, long expected) {
+        long got = stay(type, d);
+        check(got == expected, type + " parked " + d + ": expected fee " + expected + " but got " + got);
+    }
+
+    static <T> T get(Future<T> f) {
+        try { return f.get(10, TimeUnit.SECONDS); }
+        catch (TimeoutException e) { throw new AssertionError("a worker did not finish within 10 s (deadlock?)"); }
+        catch (Exception e) { throw new AssertionError("worker failed: " + e); }
+    }
+
+    static void await(CountDownLatch latch, String what) {
+        try {
+            if (!latch.await(10, TimeUnit.SECONDS)) throw new AssertionError("timed out waiting for: " + what);
+        } catch (InterruptedException e) { throw new AssertionError("interrupted"); }
+    }
+
+    static ExecutorService pool(int n) {
+        return Executors.newFixedThreadPool(n, r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
+    }
+
+    // ---------- main ----------
+    public static void main(String[] args) {
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            System.out.println("FAIL watchdog: the tests did not finish within 90 s (deadlock or endless loop)");
+            synchronized (Tests.class) { if (total == passed) total++; }
+            finish();
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        // ----- value types (shipped in Api.java) -----
+        test("Vehicle rejects a blank plate or a null type", () -> {
+            expectThrows(IllegalArgumentException.class, () -> new Vehicle("  ", VehicleType.CAR));
+            expectThrows(IllegalArgumentException.class, () -> new Vehicle(null, VehicleType.CAR));
+            expectThrows(IllegalArgumentException.class, () -> new Vehicle("KA-1", null));
+        });
+
+        test("Layout.of numbers slots from 1 and rejects unknown letters", () -> {
+            Layout l = Layout.of("SM", "L");
+            check(l.floors().size() == 2 && l.floors().get(0).get(1) == SlotType.MEDIUM && l.floors().get(1).get(0) == SlotType.LARGE, "parsed layout");
+            expectThrows(IllegalArgumentException.class, () -> Layout.of("SX"));
+        });
+
+        // ----- parking -----
+        test("each vehicle type is sent to its own slot type", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("LMS"), new ManualClock());
+            at(lot.park(bike("B-1")), 0, 3);
+            at(lot.park(car("C-1")), 0, 2);
+            at(lot.park(truck("T-1")), 0, 1);
+        });
+
+        test("a vehicle never uses a slot of another type, even a bigger free one", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("LLM"), new ManualClock());
+            expectThrows(LotFullException.class, () -> lot.park(bike("B-1")));
+            at(lot.park(car("C-1")), 0, 3);
+            expectThrows(LotFullException.class, () -> lot.park(car("C-2")));
+            check(lot.available(SlotType.LARGE) == 2, "large slots untouched");
+        });
+
+        test("default strategy: lowest floor first, then lowest slot number", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("SMM", "MM"), new ManualClock());
+            at(lot.park(car("C-1")), 0, 2);
+            at(lot.park(car("C-2")), 0, 3);
+            at(lot.park(car("C-3")), 1, 1);
+            at(lot.park(car("C-4")), 1, 2);
+            expectThrows(LotFullException.class, () -> lot.park(car("C-5")));
+        });
+
+        test("a slot that is freed becomes the nearest again", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("MM", "MM"), new ManualClock());
+            Ticket a = lot.park(car("C-1")), b = lot.park(car("C-2"));
+            lot.park(car("C-3"));
+            lot.unpark(a.id());
+            at(lot.park(car("C-4")), 0, 1);
+            lot.unpark(b.id());
+            at(lot.park(car("C-5")), 0, 2);
+        });
+
+        test("ticket carries plate, type and the clock's entry time, and ids are unique", () -> {
+            ManualClock clock = new ManualClock();
+            ParkingLotApi lot = Solution.create(Layout.of("MM"), clock);
+            Ticket a = lot.park(car("KA-01"));
+            clock.advance(Duration.ofMinutes(5));
+            Ticket b = lot.park(car("KA-02"));
+            check("KA-01".equals(a.plate()) && a.vehicleType() == VehicleType.CAR, "plate and type on the ticket");
+            check(a.id() != null && !a.id().isBlank() && !a.id().equals(b.id()), "ticket ids must be non-blank and unique");
+            check(a.entryTime().equals(new ManualClock().instant()), "first entry time is the clock's time");
+            check(b.entryTime().equals(a.entryTime().plus(Duration.ofMinutes(5))), "second entry time is 5 minutes later");
+        });
+
+        test("lot full: LotFullException for that type, other types still park", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("SM"), new ManualClock());
+            lot.park(car("C-1"));
+            LotFullException e = expectThrows(LotFullException.class, () -> lot.park(car("C-2")));
+            check(lot.available(SlotType.MEDIUM) == 0, "no state corrupted by the failed park");
+            at(lot.park(bike("B-1")), 0, 1);
+        });
+
+        test("a failed park does not leave the plate marked as parked", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("M"), new ManualClock());
+            Ticket a = lot.park(car("C-1"));
+            expectThrows(LotFullException.class, () -> lot.park(car("C-2")));
+            lot.unpark(a.id());
+            at(lot.park(car("C-2")), 0, 1);
+        });
+
+        test("the same plate cannot be parked twice, but can park again after leaving", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("MMM"), new ManualClock());
+            Ticket a = lot.park(car("KA-01"));
+            expectThrows(VehicleAlreadyParkedException.class, () -> lot.park(car("KA-01")));
+            check(lot.available(SlotType.MEDIUM) == 2, "the rejected park must not take a slot");
+            lot.unpark(a.id());
+            lot.park(car("KA-01"));
+        });
+
+        test("availability per floor and type follows park and unpark", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("SMM", "SML"), new ManualClock());
+            check(lot.available(0, SlotType.MEDIUM) == 2 && lot.available(1, SlotType.MEDIUM) == 1, "initial MEDIUM");
+            check(lot.available(SlotType.SMALL) == 2 && lot.available(SlotType.LARGE) == 1 && lot.available(SlotType.MEDIUM) == 3, "initial totals");
+            check(lot.available(0, SlotType.LARGE) == 0 && lot.available(1, SlotType.LARGE) == 1, "LARGE per floor");
+            Ticket a = lot.park(car("C-1"));
+            lot.park(car("C-2"));
+            Ticket c = lot.park(car("C-3"));
+            check(lot.available(0, SlotType.MEDIUM) == 0 && lot.available(1, SlotType.MEDIUM) == 0, "both floors full of cars");
+            check(lot.available(SlotType.MEDIUM) == 0 && lot.available(SlotType.SMALL) == 2, "totals after parking");
+            lot.unpark(c.id());
+            check(lot.available(1, SlotType.MEDIUM) == 1 && lot.available(SlotType.MEDIUM) == 1, "slot freed on floor 1");
+            lot.unpark(a.id());
+            check(lot.available(0, SlotType.MEDIUM) == 1 && lot.available(SlotType.MEDIUM) == 2, "slot freed on floor 0");
+        });
+
+        test("available(floor, type) rejects a floor that does not exist", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("M", "M"), new ManualClock());
+            expectThrows(IllegalArgumentException.class, () -> lot.available(2, SlotType.MEDIUM));
+            expectThrows(IllegalArgumentException.class, () -> lot.available(-1, SlotType.MEDIUM));
+        });
+
+        // ----- unpark and errors -----
+        test("unpark frees the slot so a full lot accepts a vehicle again", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("M"), new ManualClock());
+            Ticket a = lot.park(car("C-1"));
+            expectThrows(LotFullException.class, () -> lot.park(car("C-2")));
+            lot.unpark(a.id());
+            check(lot.available(SlotType.MEDIUM) == 1, "slot free again");
+            at(lot.park(car("C-2")), 0, 1);
+        });
+
+        test("unknown, null and blank ticket ids are InvalidTicketException", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("M"), new ManualClock());
+            lot.park(car("C-1"));
+            expectThrows(InvalidTicketException.class, () -> lot.unpark("no-such-ticket"));
+            expectThrows(InvalidTicketException.class, () -> lot.unpark(null));
+            expectThrows(InvalidTicketException.class, () -> lot.unpark(""));
+            check(lot.available(SlotType.MEDIUM) == 0, "a bad ticket frees nothing");
+        });
+
+        test("using a ticket a second time is TicketAlreadyUsedException and frees nothing", () -> {
+            ParkingLotApi lot = Solution.create(Layout.of("M"), new ManualClock());
+            Ticket a = lot.park(car("C-1"));
+            lot.unpark(a.id());
+            Ticket b = lot.park(car("C-2"));                       // takes the slot a just left
+            expectThrows(TicketAlreadyUsedException.class, () -> lot.unpark(a.id()));
+            check(lot.available(SlotType.MEDIUM) == 0, "the second car is still parked, its slot must stay taken");
+            lot.unpark(b.id());
+            check(lot.available(SlotType.MEDIUM) == 1, "b leaves normally");
+        });
+
+        // ----- pricing -----
+        test("fee: the first 15 minutes are free, including exactly 15:00 and zero", () -> {
+            fee(VehicleType.CAR, Duration.ZERO, 0);
+            fee(VehicleType.CAR, Duration.ofMinutes(14), 0);
+            fee(VehicleType.TRUCK, Duration.ofMinutes(15), 0);
+            fee(VehicleType.MOTORCYCLE, Duration.ofMinutes(15), 0);
+        });
+
+        test("fee: one started hour after the grace period (15:01 to 60:00 is 1 hour)", () -> {
+            fee(VehicleType.CAR, Duration.ofMinutes(15).plusSeconds(1), 20);
+            fee(VehicleType.CAR, Duration.ofMinutes(16), 20);
+            fee(VehicleType.CAR, Duration.ofMinutes(60), 20);
+        });
+
+        test("fee: every started hour is billed (60:01 is 2 hours, 120:00 is 2, 120:01 is 3)", () -> {
+            fee(VehicleType.CAR, Duration.ofMinutes(60).plusSeconds(1), 40);
+            fee(VehicleType.CAR, Duration.ofMinutes(60).plusMillis(1), 40);
+            fee(VehicleType.CAR, Duration.ofMinutes(120), 40);
+            fee(VehicleType.CAR, Duration.ofMinutes(120).plusSeconds(1), 60);
+        });
+
+        test("fee: hourly rates are 10 motorcycle, 20 car, 50 truck", () -> {
+            fee(VehicleType.MOTORCYCLE, Duration.ofHours(1), 10);
+            fee(VehicleType.CAR, Duration.ofHours(1), 20);
+            fee(VehicleType.TRUCK, Duration.ofHours(1), 50);
+            fee(VehicleType.TRUCK, Duration.ofHours(3).plusMinutes(1), 200);
+            fee(VehicleType.MOTORCYCLE, Duration.ofMinutes(130), 30);
+        });
+
+        test("fee: no daily cap, a 25 hour stay is 25 hours", () -> {
+            fee(VehicleType.CAR, Duration.ofHours(25), 500);
+            fee(VehicleType.TRUCK, Duration.ofHours(48).plusMinutes(1), 2450);
+        });
+
+        // ----- pluggability -----
+        test("a custom allocation strategy decides the slot and sees only free compatible slots in nearest-first order", () -> {
+            List<List<Slot>> seen = new ArrayList<>();
+            AllocationStrategy farthest = (v, free) -> {
+                if (free.isEmpty()) throw new AssertionError("the strategy must not be called with an empty list");
+                seen.add(new ArrayList<>(free));
+                return Optional.of(free.get(free.size() - 1));
+            };
+            PricingRule zero = (t, d) -> 0;
+            ParkingLotApi lot = Solution.create(Layout.of("SMM", "MS"), farthest, zero, new ManualClock());
+            at(lot.park(car("C-1")), 1, 1);
+            check(!seen.isEmpty(), "strategy was never asked");
+            List<Slot> first = seen.get(seen.size() - 1);
+            check(first.equals(List.of(new Slot(0, 2, SlotType.MEDIUM), new Slot(0, 3, SlotType.MEDIUM), new Slot(1, 1, SlotType.MEDIUM))),
+                    "first list passed to the strategy: " + first);
+            at(lot.park(car("C-2")), 0, 3);
+            List<Slot> second = seen.get(seen.size() - 1);
+            check(second.equals(List.of(new Slot(0, 2, SlotType.MEDIUM), new Slot(0, 3, SlotType.MEDIUM))),
+                    "the slot already taken must be gone from the second list: " + second);
+            at(lot.park(bike("B-1")), 1, 2);
+            expectThrows(LotFullException.class, () -> lot.park(truck("T-1")));
+        });
+
+        test("a custom pricing rule is used with the vehicle type and the exact stay", () -> {
+            List<String> calls = new ArrayList<>();
+            PricingRule flat = (type, d) -> { calls.add(type + ":" + d.toMinutes()); return 7; };
+            ManualClock clock = new ManualClock();
+            ParkingLotApi lot = Solution.create(Layout.of("L"), (v, free) -> Optional.of(free.get(0)), flat, clock);
+            Ticket t = lot.park(truck("T-1"));
+            clock.advance(Duration.ofMinutes(95));
+            check(lot.unpark(t.id()) == 7, "fee comes from the plugged-in rule");
+            check(calls.equals(List.of("TRUCK:95")), "rule called once with type and exact duration: " + calls);
+        });
+
+        // ----- concurrency -----
+        test("CONCURRENT: 100 gates racing for 20 slots park exactly 20 vehicles, no slot twice", () -> {
+            for (int rep = 0; rep < 5; rep++) {
+                ParkingLotApi lot = Solution.create(Layout.of("MMMMMMMMMM", "MMMMMMMMMM"), new ManualClock());
+                int n = 100;
+                ExecutorService ex = pool(n);
+                try {
+                    CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+                    List<Future<Ticket>> fs = new ArrayList<>();
+                    for (int i = 0; i < n; i++) {
+                        String plate = "KA-" + i;
+                        fs.add(ex.submit(() -> {
+                            ready.countDown();
+                            go.await();
+                            try { return lot.park(car(plate)); } catch (LotFullException e) { return null; }
+                        }));
+                    }
+                    await(ready, "workers ready");
+                    go.countDown();
+                    Set<String> slots = new HashSet<>(), ids = new HashSet<>();
+                    int parked = 0;
+                    for (Future<Ticket> f : fs) {
+                        Ticket t = get(f);
+                        if (t == null) continue;
+                        parked++;
+                        check(slots.add(t.floor() + "/" + t.slot()), "round " + rep + ": slot " + t.floor() + "/" + t.slot() + " was given to two vehicles");
+                        check(ids.add(t.id()), "ticket id " + t.id() + " issued twice");
+                    }
+                    check(parked == 20, "round " + rep + ": expected 20 parked, got " + parked);
+                    check(lot.available(SlotType.MEDIUM) == 0, "no free slot may remain");
+                } finally { ex.shutdownNow(); }
+            }
+        });
+
+        test("CONCURRENT: park and unpark churn never double-books a slot and leaks none", () -> {
+            for (int rep = 0; rep < 3; rep++) {
+                ParkingLotApi lot = Solution.create(Layout.of("MM", "MM"), new ManualClock());
+                int threads = 8, loops = 300;
+                ConcurrentHashMap<String, String> owner = new ConcurrentHashMap<>();
+                ExecutorService ex = pool(threads);
+                try {
+                    CountDownLatch ready = new CountDownLatch(threads), go = new CountDownLatch(1);
+                    List<Future<Integer>> fs = new ArrayList<>();
+                    for (int w = 0; w < threads; w++) {
+                        int id = w;
+                        fs.add(ex.submit(() -> {
+                            ready.countDown();
+                            go.await();
+                            int conflicts = 0;
+                            for (int i = 0; i < loops; i++) {
+                                Ticket t;
+                                try { t = lot.park(car("W" + id)); } catch (LotFullException e) { continue; }
+                                String key = t.floor() + "/" + t.slot();
+                                if (owner.putIfAbsent(key, "W" + id) != null) conflicts++;
+                                owner.remove(key, "W" + id);
+                                lot.unpark(t.id());
+                            }
+                            return conflicts;
+                        }));
+                    }
+                    await(ready, "workers ready");
+                    go.countDown();
+                    int conflicts = 0;
+                    for (Future<Integer> f : fs) conflicts += get(f);
+                    check(conflicts == 0, "round " + rep + ": " + conflicts + " times a slot was handed out while still occupied");
+                    check(lot.available(SlotType.MEDIUM) == 4, "all 4 slots must be free again, got " + lot.available(SlotType.MEDIUM));
+                } finally { ex.shutdownNow(); }
+            }
+        });
+
+        test("CONCURRENT: one ticket used by 16 exit gates succeeds once and frees the slot once", () -> {
+            for (int rep = 0; rep < 10; rep++) {
+                ParkingLotApi lot = Solution.create(Layout.of("MM"), new ManualClock());
+                Ticket a = lot.park(car("C-1"));
+                lot.park(car("C-2"));
+                int n = 16;
+                ExecutorService ex = pool(n);
+                try {
+                    CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+                    List<Future<Boolean>> fs = new ArrayList<>();
+                    for (int i = 0; i < n; i++) fs.add(ex.submit(() -> {
+                        ready.countDown();
+                        go.await();
+                        try { lot.unpark(a.id()); return true; } catch (InvalidTicketException e) { return false; }
+                    }));
+                    await(ready, "workers ready");
+                    go.countDown();
+                    int ok = 0;
+                    for (Future<Boolean> f : fs) if (get(f)) ok++;
+                    check(ok == 1, "round " + rep + ": exactly one exit may succeed, got " + ok);
+                    check(lot.available(SlotType.MEDIUM) == 1, "round " + rep + ": exactly one slot freed, available=" + lot.available(SlotType.MEDIUM));
+                    lot.park(car("C-3"));
+                    expectThrows(LotFullException.class, () -> lot.park(car("C-4")));
+                } finally { ex.shutdownNow(); }
+            }
+        });
+
+        test("CONCURRENT: the same plate entering at 16 gates gets one ticket", () -> {
+            for (int rep = 0; rep < 10; rep++) {
+                ParkingLotApi lot = Solution.create(Layout.of("MMMMMMMMMMMMMMMMMM"), new ManualClock());
+                int n = 16;
+                ExecutorService ex = pool(n);
+                try {
+                    CountDownLatch ready = new CountDownLatch(n), go = new CountDownLatch(1);
+                    List<Future<Boolean>> fs = new ArrayList<>();
+                    for (int i = 0; i < n; i++) fs.add(ex.submit(() -> {
+                        ready.countDown();
+                        go.await();
+                        try { lot.park(car("KA-SAME")); return true; } catch (VehicleAlreadyParkedException e) { return false; }
+                    }));
+                    await(ready, "workers ready");
+                    go.countDown();
+                    int ok = 0;
+                    for (Future<Boolean> f : fs) if (get(f)) ok++;
+                    check(ok == 1, "round " + rep + ": exactly one park may succeed, got " + ok);
+                    check(lot.available(SlotType.MEDIUM) == 17, "round " + rep + ": only one slot may be used, available=" + lot.available(SlotType.MEDIUM));
+                } finally { ex.shutdownNow(); }
+            }
+        });
+
+        finish();
+    }
+}
+`
+    }
+  ],
+  "run": "javac -d out *.java && java -cp out Tests",
+  "rubric": [
+    {
+      "id": "core",
+      "label": "Core flows work",
+      "points": 25,
+      "full": "Park, unpark, availability and the nearest-first allocation all behave as in the worked sample: correct floor and slot numbers, own slot type only, freed slots reused, lot full handled."
+    },
+    {
+      "id": "pricing",
+      "label": "Exact fee rule",
+      "points": 10,
+      "full": "The 15-minute grace, started-hour rounding with exact boundaries, per-type rates and no cap are right, computed from the full-precision duration on the injected clock."
+    },
+    {
+      "id": "invariants",
+      "label": "Invariants and error cases",
+      "points": 15,
+      "full": "Unknown, null and used tickets, duplicate plates and bad floors are rejected with the stated exceptions, and every rejection leaves slots, counts and plate registry unchanged."
+    },
+    {
+      "id": "concurrency",
+      "label": "Concurrency safety",
+      "points": 20,
+      "full": "All four concurrency tests pass on repeated runs. You can explain the atomic claim of a slot, the single use of a ticket, the plate guard, and why the advisory free list may be stale while the claim is authoritative."
+    },
+    {
+      "id": "extensibility",
+      "label": "Extensibility",
+      "points": 12,
+      "full": "A new allocation strategy or a new pricing rule is one new class plus wiring, with no edit to the lot or the existing rules; the lot depends on the interfaces only."
+    },
+    {
+      "id": "quality",
+      "label": "Code quality and naming",
+      "points": 10,
+      "full": "Small cohesive classes, no god class, immutable value types, no singleton or static mutable state, names from the domain, no dead code."
+    },
+    {
+      "id": "tests",
+      "label": "Own tests or demo",
+      "points": 5,
+      "full": "You wrote extra tests or a demo for something the shipped tests do not cover, using the injected clock rather than sleeps."
+    },
+    {
+      "id": "bonus",
+      "label": "Bonus work",
+      "points": 3,
+      "full": "At least one bonus item (extra strategy or rule, larger-slot fallback, EV or reserved slots, display board) is implemented cleanly and tested without editing existing classes beyond wiring."
+    }
+  ],
+  "checked": "2026-12-15"
+});
+
+} catch (e) { console.error('[bundle] mc-parking-lot.js:', e); } })();
+
+/* content/machine-coding/mc-snake-game.js */
+;(function(){ try {
+SDH.addMachine({
+  id: "mc-snake-game",
+  title: "Snake game engine",
+  subtitle: "A deterministic, tick-driven Snake model: exact moves, growth, collisions and scripted food, with no clock and no keyboard.",
+  level: 1,
+  minutes: 75,
+  topic: "lld-snake-game",
+  language: "java",
+  brief: [
+    {
+      t: "p",
+      text: "You are writing the rules engine of the classic Snake game. There is no screen, no keyboard and no timer: a caller (a game loop in a real product, the tests here) presses keys with `turn(direction)` and advances the game one step at a time with `tick()`. Everything is deterministic, because the only random choice, where the next food appears, comes from an injected `IntSource`."
+    },
+    {
+      t: "p",
+      text: "`Api.java` holds the types: `Direction`, `Point`, `Status`, `IntSource` and the interface `SnakeGame`. You write the class behind `SnakeGame` and return it from `Solution.create`. The tests call only those."
+    },
+    { t: "h", text: "Operations" },
+    {
+      t: "table",
+      head: ["Method", "Behaviour"],
+      rows: [
+        [
+          "`Solution.create(int rows, int cols, IntSource foodSource)`",
+          "New game on a `rows` x `cols` board. `rows < 1` or `cols < 4` throws `IllegalArgumentException`, before the source is used."
+        ],
+        ["`void turn(Direction d)`", "Records the wish for the next tick (rule below)."],
+        ["`Status tick()`", "Advances one step and returns the status afterwards."],
+        ["`Status status()`", "`RUNNING`, `GAME_OVER` or `WON`."],
+        ["`int score()`", "Number of foods eaten."],
+        [
+          "`List<Point> snake()`",
+          "The snake cells, **head first**. A snapshot: changing the returned list, or a later tick, must not affect it."
+        ],
+        ["`Point food()`", "The food cell, or `null` when the board is full."]
+      ],
+      caption: "Cells are Point(row, col). Row 0 is the top row, column 0 the left column. UP is row - 1, DOWN is row + 1, LEFT is col - 1, RIGHT is col + 1."
+    },
+    { t: "h", text: "Start state" },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "The snake has length 3, lies in row `rows / 2` (integer division), and its cells head first are `(rows/2, 2)`, `(rows/2, 1)`, `(rows/2, 0)`. It is heading `RIGHT`. Score 0, status `RUNNING`.",
+        "One food is placed as described under Food. The source is called exactly once during `create`."
+      ]
+    },
+    { t: "h", text: "Turning" },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "The **heading** is the direction of the most recent move (`RIGHT` before the first tick).",
+        "`turn(d)` is checked **immediately against the heading**. If `d` is the opposite of the heading the whole call is ignored: nothing is recorded and the game is not over. Otherwise `d` becomes the **pending turn**, replacing any earlier pending turn.",
+        "`tick()` applies the pending turn (it becomes the heading) and clears it. With no pending turn the snake keeps its heading.",
+        "So with heading `RIGHT`, `turn(UP)` then `turn(LEFT)` leaves `UP` pending (`LEFT` is ignored), while `turn(UP)` then `turn(DOWN)` leaves `DOWN` pending (`DOWN` is not the opposite of `RIGHT`). Turning to the current heading is harmless."
+      ]
+    },
+    { t: "h", text: "One tick, in order" },
+    {
+      t: "list",
+      ordered: true,
+      items: [
+        "If the status is not `RUNNING`, return it and change nothing.",
+        "Apply the pending turn. The next head cell is the head plus the heading.",
+        "If the next head is outside the board, the status becomes `GAME_OVER`. Walls are fatal (no wrap-around in the core).",
+        "The snake is **eating** when the next head is the food cell. If it is not eating, the tail cell is vacated this tick, so the head **may enter the cell the tail is leaving**. If the next head is on any other snake cell the status becomes `GAME_OVER`.",
+        "On `GAME_OVER` the snake, score and food stay exactly as they were before the tick. Otherwise the head is added; when not eating the tail is removed (length unchanged).",
+        "When eating, the tail stays (the snake grows by exactly one), `score` increases by one, and new food is placed. If no free cell is left the status becomes `WON` and `food()` returns `null`."
+      ]
+    },
+    { t: "h", text: "Food" },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "The **free cells** are the cells not occupied by the snake, listed in row-major order: row 0 from column 0 upward, then row 1, and so on.",
+        "To place food the game calls `foodSource.next(freeCount)` **once** and puts the food on the free cell with that index (0-based). The tests script these indexes to put food at exact cells.",
+        "Food is placed once in `create` and once after each time food is eaten, using the free cells **after** the move (the new head included, and the tail kept). If there are no free cells the source is **not** called and the game is `WON`.",
+        "The source is never called at any other time."
+      ]
+    },
+    { t: "h", text: "End of the game" },
+    {
+      t: "list",
+      ordered: false,
+      items: [
+        "`GAME_OVER` and `WON` are final. Afterwards `tick()` returns the status, `turn` has no effect, and the source is not called.",
+        "The board is full when the snake covers every cell: the tick that eats the last food gives `WON`."
+      ]
+    },
+    { t: "h", text: "Worked sample" },
+    {
+      t: "code",
+      lang: "text",
+      caption: "5 rows x 8 cols. Legend: H head, o body, * food, . empty. The scripted source returns 16, then 5.",
+      code: `create(5, 8, source)
+  free cells = 40 - 3 = 37, source.next(37) -> 16
+  index 16 = row 0 (8) + row 1 (8) + the first free cell of row 2 after (2,0),(2,1),(2,2) -> (2,3)
+  snake = [(2,2),(2,1),(2,0)]   food = (2,3)   score 0
+        ........
+        ........
+        ooH*....
+        ........
+        ........
+
+tick()                      eats the food at (2,3)
+  tail stays, length 4, score 1
+  free cells = 40 - 4 = 36, source.next(36) -> 5, which is (0,5)
+  snake = [(2,3),(2,2),(2,1),(2,0)]   food = (0,5)   returns RUNNING
+        .....*..
+        ........
+        oooH....
+        ........
+        ........
+
+turn(UP); tick()            snake = [(1,3),(2,3),(2,2),(2,1)]
+turn(DOWN); tick()          DOWN reverses the heading UP: ignored, the snake keeps going up
+  snake = [(0,3),(1,3),(2,3),(2,2)]
+        ...H.*..
+        ...o....
+        ..oo....
+        ........
+        ........
+
+tick()                      next head (-1,3) is off the board: returns GAME_OVER
+  snake is still [(0,3),(1,3),(2,3),(2,2)], score 1
+tick()                      returns GAME_OVER again, nothing changes`
+    },
+    {
+      t: "callout",
+      kind: "tip",
+      title: "Test your own scenarios",
+      text: "The shipped tests script the source with a helper that turns a target cell into the right index. Do the same in your own tests: pick a cell, compute its free-cell index, and assert the exact snake cells after each tick."
+    }
+  ],
+  requirements: [
+    "Create the game with the exact start state: length 3 in row `rows / 2`, heading `RIGHT`, score 0, status `RUNNING`, and reject boards with `rows < 1` or `cols < 4`.",
+    "Implement `turn` as specified: checked against the heading in force, an opposite direction ignored, the last accepted turn before a tick wins.",
+    "Implement `tick` in the order given: move the head, treat the board edge as fatal, remove the tail unless eating, and allow the head into the cell the tail is vacating.",
+    "Eating adds exactly one segment and one point, and places new food on a free cell chosen by `foodSource.next(freeCount)` in row-major order; food never appears on the snake.",
+    "Report `GAME_OVER` on a wall hit or a self hit, leaving the snake, score and food unchanged on the fatal tick, and make the game inert afterwards.",
+    "Report `WON` when the snake fills the board: `food()` is `null` and the source is not called again.",
+    "Each tick costs O(1) time apart from food placement; collision checks must not scan the whole body.",
+    "`snake()` returns a snapshot, and `turn` may be called from another thread while `tick` runs without corrupting the state."
+  ],
+  bonus: [
+    "Wrap-around boundary mode (a swappable boundary rule): leaving one side re-enters on the opposite side. Use `Math.floorMod`, not `%`.",
+    "Different food kinds with their own points and growth (for example a golden food worth 3 points and 2 segments), chosen through a factory fed by the same injected source.",
+    "Speed levels: a policy that maps the score to a tick length for the game loop, kept out of the model.",
+    "Buffered input of at most two pending turns, each validated against the heading in force when it is applied, one applied per tick.",
+    "Food placement in O(1) expected time on a mostly empty board (random retry) with a fallback scan when the board is crowded, still using the index protocol in tests.",
+    "A small game loop class (input supplier, renderer, sleeper) that runs a scripted game without real time."
+  ],
+  rules: [
+    "In memory only, Java 17, standard library only, no frameworks, no real clock, no threads sleeping in the model, no printing from the model.",
+    "Edit `Solution.java` and add your own files; keep `Api.java` and `Tests.java` as shipped.",
+    "Run with `javac -d out *.java && java -cp out Tests`. All cases must pass before you score yourself.",
+    "Write your own `main` or extra tests, at least for the bonus items you add.",
+    "Keep the code readable: small methods, named constants, an invariant you can state for the body storage.",
+    "Time box: 75 minutes. Stop and score yourself when the clock runs out."
+  ],
+  pitfalls: [
+    "Testing for collision before removing the tail, so the snake dies when it follows its own tail; or removing the tail even when eating, so growth does nothing.",
+    "Validating a turn against the previous pending turn instead of the heading in force, which lets up then left reverse the snake into its neck.",
+    "Storing the body only as a list and scanning it for every collision check; or keeping a deque and a set that drift apart on one of the exit paths (wall, bite, win).",
+    "Mutating the snake before discovering the fatal move, so a game-over tick leaves a moved or shortened snake.",
+    "Calling the source more or fewer times than the rules say, choosing the cell by row then column instead of one free-cell index, or letting food land on the snake.",
+    "Forgetting the win case: the board is full, `food()` still returns a cell, or the source is called with a bound of 0.",
+    "Returning the live internal collection from `snake()`, or reading and writing state from two threads without a lock.",
+    "Hard-coding wall behaviour, sizes and a new class per rule so a wrap-around mode needs edits in `tick`."
+  ],
+  files: [
+    {
+      name: "Api.java",
+      role: "starter",
+      note: "Direction, Point, Status, IntSource and the SnakeGame interface. Compiles as given. Do not edit; the comments are part of the spec.",
+      code: `import java.util.List;
+
+/** The four headings. dRow and dCol are the change in row and column for one step. */
+enum Direction {
+    UP(-1, 0), DOWN(1, 0), LEFT(0, -1), RIGHT(0, 1);
+
+    final int dRow, dCol;
+
+    Direction(int dRow, int dCol) { this.dRow = dRow; this.dCol = dCol; }
+
+    Direction opposite() {
+        return switch (this) { case UP -> DOWN; case DOWN -> UP; case LEFT -> RIGHT; case RIGHT -> LEFT; };
+    }
+}
+
+/** A cell. Row 0 is the top row, column 0 is the left column. */
+record Point(int row, int col) {}
+
+enum Status { RUNNING, GAME_OVER, WON }
+
+/** The only source of randomness. next(bound) returns a value in [0, bound). Tests replace it with a script. */
+interface IntSource {
+    int next(int bound);
+}
+
+/** One game. Created through Solution.create. It has no clock, no keyboard and prints nothing. */
+interface SnakeGame {
+    /** Records the player's wish for the next tick. See the brief for the exact rule. */
+    void turn(Direction d);
+
+    /** Advances the game by one step and returns the status after the step. */
+    Status tick();
+
+    Status status();
+
+    /** Number of foods eaten. */
+    int score();
+
+    /** The snake's cells, head first. A snapshot: changing the returned list must not change the game. */
+    List<Point> snake();
+
+    /** The cell holding the food, or null when the game is WON and no cell is free. */
+    Point food();
+}
+`
+    },
+    {
+      name: "Solution.java",
+      role: "starter",
+      note: "Stub factory. Replace the TODO body with your implementation and add your own classes here or in new files.",
+      code: `/** The only file the tests call into. Return your own implementation from the factory. */
+final class Solution {
+    private Solution() {}
+
+    /**
+     * A new game on a rows x cols board. Throws IllegalArgumentException (before touching the source)
+     * when rows < 1 or cols < 4. Every random choice must come from foodSource.
+     */
+    static SnakeGame create(int rows, int cols, IntSource foodSource) {
+        throw new UnsupportedOperationException("TODO: return your implementation");
+    }
+}
+`
+    },
+    {
+      name: "Tests.java",
+      role: "tests",
+      note: "Self-checking tests, never edited. Scripts food positions and key presses and asserts exact cells. Includes a two-thread case with a 10 s limit per task and a 90 s watchdog.",
+      code: `import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+
+/** Self-checking tests. Do not edit. They call only SnakeGame and Solution.create. */
+public class Tests {
+    // ---------- tiny harness ----------
+    static final List<String> names = new ArrayList<>();
+    static final List<Runnable> bodies = new ArrayList<>();
+    static final AtomicInteger passed = new AtomicInteger();
+
+    static void add(String name, Runnable body) { names.add(name); bodies.add(body); }
+
+    static void check(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
+
+    static void eq(Object expected, Object actual, String what) {
+        if (!Objects.equals(expected, actual)) throw new AssertionError(what + ": expected " + expected + " but got " + actual);
+    }
+
+    static void expectThrows(Class<? extends Throwable> type, Runnable body) {
+        try { body.run(); }
+        catch (Throwable t) {
+            if (type.isInstance(t)) return;
+            throw new AssertionError("expected " + type.getSimpleName() + " but got " + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : " (" + t.getMessage() + ")"));
+        }
+        throw new AssertionError("expected " + type.getSimpleName() + " but nothing was thrown");
+    }
+
+    // ---------- scripted food source ----------
+    static Point p(int r, int c) { return new Point(r, c); }
+
+    /** Index of target among the free cells in row-major order, given the cells that are occupied at that moment. */
+    static int freeIndex(int cols, Point target, Point... occupied) {
+        int idx = target.row() * cols + target.col();
+        for (Point o : occupied) {
+            if (o.equals(target)) throw new IllegalStateException("test bug: target is occupied");
+            if (o.row() * cols + o.col() < target.row() * cols + target.col()) idx--;
+        }
+        return idx;
+    }
+
+    /** Returns the scripted index for each placement and records every bound it was asked with. */
+    static class Script implements IntSource {
+        private final Deque<Integer> values = new ArrayDeque<>();
+        final List<Integer> bounds = Collections.synchronizedList(new ArrayList<>());
+
+        Script place(int cols, Point target, Point... occupied) { values.addLast(freeIndex(cols, target, occupied)); return this; }
+        Script raw(int k) { values.addLast(k); return this; }
+
+        public synchronized int next(int bound) {
+            bounds.add(bound);
+            Integer v = values.pollFirst();
+            if (v == null) throw new AssertionError("the game asked for more food positions than the test scripted (bounds so far " + bounds + ")");
+            if (v < 0 || v >= bound) throw new AssertionError("scripted index " + v + " is outside the bound " + bound + " the game passed");
+            return v;
+        }
+    }
+
+    static final int R = 5, C = 8;                                   // the default board for most cases
+    static final Point[] START = {p(2, 2), p(2, 1), p(2, 0)};        // head first
+
+    /** A 5 x 8 game whose first food is at the given cell. */
+    static SnakeGame game(Script s, Point firstFood) {
+        s.place(C, firstFood, START);
+        return Solution.create(R, C, s);
+    }
+
+    static void snakeIs(SnakeGame g, Point... cells) { eq(List.of(cells), g.snake(), "snake cells (head first)"); }
+
+    // ---------- cases ----------
+    static void cases() {
+        add("start state: length 3 in the middle row heading right, food from the source, score 0", () -> {
+            Script s = new Script();
+            SnakeGame g = game(s, p(0, 7));
+            snakeIs(g, p(2, 2), p(2, 1), p(2, 0));
+            eq(Status.RUNNING, g.status(), "status");
+            eq(0, g.score(), "score");
+            eq(p(0, 7), g.food(), "food");
+            eq(List.of(37), s.bounds, "one source call with bound = free cells (40 - 3)");
+        });
+
+        add("tick moves the head one cell and keeps the length", () -> {
+            SnakeGame g = game(new Script(), p(0, 7));
+            eq(Status.RUNNING, g.tick(), "tick result");
+            snakeIs(g, p(2, 3), p(2, 2), p(2, 1));
+            g.tick();
+            snakeIs(g, p(2, 4), p(2, 3), p(2, 2));
+            eq(0, g.score(), "score");
+            eq(p(0, 7), g.food(), "food unchanged");
+        });
+
+        add("turn changes heading and the new heading persists", () -> {
+            SnakeGame g = game(new Script(), p(4, 7));
+            g.turn(Direction.UP); g.tick();
+            snakeIs(g, p(1, 2), p(2, 2), p(2, 1));
+            g.tick();
+            snakeIs(g, p(0, 2), p(1, 2), p(2, 2));
+            SnakeGame h = game(new Script(), p(4, 7));
+            h.turn(Direction.RIGHT); h.tick();
+            snakeIs(h, p(2, 3), p(2, 2), p(2, 1));
+            SnakeGame d = game(new Script(), p(0, 7));
+            d.turn(Direction.DOWN); d.tick(); d.tick();
+            snakeIs(d, p(4, 2), p(3, 2), p(2, 2));
+        });
+
+        add("a reverse of the current heading is ignored and is not fatal", () -> {
+            SnakeGame g = game(new Script(), p(0, 7));
+            g.turn(Direction.LEFT); g.tick();
+            snakeIs(g, p(2, 3), p(2, 2), p(2, 1));
+            eq(Status.RUNNING, g.status(), "status");
+            g.turn(Direction.UP); g.tick();
+            snakeIs(g, p(1, 3), p(2, 3), p(2, 2));
+            g.turn(Direction.DOWN); g.tick();
+            snakeIs(g, p(0, 3), p(1, 3), p(2, 3));
+        });
+
+        add("a turn is checked against the heading in force, not against an earlier pending turn", () -> {
+            SnakeGame g = game(new Script(), p(4, 7));
+            g.turn(Direction.UP); g.turn(Direction.LEFT);       // LEFT reverses RIGHT: the whole call is ignored
+            g.tick();
+            snakeIs(g, p(1, 2), p(2, 2), p(2, 1));
+            g.tick();
+            snakeIs(g, p(0, 2), p(1, 2), p(2, 2));
+            SnakeGame h = game(new Script(), p(0, 7));
+            h.turn(Direction.UP); h.turn(Direction.DOWN);       // DOWN is not a reverse of RIGHT: last accepted turn wins
+            h.tick();
+            snakeIs(h, p(3, 2), p(2, 2), p(2, 1));
+            h.turn(Direction.LEFT);                              // heading is now DOWN, LEFT is fine
+            h.tick();
+            snakeIs(h, p(3, 1), p(3, 2), p(2, 2));
+        });
+
+        add("eating grows by one, scores one, and asks the source for new food among the free cells", () -> {
+            Script s = new Script();
+            SnakeGame g = game(s, p(2, 3));
+            s.place(C, p(4, 7), p(2, 3), p(2, 2), p(2, 1), p(2, 0));
+            eq(Status.RUNNING, g.tick(), "status after eating");
+            snakeIs(g, p(2, 3), p(2, 2), p(2, 1), p(2, 0));
+            eq(1, g.score(), "score");
+            eq(p(4, 7), g.food(), "new food");
+            eq(List.of(37, 36), s.bounds, "bounds: 37 free cells, then 36 with the longer snake");
+            g.tick();
+            snakeIs(g, p(2, 4), p(2, 3), p(2, 2), p(2, 1));
+            eq(1, g.score(), "score unchanged by a plain move");
+            eq(2, s.bounds.size(), "the source is not consulted when nothing was eaten");
+        });
+
+        add("food index counts free cells in row-major order, skipping the snake", () -> {
+            int[][] cases = {{0, 0, 0}, {4, 1, 3}, {5, 2, 0}, {8, 2, 3}};   // k, expected row, expected col
+            for (int[] c : cases) {
+                Script s = new Script().raw(c[0]);
+                SnakeGame g = Solution.create(3, 4, s);                  // snake on row 1, cols 2..0
+                eq(p(c[1], c[2]), g.food(), "food for index " + c[0]);
+                eq(List.of(9), s.bounds, "bound on a 3 x 4 board");
+            }
+        });
+
+        add("each of the four walls ends the game and leaves the snake as it was", () -> {
+            SnakeGame r = game(new Script(), p(0, 7));
+            for (int i = 0; i < 5; i++) eq(Status.RUNNING, r.tick(), "step " + i);
+            snakeIs(r, p(2, 7), p(2, 6), p(2, 5));
+            eq(Status.GAME_OVER, r.tick(), "right wall");
+            snakeIs(r, p(2, 7), p(2, 6), p(2, 5));
+
+            SnakeGame t = game(new Script(), p(4, 7));
+            t.turn(Direction.UP); t.tick(); t.tick();
+            snakeIs(t, p(0, 2), p(1, 2), p(2, 2));
+            eq(Status.GAME_OVER, t.tick(), "top wall");
+            snakeIs(t, p(0, 2), p(1, 2), p(2, 2));
+
+            SnakeGame b = game(new Script(), p(0, 7));
+            b.turn(Direction.DOWN); b.tick(); b.tick();
+            snakeIs(b, p(4, 2), p(3, 2), p(2, 2));
+            eq(Status.GAME_OVER, b.tick(), "bottom wall");
+
+            SnakeGame l = game(new Script(), p(4, 7));
+            l.turn(Direction.UP); l.tick();
+            l.turn(Direction.LEFT); l.tick(); l.tick();
+            snakeIs(l, p(1, 0), p(1, 1), p(1, 2));
+            eq(Status.GAME_OVER, l.tick(), "left wall");
+            snakeIs(l, p(1, 0), p(1, 1), p(1, 2));
+            eq(0, l.score(), "score");
+        });
+
+        add("after GAME_OVER nothing changes: ticks, turns and the food stay put", () -> {
+            Script s = new Script();
+            SnakeGame g = game(s, p(0, 7));
+            for (int i = 0; i < 6; i++) g.tick();
+            eq(Status.GAME_OVER, g.status(), "status");
+            List<Point> before = g.snake();
+            g.turn(Direction.UP);
+            eq(Status.GAME_OVER, g.tick(), "tick after game over");
+            eq(Status.GAME_OVER, g.tick(), "tick again");
+            eq(before, g.snake(), "snake");
+            eq(p(0, 7), g.food(), "food");
+            eq(1, s.bounds.size(), "no further food requests");
+        });
+
+        add("biting its own body ends the game; the snake is left as it was before the fatal tick", () -> {
+            Script s = new Script();
+            s.place(8, p(3, 3), p(3, 2), p(3, 1), p(3, 0));
+            s.place(8, p(3, 4), p(3, 3), p(3, 2), p(3, 1), p(3, 0));
+            s.place(8, p(0, 0), p(3, 4), p(3, 3), p(3, 2), p(3, 1), p(3, 0));
+            SnakeGame g = Solution.create(6, 8, s);                  // snake on row 3
+            eq(p(3, 3), g.food(), "first food");
+            g.tick(); g.tick();
+            snakeIs(g, p(3, 4), p(3, 3), p(3, 2), p(3, 1), p(3, 0));
+            eq(2, g.score(), "score");
+            g.turn(Direction.UP); g.tick();
+            snakeIs(g, p(2, 4), p(3, 4), p(3, 3), p(3, 2), p(3, 1));
+            g.turn(Direction.LEFT); g.tick();
+            snakeIs(g, p(2, 3), p(2, 4), p(3, 4), p(3, 3), p(3, 2));
+            g.turn(Direction.DOWN);
+            eq(Status.GAME_OVER, g.tick(), "head into (3,3), which is body and not the tail");
+            snakeIs(g, p(2, 3), p(2, 4), p(3, 4), p(3, 3), p(3, 2));
+            eq(2, g.score(), "score kept");
+        });
+
+        add("the head may enter the cell the tail is leaving when the snake is not eating", () -> {
+            Script s = new Script();
+            s.place(6, p(1, 3), p(1, 2), p(1, 1), p(1, 0));
+            s.place(6, p(2, 5), p(1, 3), p(1, 2), p(1, 1), p(1, 0));
+            SnakeGame g = Solution.create(3, 6, s);
+            g.tick();
+            snakeIs(g, p(1, 3), p(1, 2), p(1, 1), p(1, 0));
+            g.turn(Direction.UP); g.tick();
+            snakeIs(g, p(0, 3), p(1, 3), p(1, 2), p(1, 1));
+            g.turn(Direction.LEFT); g.tick();
+            snakeIs(g, p(0, 2), p(0, 3), p(1, 3), p(1, 2));
+            g.turn(Direction.DOWN);
+            eq(Status.RUNNING, g.tick(), "(1,2) is the tail cell and is vacated this tick");
+            snakeIs(g, p(1, 2), p(0, 2), p(0, 3), p(1, 3));
+            g.turn(Direction.LEFT); g.tick();
+            snakeIs(g, p(1, 1), p(1, 2), p(0, 2), p(0, 3));
+            eq(1, g.score(), "score");
+        });
+
+        add("filling the board wins: WON, no food, no more source calls", () -> {
+            Script s = new Script().raw(0);
+            SnakeGame g = Solution.create(1, 4, s);                  // snake (0,2),(0,1),(0,0); one free cell
+            eq(p(0, 3), g.food(), "the only free cell");
+            eq(List.of(1), s.bounds, "bound");
+            eq(Status.WON, g.tick(), "tick that fills the board");
+            snakeIs(g, p(0, 3), p(0, 2), p(0, 1), p(0, 0));
+            eq(Status.WON, g.status(), "status");
+            eq(1, g.score(), "score");
+            check(g.food() == null, "food() is null once the board is full");
+            g.turn(Direction.UP);
+            eq(Status.WON, g.tick(), "tick after WON");
+            snakeIs(g, p(0, 3), p(0, 2), p(0, 1), p(0, 0));
+            eq(List.of(1), s.bounds, "the source is not asked again");
+        });
+
+        add("invalid board sizes are rejected before the source is used", () -> {
+            IntSource never = b -> { throw new AssertionError("source must not be used for an invalid board"); };
+            expectThrows(IllegalArgumentException.class, () -> Solution.create(0, 5, never));
+            expectThrows(IllegalArgumentException.class, () -> Solution.create(5, 3, never));
+            expectThrows(IllegalArgumentException.class, () -> Solution.create(-1, 8, never));
+            Solution.create(1, 4, b -> 0);
+        });
+
+        add("snake() is a snapshot: changing it does not change the game, and earlier snapshots stay valid", () -> {
+            SnakeGame g = game(new Script(), p(0, 7));
+            List<Point> first = g.snake();
+            try { first.clear(); } catch (UnsupportedOperationException ignored) { }
+            snakeIs(g, p(2, 2), p(2, 1), p(2, 0));
+            List<Point> second = g.snake();
+            g.tick();
+            eq(List.of(p(2, 2), p(2, 1), p(2, 0)), second, "an old snapshot must not move with the game");
+            snakeIs(g, p(2, 3), p(2, 2), p(2, 1));
+        });
+
+        add("a long run of ticks: tick() returns the same status as status(), and the length stays constant without food", () -> {
+            Script s = new Script();
+            SnakeGame g = Solution.create(5, 8, s.raw(36));          // food at the last free cell, (4,7)
+            eq(p(4, 7), g.food(), "food");
+            Direction[] loop = {Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.RIGHT};
+            // up, right, down: three legal moves that stay inside the board and away from the food
+            for (int i = 0; i < 3; i++) {
+                g.turn(loop[i]);
+                Status st = g.tick();
+                eq(g.status(), st, "tick result equals status()");
+                eq(3, g.snake().size(), "length");
+            }
+            eq(Status.RUNNING, g.status(), "still running");
+        });
+
+        add("input thread and game thread together: no exception, no torn snake, length = 3 + score", () -> {
+            ExecutorService pool = Executors.newFixedThreadPool(3);
+            try {
+                for (int round = 0; round < 60; round++) {
+                    SnakeGame g = Solution.create(40, 40, bound -> bound - 1);    // food at the last free cell
+                    AtomicBoolean done = new AtomicBoolean(false);
+                    CountDownLatch go = new CountDownLatch(1);
+                    Future<?> ticker = pool.submit(() -> {
+                        go.await();
+                        for (int i = 0; i < 2000 && g.tick() == Status.RUNNING; i++) { }
+                        done.set(true);
+                        return null;
+                    });
+                    Future<?> input = pool.submit(() -> {
+                        go.await();
+                        Direction[] ds = Direction.values();
+                        for (int i = 0; !done.get(); i++) g.turn(ds[i % 4]);
+                        return null;
+                    });
+                    Future<?> reader = pool.submit(() -> {
+                        go.await();
+                        while (!done.get()) {
+                            List<Point> s = g.snake();
+                            check(s.size() >= 3, "snake shorter than 3");
+                            check(new HashSet<>(s).size() == s.size(), "snake has a repeated cell: " + s);
+                            for (int i = 1; i < s.size(); i++)
+                                check(Math.abs(s.get(i).row() - s.get(i - 1).row()) + Math.abs(s.get(i).col() - s.get(i - 1).col()) == 1, "snake is not connected: " + s);
+                            g.status(); g.score(); g.food();
+                        }
+                        return null;
+                    });
+                    go.countDown();
+                    get(ticker); get(input); get(reader);
+                    eq(3 + g.score(), g.snake().size(), "length = 3 + score");
+                }
+            } finally { pool.shutdownNow(); }
+        });
+    }
+
+    static <T> T get(Future<T> f) {
+        try { return f.get(10, TimeUnit.SECONDS); }
+        catch (ExecutionException e) { throw new AssertionError("worker failed: " + e.getCause(), e.getCause()); }
+        catch (TimeoutException e) { throw new AssertionError("timed out after 10 s (deadlock or livelock?)"); }
+        catch (InterruptedException e) { throw new AssertionError("interrupted"); }
+    }
+
+    public static void main(String[] args) {
+        cases();
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            System.out.println("FAIL watchdog: the run took longer than 90 s (deadlock?)");
+            System.out.println("RESULT passed=" + passed.get() + " total=" + names.size());
+            System.out.flush();
+            Runtime.getRuntime().halt(1);
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+        for (int i = 0; i < names.size(); i++) {
+            try { bodies.get(i).run(); passed.incrementAndGet(); System.out.println("PASS " + names.get(i)); }
+            catch (Throwable t) { System.out.println("FAIL " + names.get(i) + ": " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage())); }
+        }
+        System.out.println("RESULT passed=" + passed.get() + " total=" + names.size());
+        System.out.flush();
+        System.exit(passed.get() == names.size() ? 0 : 1);
+    }
+}
+`
+    }
+  ],
+  run: "javac -d out *.java && java -cp out Tests",
+  rubric: [
+    {
+      id: "core",
+      label: "Working core flow",
+      points: 25,
+      full: "Start state, movement, turning, growth, score and food placement all behave exactly as specified, and every shipped movement and eating test passes."
+    },
+    {
+      id: "rules",
+      label: "Rules and edge cases",
+      points: 20,
+      full: "Tail removed unless eating, head allowed into the vacated tail cell, wall and self hits end the game without changing state, reverse and double press handled against the heading in force, WON on a full board, inert after the end."
+    },
+    {
+      id: "food",
+      label: "Food and determinism",
+      points: 15,
+      full: "All randomness goes through IntSource with exactly the specified calls and bounds; free cells are indexed in row-major order; food never on the snake; no hidden Random, clock or printing in the model."
+    },
+    {
+      id: "structures",
+      label: "Data structures and complexity",
+      points: 10,
+      full: "Deque (or equivalent) for the body and a set for membership, updated together on every path; the candidate can state the invariant and the per-tick cost."
+    },
+    {
+      id: "extensibility",
+      label: "Extensibility of the rules",
+      points: 10,
+      full: "The edge rule, food kinds or speed policy can be swapped without editing the tick logic (a boundary strategy, a factory or a policy), and the candidate can show where wrap-around would plug in."
+    },
+    {
+      id: "threads",
+      label: "Thread safety and API hygiene",
+      points: 5,
+      full: "turn and tick are safe from different threads (one lock per game, short critical sections), snake() returns a snapshot, getters read consistent state."
+    },
+    {
+      id: "quality",
+      label: "Code quality and own tests",
+      points: 10,
+      full: "Clear small methods and names, no duplicated movement logic, status as an enum rather than flags, and extra tests or a demo for cases the shipped tests do not cover."
+    },
+    {
+      id: "bonus",
+      label: "Bonus items",
+      points: 5,
+      full: "At least two bonus items done cleanly (wrap-around with floorMod, food kinds, speed levels, two-turn input buffer), each with a test and a short note on the trade-off."
+    }
+  ],
+  checked: "2026-12-15"
+});
+
+} catch (e) { console.error('[bundle] mc-snake-game.js:', e); } })();

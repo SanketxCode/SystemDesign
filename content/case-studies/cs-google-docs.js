@@ -407,5 +407,15 @@ SDH.addTopic({
     { title: 'Yjs documentation', url: 'https://docs.yjs.dev', type: 'docs', author: 'Yjs', why: 'A widely used sequence CRDT library with shared types, awareness (presence) and offline support.', free: true },
     { title: 'Automerge', url: 'https://automerge.org', type: 'docs', author: 'Automerge', why: 'Local-first CRDT library; good for understanding offline-first trade-offs.', free: true }
   ],
+  sources: [
+    { title: 'Google Drive blog: What\'s different about the new Google Docs, conflict resolution', url: 'https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html', supports: 'Google Docs merges edits with operational transformation; clients apply edits locally, never send more than one pending change at a time until it is acknowledged, and the server keeps an ordered revision log and transforms late changes against newer revisions.' },
+    { title: 'Apache Wave whitepaper: Operational Transformation', url: 'https://svn.apache.org/repos/asf/incubator/wave/whitepapers/operational-transform/operational-transform.html', supports: 'Wave follows the Jupiter client/server OT design: the client waits for the server ack before sending more ops (buffering and composing meanwhile), so the server needs only one OT path per client.' },
+    { title: 'Figma blog: How Figma\'s multiplayer technology works', url: 'https://www.figma.com/blog/how-figmas-multiplayer-technology-works/', supports: 'Figma is inspired by CRDTs but is not a true CRDT; the central server defines event order, which removes CRDT overhead.' },
+    { title: 'Yjs docs: Internals', url: 'https://docs.yjs.dev/api/internals', supports: 'Yjs is a CRDT implementation that adapts the YATA algorithm.' },
+    { title: 'Yjs docs', url: 'https://docs.yjs.dev', supports: 'Yjs documents cover awareness and presence, offline support and shared types.' },
+    { title: 'Automerge repository README', url: 'https://github.com/automerge/automerge', supports: 'Automerge is a library of CRDTs with a compact binary format and a sync protocol.' },
+    { title: 'Randolph et al., On Consistency of Operational Transformation Approach (arXiv 1302.3292)', url: 'https://arxiv.org/abs/1302.3292', supports: 'TP1 and TP2 are the two transformation properties that together ensure OT convergence for any number of concurrent operations.' }
+  ],
+  checked: '2026-12-15',
   viz: ['estimation-calculator']
 });

@@ -241,7 +241,7 @@ CREATE INDEX runs_ready_idx ON runs (status, not_before);    -- sweeper and dela
         { t: "compare", title: "Time-triggering techniques", items: [
           { name: "Poll the database for due rows", pros: ["Durable, simple, correct after restarts", "Index `(partition, next_run_at)` makes it cheap: only due rows are read"], cons: ["Precision bounded by poll interval; load on the database every tick", "Hot range in the index when many jobs share a time"], useWhen: "Precision of seconds; our base mechanism." },
           { name: "Delay queue (Redis sorted set, SQS delay, RabbitMQ TTL+DLX)", pros: ["Cheap time-ordered pop; no table scanning"], cons: ["Must be kept consistent with definitions (edits and deletes need removal); SQS delay is capped at 15 minutes; Redis persistence can lose recent writes"], useWhen: "Short delays such as retries and timeouts, backed by the DB." },
-          { name: "In-memory hierarchical timing wheel", pros: ["O(1) insert and expiry, millisecond precision, handles millions of timers"], cons: ["Volatile: must be reloaded from the store; timers must be tracked per owner"], useWhen: "High precision: load the next few minutes from the DB into a wheel." }
+          { name: "In-memory hierarchical timing wheel", pros: ["O(1) insert and delete; precision is set by the tick size"], cons: ["Volatile: must be reloaded from the store; timers must be tracked per owner"], useWhen: "High precision: load the next few minutes from the DB into a wheel." }
         ] },
         { t: "p", text: "**Decision: two levels.** Each partition owner queries the database every few seconds for jobs due in the next **60 seconds** (the lookahead), puts them in an in-memory timing wheel or delay heap, and fires them at their exact times. The database is the truth; memory is a cache of the near future. Updates to a job inside the lookahead window bump its `version`; when the timer fires, the scheduler re-checks the version inside the run-creating transaction and discards stale timers." },
         { t: "code", lang: "text", code: `timing wheel: 60 slots of 1 s each (second-level wheel), overflow wheel for minutes
@@ -454,5 +454,17 @@ UPDATE node_runs SET status='pending'
     { title: "How to do distributed locking", url: "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html", type: "article", author: "Martin Kleppmann", why: "Why leases need fencing tokens, with the paused-process example.", free: true },
     { title: "Quartz Scheduler documentation", url: "https://www.quartz-scheduler.org/documentation/", type: "docs", author: "Quartz", why: "Misfire instructions, triggers and clustering in a classic JVM scheduler.", free: true }
   ],
+  sources: [
+    { title: 'Google SRE book: Distributed Periodic Scheduling with Cron', url: 'https://sre.google/sre-book/distributed-periodic-scheduling/', supports: 'Google\'s distributed cron runs replicas with a single Paxos-elected leader that alone launches jobs, and it prefers skipping a launch over risking a double launch.' },
+    { title: 'Martin Kleppmann: How to do distributed locking', url: 'https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html', supports: 'A lock or lease needs a monotonically increasing fencing token checked on every write to protect against a paused process acting late.' },
+    { title: 'Quartz docs: JDBC-JobStore clustering', url: 'https://www.quartz-scheduler.org/documentation/quartz-2.3.0/configuration/ConfigJDBCJobStoreClustering.html', supports: 'Quartz clustering shares one database across nodes for fail-over and load balancing; the first node to acquire a trigger fires it.' },
+    { title: 'Quartz docs: Triggers (lesson 4)', url: 'https://www.quartz-scheduler.org/documentation/quartz-2.3.0/tutorials/tutorial-lesson-04.html', supports: 'A misfire happens when a persistent trigger misses its fire time, and each trigger type offers misfire instructions.' },
+    { title: 'Amazon SQS docs: Delay queues', url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html', supports: 'The maximum SQS delay is 15 minutes.' },
+    { title: 'PostgreSQL docs: SELECT (locking clause)', url: 'https://www.postgresql.org/docs/current/sql-select.html', supports: 'SELECT ... FOR UPDATE supports a SKIP LOCKED option.' },
+    { title: 'PostgreSQL docs: Table partitioning, limitations', url: 'https://www.postgresql.org/docs/current/ddl-partitioning.html', supports: 'A unique or primary key constraint on a partitioned table must include all partition key columns.' },
+    { title: 'Confluent blog: Apache Kafka, Purgatory and Hierarchical Timing Wheels', url: 'https://www.confluent.io/blog/apache-kafka-purgatory-hierarchical-timing-wheels/', supports: 'A timing wheel has O(1) insert and delete, whereas priority-queue timers cost O(log n).' },
+    { title: 'Redis docs: Persistence', url: 'https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/', supports: 'With the default fsync-every-second AOF policy, up to about a second of writes can be lost on a crash.' }
+  ],
+  checked: '2026-12-15',
   viz: ["estimation-calculator", "retry-backoff"]
 });

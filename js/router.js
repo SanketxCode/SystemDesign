@@ -6,8 +6,8 @@
   SDH.pages = SDH.pages || {};
   const ROUTES = [
     [/^\/?$/, 'home', []], [/^\/tracks$/, 'tracks', []], [/^\/track\/([^/]+)$/, 'track', ['id']], [/^\/topic\/([^/]+)(?:\/([^/]+))?$/, 'topic', ['id', 'section']],
-    [/^\/practice(?:\/([^/]+))?$/, 'practice', ['id']], [/^\/asked$/, 'asked', []], [/^\/library$/, 'library', []], [/^\/paths(?:\/([^/]+))?$/, 'paths', ['id']], [/^\/flashcards(?:\/([^/]+))?$/, 'flashcards', ['topic']],
-    [/^\/progress$/, 'progress', []], [/^\/search$/, 'search', []], [/^\/glossary(?:\/([^/]+))?$/, 'glossary', ['term']], [/^\/viz(?:\/([^/]+))?$/, 'viz', ['id']], [/^\/settings$/, 'settings', []],
+    [/^\/practice(?:\/([^/]+))?$/, 'practice', ['id']], [/^\/asked$/, 'asked', []], [/^\/machine(?:\/([^/]+))?$/, 'machine', ['id']], [/^\/library$/, 'library', []], [/^\/paths(?:\/([^/]+))?$/, 'paths', ['id']], [/^\/flashcards(?:\/([^/]+))?$/, 'flashcards', ['topic']],
+    [/^\/progress$/, 'progress', []], [/^\/references$/, 'references', []], [/^\/credits$/, 'credits', []], [/^\/search$/, 'search', []], [/^\/glossary(?:\/([^/]+))?$/, 'glossary', ['term']], [/^\/viz(?:\/([^/]+))?$/, 'viz', ['id']], [/^\/settings$/, 'settings', []],
   ];
   const Router = SDH.router = { current: null, last: null };
 

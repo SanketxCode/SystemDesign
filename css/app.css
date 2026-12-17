@@ -331,3 +331,13 @@ a.ext::after{content:"\2197";font-size:.75em;margin-left:2px;opacity:.7}
 .asked-tags,.asked-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .asked-links{gap:14px;margin-top:6px}
 .badge.company{color:var(--accent-t);border-color:color-mix(in srgb,var(--accent) 40%,var(--border))} .home-list .badge.company{margin-left:8px}
 .topic-companies{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+/* machine coding */
+.mc-list{list-style:none;padding:0;margin:16px 0} .mc-list a{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--border);text-decoration:none;color:inherit} .mc-list a:hover .mc-t b{color:var(--accent-t)}
+.mc-t{display:flex;flex-direction:column;gap:2px} .mc-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.mc-sec{margin:28px 0} .mc-file{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:10px 0} .mc-file summary{cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mc-rub{align-items:flex-start;margin:8px 0}
+/* footer */
+.site-foot{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;padding:20px 16px 28px;border-top:1px solid var(--border);color:var(--muted,#8a8f98);font-size:.85rem}
+.site-foot a{color:inherit;text-decoration:underline}
+.ref-group{margin:28px 0} .ref-list{list-style:none;padding:0;margin:8px 0} .ref-list li{padding:8px 0;border-bottom:1px solid var(--border)}
+.ref-used{display:block;font-size:.85rem;margin-top:2px}

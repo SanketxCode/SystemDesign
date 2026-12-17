@@ -33,12 +33,13 @@ function collectStrings(x, out) {
 const words = s => (s.match(/\S+/g) || []).length;
 
 function loadFile(file) {
-  const captured = { topics: [], resources: [], glossary: [], paths: [], viz: [], reports: [] };
+  const captured = { topics: [], resources: [], glossary: [], paths: [], viz: [], reports: [], machine: [] };
   const SDH = {
     addTopic: t => captured.topics.push(t),
     addResources: r => captured.resources.push(...[].concat(r)),
     addGlossary: g => captured.glossary.push(...[].concat(g)),
     addPath: p => captured.paths.push(p),
+    addMachine: m => captured.machine.push(m),
     addReports: r => captured.reports.push(...[].concat(r)),
     registerViz: (id, def) => captured.viz.push({ id, def }),
   };
@@ -180,6 +181,29 @@ function validateLibrary(c, file, errs, warns) {
   });
 }
 
+function validateMachine(c, file, errs, warns) {
+  const E = m => errs.push(m), id = path.basename(file, '.js');
+  if (c.machine.length !== 1) return E('must call SDH.addMachine exactly once');
+  const m = c.machine[0];
+  if (m.id !== id || !/^mc-[a-z0-9-]+$/.test(m.id)) E(`id must be '${id}' and start with mc-`);
+  if (!m.title || !m.subtitle || ![1, 2, 3].includes(m.level) || !(m.minutes >= 45 && m.minutes <= 120)) E('needs title, subtitle, level 1-3, minutes 45-120');
+  if (!topicMeta[m.topic] || !/^(lld|cs)-/.test(m.topic || '')) E(`topic '${m.topic}' must be an lld-/cs- topic id`);
+  if (m.language !== 'java') E("language must be 'java'");
+  const list = (k, min) => { if (!Array.isArray(m[k]) || m[k].length < min || m[k].some(x => typeof x !== 'string' || x.length < 8)) E(`${k} needs >= ${min} strings`); };
+  list('rules', 3); list('requirements', 4); list('bonus', 1); list('pitfalls', 3);
+  if (!Array.isArray(m.brief) || m.brief.length < 2) E('brief needs >= 2 blocks');
+  const files = m.files || [], roles = files.map(f => f.role);
+  if (!roles.includes('starter') || !roles.includes('tests')) E('files need at least one starter and one tests file');
+  files.forEach((f, i) => { if (!/^[A-Z][A-Za-z0-9]*\.java$/.test(f.name || '') || !f.code || f.code.length < 80 || !['starter', 'tests', 'sample'].includes(f.role)) E(`files[${i}] needs name.java, role, code`); });
+  if (!/javac/.test(m.run || '') || !/java /.test(m.run || '')) E('run needs javac and java commands');
+  const rub = m.rubric || [], sum = rub.reduce((n, r) => n + (r.points || 0), 0);
+  if (rub.length < 5 || sum !== 100) E(`rubric needs >= 5 items summing to 100 (has ${rub.length}, ${sum})`);
+  rub.forEach((r, i) => { if (!r.id || !r.label || !r.full || !(r.points > 0)) E(`rubric[${i}] needs id, label, points, full`); });
+  if (new Set(rub.map(r => r.id)).size !== rub.length) E('rubric ids must be unique');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.checked || '')) E('needs checked date');
+  if (!fs.existsSync(path.join(ROOT, 'tools/mc-reference', m.id))) E(`needs a reference solution in tools/mc-reference/${m.id}/ (used by tools/check-machine.js, not shipped)`);
+}
+
 function validateViz(c, file, errs, warns) {
   const id = path.basename(file, '.js');
   if (!allVizIds.includes(id)) errs.push(`viz id '${id}' not in curriculum.allVizIds`);
@@ -203,6 +227,7 @@ function main() {
     if (c) {
       if (rel.startsWith('viz')) validateViz(c, f, errs, warns);
       else if (rel.startsWith('content/library')) validateLibrary(c, f, errs, warns);
+      else if (rel.startsWith('content/machine-coding')) validateMachine(c, f, errs, warns);
       else {
         if (c.topics.length !== 1) errs.push(`must call SDH.addTopic exactly once (called ${c.topics.length})`);
         c.topics.forEach(t => { if (seen.has(t.id)) errs.push(`duplicate topic ${t.id}`); seen.add(t.id); validateTopic(t, f, errs, warns); });

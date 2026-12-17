@@ -29,10 +29,11 @@
   };
 
   // ---- registry ----
-  const db = SDH.db = { topics: {}, resources: [], glossary: [], paths: [], reports: [], errors: [] };
+  const db = SDH.db = { topics: {}, resources: [], glossary: [], paths: [], reports: [], machine: [], errors: [] };
   SDH.addTopic = function (t) { if (!t || !t.id) { db.errors.push('topic without id'); return; } db.topics[t.id] = t; SDH.idx = null; };
   SDH.addResources = function (r) { [].concat(r || []).forEach(x => { if (x && x.title && !db.resources.some(y => (y.id && y.id === x.id) || y.url === x.url)) db.resources.push(x); }); };
   SDH.addGlossary = function (gl) { [].concat(gl || []).forEach(x => { if (x && x.term && !db.glossary.some(y => y.term.toLowerCase() === x.term.toLowerCase())) db.glossary.push(x); }); };
+  SDH.addMachine = function (p) { if (p && p.id && !db.machine.some(x => x.id === p.id)) db.machine.push(p); };
   SDH.addReports = function (r) { [].concat(r || []).forEach(x => { if (x && x.url && !db.reports.some(y => y.url === x.url)) db.reports.push(x); }); };
   /* reported questions for a topic, newest first; company tags come only from these */
   SDH.asked = function (topicId) {

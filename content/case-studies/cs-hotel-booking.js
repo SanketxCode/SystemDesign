@@ -267,7 +267,7 @@ UPDATE room_inventory
 -- application: if rows_affected != nights(:check_in, :check_out) then ROLLBACK
 INSERT INTO reservations (...) VALUES (...);
 COMMIT;` },
-        { t: "p", text: "One statement, one shard. Each row is locked as it is updated; a competing transaction on the same dates waits and then re-evaluates the predicate against the committed value ([[isolation-levels-mvcc]]). If any night lacks capacity, the row count is short and the whole thing rolls back. Note that a transaction could deadlock with another whose range overlaps if rows are locked in different orders; an index scan over the primary key `(room_type_id, stay_date)` processes dates in order, which avoids this in practice, and a deadlock retry handles the rest." },
+        { t: "p", text: "One statement, one shard. Each row is locked as it is updated; a competing transaction on the same dates waits and then, under PostgreSQL's default Read Committed level, re-evaluates the predicate against the committed value ([[isolation-levels-mvcc]]). If any night lacks capacity, the row count is short and the whole thing rolls back. Note that a transaction could deadlock with another whose range overlaps if rows are locked in different orders; an index scan over the primary key `(room_type_id, stay_date)` processes dates in order, which avoids this in practice, and a deadlock retry handles the rest." },
         { t: "compare", title: "Concurrency options", items: [
           { name: "Pessimistic: SELECT ... FOR UPDATE the date rows, check, then update", pros: ["Easy to reason about; clear error for which date failed"], cons: ["Longer locks and an extra round trip", "Gap and lock ordering subtleties"], useWhen: "When business rules (min stay, closed to arrival) need to inspect the rows before writing." },
           { name: "Conditional update with row-count check", pros: ["Short, atomic, no application race", "Constraint as backstop"], cons: ["Error tells you only that something failed; query afterwards to name the date"], useWhen: "Default." },
@@ -466,5 +466,13 @@ COMMIT;` },
     { title: "Stripe docs: Payment Intents", url: "https://docs.stripe.com/payments/payment-intents", type: "docs", author: "Stripe", why: "Manual capture and authorization lifecycles in a real payment API.", free: true },
     { title: "Hello Interview: Design Ticketmaster", url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster", type: "article", author: "Hello Interview", why: "The closest reservation-and-inventory breakdown; compare the seat model with room-nights.", free: true }
   ],
+  sources: [
+    { title: 'PostgreSQL docs: Range types', url: 'https://www.postgresql.org/docs/current/rangetypes.html', supports: 'An exclusion constraint (EXCLUDE USING GIST with the overlap operator) on a range column forbids overlapping ranges, and can be scoped per room with btree_gist.' },
+    { title: 'PostgreSQL docs: Transaction isolation', url: 'https://www.postgresql.org/docs/current/transaction-iso.html', supports: 'Under Read Committed, a second updater waits for the first, and if the first commits it re-evaluates the WHERE clause on the updated row before proceeding.' },
+    { title: 'PostgreSQL docs: Explicit locking', url: 'https://www.postgresql.org/docs/current/explicit-locking.html', supports: 'Row-level lock behaviour and the possibility of deadlocks when transactions lock rows in different orders.' },
+    { title: 'Stripe docs: Place a hold on a payment method (capture later)', url: 'https://docs.stripe.com/payments/capture-later', supports: 'Card authorizations expire: online card payments are typically held about 7 days, and an uncaptured authorization is released.' },
+    { title: 'Airbnb Help: How reviews work', url: 'https://www.airbnb.com/help/article/13/how-do-reviews-work', supports: 'Reviews are published only once both sides have submitted or the 14-day window ends, whichever is first.' }
+  ],
+  checked: '2026-12-15',
   viz: ["estimation-calculator"]
 });
