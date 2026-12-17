@@ -186,6 +186,7 @@ const tracks = [
       ['cs-food-delivery', 'Design Swiggy / DoorDash', 3, 2],
       ['cs-hotel-booking', 'Design Airbnb / Hotel Booking', 3, 2],
       ['cs-leaderboard', 'Design a Real-Time Leaderboard', 2, 2],
+      ['cs-top-k', 'Design Top-K Trending and Distributed Counters', 3, 3],
       ['cs-message-queue', 'Design a Distributed Message Queue', 3, 2],
       ['cs-metrics-monitoring', 'Design Metrics & Monitoring', 3, 2],
       ['cs-ad-click-aggregator', 'Design an Ad Click Aggregator', 3, 2],
