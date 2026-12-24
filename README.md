@@ -1,5 +1,7 @@
 # System Design Hub
 
+**Live:** https://system-design-hub-nu.vercel.app
+
 Offline, zero-dependency study site for system design interviews (HLD + LLD). Static files only.
 
 ## Run
