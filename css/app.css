@@ -341,3 +341,13 @@ a.ext::after{content:"\2197";font-size:.75em;margin-left:2px;opacity:.7}
 .site-foot a{color:inherit;text-decoration:underline}
 .ref-group{margin:28px 0} .ref-list{list-style:none;padding:0;margin:8px 0} .ref-list li{padding:8px 0;border-bottom:1px solid var(--border)}
 .ref-used{display:block;font-size:.85rem;margin-top:2px}
+
+/* study path detail: summary, weeks */
+.path-sum{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin:0 0 16px;display:grid;gap:8px;max-width:900px} .path-sum p{margin:0;color:var(--muted);font-size:.92rem;line-height:1.55} .path-sum p b{color:var(--text)}
+.path-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:4px} .path-stats div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--surface-2);border-radius:10px} .path-stats b{font-size:1.4rem;line-height:1.1} .path-stats span{font-size:.78rem;color:var(--muted)}
+.week-tools{margin:0 0 14px;flex-wrap:wrap} .weeks{display:grid;gap:12px;max-width:900px}
+.week{border:1px solid var(--border);border-radius:14px;background:var(--surface)} .week.current{border-color:var(--accent)} .week.done{border-color:color-mix(in srgb,var(--good) 40%,var(--border))}
+.week>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;cursor:pointer;list-style:none;flex-wrap:wrap} .week>summary::-webkit-details-marker{display:none} .week>summary::before{content:'\25B8';color:var(--muted);margin-right:8px;transition:transform .15s} .week[open]>summary::before{transform:rotate(90deg)} .week>summary:hover{background:var(--surface-2);border-radius:14px}
+.wk-t{display:flex;align-items:baseline;gap:10px;flex:1;min-width:150px} .wk-p{display:flex;align-items:center;gap:12px;min-width:200px} .wk-p .bar{flex:1;min-width:80px}
+.week .days{margin:0;padding:0 14px 14px;gap:10px} .week .day{background:var(--bg)} .day-more{margin-top:8px} .day-more>summary{cursor:pointer;font-size:.85rem;color:var(--accent-t)} .day-more .day-tasks{margin-top:6px}
+@media(max-width:640px){.week .days{padding:0 8px 10px}.wk-p{min-width:0;width:100%}}
