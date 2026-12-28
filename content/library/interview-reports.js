@@ -143,5 +143,46 @@
   R(F, 'flipkart-sde-2-machine-coding-library-management-system', 'SDE-2', '2025-05-10', [
     [M, 'Build an in-memory library system with FIFO reservations and fines', 'one copy per user, audit queries', ['lld-library-management']]]);
 
+  // LeetCode Discuss posts, opened in a normal browser session and paraphrased. Reddit is not used.
+  function LC(company, url, level, date, qs) {
+    reports.push({ company: company, url: url, source: 'leetcode.com', level: level, date: date,
+      questions: qs.map(function (q) { return { round: q[0], q: q[1], followups: q[2] || '', topics: q[3] || [] }; }) });
+  }
+  LC('Cohesity', 'https://leetcode.com/discuss/post/8584602/cohesity-mts-2-role-interview-experience-f4az/', 'MTS-2', '2026-10-23', [
+    [H, 'Design a key-value store, and implement consistent hashing within 10 minutes', 'combined LLD and HLD round', ['cs-key-value-store', 'consistent-hashing']]]);
+  LC('Cohesity', 'https://leetcode.com/discuss/post/8605041/cohesity-mts-3-interview-experience-by-v-r3np/', 'MTS-3, Bengaluru', '2026-11-08', [
+    [H, 'Design an order management system', 'full 60-minute HLD round; exact discussion not shared']]);
+  LC('Eightfold', 'https://leetcode.com/discuss/post/8539503/eightfold-ai-senior-engineer-by-vj_t-3fou/', 'Senior Engineer', '2026-09-25', [
+    [L, 'Implement a meeting room booking system with recurring bookings', '90-minute coding round'],
+    [H, 'Collect a stream of data, process it and act on it, with AI-assisted coding', 'candidate found the interviewer unhelpful']]);
+
+  LC('Amazon', 'https://leetcode.com/discuss/post/8512004/amazon-sde2-interview-experience-oa-phon-jhvj/', 'SDE2, 3.3 years, Bangalore', '2026-09-09', [
+    [H, 'Design an inventory management system for Amazon', 'one unit left and two simultaneous orders: races, locking, overselling'],
+    [L, 'Design a rate limiter (hiring-manager round)', 'fixed and sliding window, token bucket, Redis, distributed limiting', ['cs-rate-limiter']]]);
+  LC('Razorpay', 'https://leetcode.com/discuss/post/8382736/razorpay-sde-2-june-2026-blr-rejected-by-nuen/', 'SDE-2, Bangalore', '2026-07-07', [
+    [M, 'Implement a token-bucket rate limiter, then a concurrent sliding-window version', 'two rounds, the second an extension of the first', ['cs-rate-limiter']],
+    [M, 'Build an in-process background job service with leases, retries with backoff and a dead-letter queue', 'agentic-coding round: plan first, commit often, tests with concurrency']]);
+  LC('SmartCoin (Olyv)', 'https://leetcode.com/discuss/post/8382688/smartcoin-olyv-sde-2-9th-june-2026-rejec-rdqi/', 'SDE-2', '2026-07-07', [
+    [H, 'Design a centralised logging system', 'expected to be LLD, run as HLD'],
+    [H, 'Design an email notification system', 'rejected partly for not discussing failure paths', ['cs-notification-system']]]);
+
+  LC('Amazon', 'https://leetcode.com/discuss/post/8382886/amazon-sde-2-july-2026-accepted-by-anony-8ocs/', 'SDE-2', '2026-07-08', [
+    [L, 'Design and implement a meeting room scheduler', '30-minute round'],
+    [H, 'Design a device backup scheduler and restore', 'settings, files and media; restore onto a new device']]);
+  LC('Microsoft', 'https://leetcode.com/discuss/post/7433909/microsoft-sde-2-india-dec-2025-rejected-myk37/', 'SDE-2, India', '2025-12-23', [
+    [L, 'Build a cache service with pluggable eviction strategies', 'Strategy pattern, a full LRU strategy', ['lld-lru-cache']]]);
+  LC('Microsoft', 'https://leetcode.com/discuss/post/7417317/microsoft-sde-2-interview-azure-data-fac-t1km/', 'SDE-2, 3+ years, Azure Data Factory team', '2025-12-16', [
+    [L, 'Design an email classification system with classes and relations', 'then embed it into Outlook'],
+    [H, 'Process a matrix too large for one machine\'s memory', 'follow-up to a grid problem']]);
+
+  LC('Atlassian', 'https://leetcode.com/discuss/post/8646785/atlassian-sde-2-software-engineer-india-mr16h/', 'SDE-2 backend, 3 years, India', '2026-12-14', [
+    [M, 'Code a logging system that filters, validates and sorts logs', 'screening round, first 30 minutes'],
+    [H, 'High-level design of the same logging service', 'database, cache, microservices, load balancers; last 15 minutes'],
+    [L, 'Add new APIs to a large existing codebase using an AI agent', 'follow-ups on concurrency, locking and thread safety; write tests'],
+    [H, 'Design a top-K system, such as top recommended videos or tweets', 'follow-up on L4 vs L7 load balancers', ['cs-top-k']]]);
+
+  LC('PayPay', 'https://leetcode.com/discuss/post/8657365/paypay-sde-2-interview-experience-softwa-r9ds/', 'SDE 2, 3.5 years', '2026-12-22', [
+    [H, 'Design a payment gateway', 'final round, 30 minutes: overall architecture and key components', ['cs-payment-system']]]);
+
   SDH.addReports(reports);
 })();
