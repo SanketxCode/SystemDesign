@@ -278,6 +278,7 @@ HTTP/1.1 304 Not Modified` },
     { front: 'Load balancer vs API gateway vs CDN', back: 'All are reverse proxies: LB distributes traffic and health checks; gateway adds auth, rate limits, transformation; CDN is a geographically distributed caching proxy fleet.' }
   ],
   resources: [
+    { title: 'takeUforward: Forward vs reverse proxy with request flow', url: 'https://takeuforward.org/blogs/system-design/forward-vs-reverse-proxy-servers-with-request-flow', type: 'article', author: 'takeUforward', why: 'Starts from the one-line difference (a forward proxy represents clients, a reverse proxy represents servers) and traces a request through both.', free: true },
     { title: 'Nginx Beginner\'s Guide', url: 'https://nginx.org/en/docs/beginners_guide.html', type: 'docs', author: 'nginx.org', why: 'Official walkthrough of serving static content and proxying requests with the config you saw above.', free: true },
     { title: 'What is Envoy?', url: 'https://www.envoyproxy.io/docs/envoy/latest/intro/what_is_envoy', type: 'docs', author: 'Envoy project', why: 'Explains the design goals of a modern L7 proxy: out-of-process architecture, dynamic config, observability.', free: true },
     { title: 'HAProxy: The Reliable, High Performance TCP/HTTP Load Balancer', url: 'https://www.haproxy.org/', type: 'docs', author: 'HAProxy project', why: 'Home of the documentation and configuration manual; read the section on health checks and stick tables.', free: true },

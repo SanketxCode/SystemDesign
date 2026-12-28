@@ -638,6 +638,8 @@ int result = eval(new Add(new Num(2), new Mul(new Num(3), new Num(4))));   // 14
     { front: 'Smell to pattern: type switch, status checks, event fan-out, undo, escalation', back: 'Strategy, State, Observer, Command, Chain of Responsibility respectively.' }
   ],
   resources: [
+    { title: 'takeUforward: Strategy pattern', url: 'https://takeuforward.org/blogs/lld/strategy-design-pattern', type: 'article', author: 'takeUforward', why: 'Strategy explained with a worked example.', free: true },
+    { title: 'takeUforward: Observer pattern', url: 'https://takeuforward.org/blogs/lld/observer-design-pattern', type: 'article', author: 'takeUforward', why: 'Observer explained with a worked example.', free: true },
     { title: 'Refactoring.Guru: Strategy', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'Applicability, structure and Java example; includes the comparison with State and Command.', free: true },
     { title: 'Refactoring.Guru: Observer', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'Publisher/subscriber structure with Java code and notes on pros and cons.', free: true },
     { title: 'Refactoring.Guru: State', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring.Guru', why: 'Finite-state-machine view with a Java example of a media player.', free: true },

@@ -284,6 +284,7 @@ HEADERS (stream 7, END_STREAM)            # trailers
     { front: 'proto3 field presence', back: 'Plain scalars have no presence: default values are not serialised and cannot be distinguished from unset. Use optional or wrapper types when it matters.' }
   ],
   resources: [
+    { title: 'takeUforward: Remote procedure calls', url: 'https://takeuforward.org/blogs/system-design/remote-procedure-calls', type: 'article', author: 'takeUforward', why: 'Plain introduction to RPC, contrasting local and remote calls in latency and failure behaviour.', free: true },
     { title: 'gRPC: Introduction and core concepts', url: 'https://grpc.io/docs/what-is-grpc/introduction/', type: 'docs', author: 'gRPC authors', why: 'Official overview of service definition, call types, deadlines, metadata and status codes.', free: true },
     { title: 'gRPC: Deadlines', url: 'https://grpc.io/docs/guides/deadlines/', type: 'docs', author: 'gRPC authors', why: 'Explains deadline setting and propagation with language examples.', free: true },
     { title: 'Protocol Buffers: Language Guide (proto3)', url: 'https://protobuf.dev/programming-guides/proto3/', type: 'docs', author: 'Google', why: 'Defines field rules, scalar types, enums, oneof and the updating-a-message-type rules.', free: true },

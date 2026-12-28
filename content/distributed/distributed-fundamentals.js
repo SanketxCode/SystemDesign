@@ -292,6 +292,8 @@ SDH.addTopic({
     { front: "Availability of components in series", back: "Multiply availabilities. Five services at 99.9% in series give about 99.5%. Parallel redundancy raises it only if failures are independent." },
   ],
   resources: [
+    { title: 'takeUforward: Distributed vs centralized systems and failure models', url: 'https://takeuforward.org/blogs/system-design/distributed-vs-centralized-systems-and-common-failure-models', type: 'article', author: 'takeUforward', why: 'Compares the two request flows and explains that distributed is not the same as decentralized.', free: true },
+    { title: 'takeUforward: Parallel vs distributed computing', url: 'https://takeuforward.org/blogs/system-design/parallel-computing-vs-distributed-computing', type: 'article', author: 'takeUforward', why: 'Types of parallelism and how parallel computing differs from distributed computing.', free: true },
     { title: "Designing Data-Intensive Applications, Chapter 8: The Trouble with Distributed Systems", url: "https://dataintensive.net/", type: "book", author: "Martin Kleppmann", why: "The best single chapter on unreliable networks, clocks, pauses and fault models; the model for this topic.", free: false },
     { title: "Distributed Systems lecture series (Cambridge)", url: "https://www.youtube.com/playlist?list=PLeKd45zvjcDFUEv_ohr_HdUFe97RItdiB", type: "video", author: "Martin Kleppmann", why: "Free, clear 8-lecture course covering system models, broadcast, replication and consensus.", free: true },
     { title: "Fallacies of Distributed Computing", url: "https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing", type: "article", author: "Wikipedia", why: "Quick reference for the eight fallacies and their history.", free: true },

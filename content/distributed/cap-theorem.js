@@ -265,6 +265,7 @@ SDH.addTopic({
     { front: "Brewer's 2012 correction", back: "'CAP Twelve Years Later': the two-of-three framing is misleading; CAP forbids only perfect consistency and availability during partitions, and designers can manage partitions and recover." },
   ],
   resources: [
+    { title: 'takeUforward: CAP theorem with consistency and availability examples', url: 'https://takeuforward.org/blogs/system-design/cap-theorem-consistency-availability-partition-tolerance', type: 'article', author: 'takeUforward', why: 'Beginner walk-through of the three properties using a bank-balance example with two servers.', free: true },
     { title: "Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services", url: "https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf", type: "paper", author: "Seth Gilbert and Nancy Lynch", why: "The original formal proof; short and readable, and defines C, A and P exactly.", free: true },
     { title: "Please stop calling databases CP or AP", url: "https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html", type: "article", author: "Martin Kleppmann", why: "Explains why the labels mislead and what to say instead; essential for interview nuance.", free: true },
     { title: "A Critique of the CAP Theorem", url: "https://arxiv.org/abs/1509.05393", type: "paper", author: "Martin Kleppmann", why: "A rigorous critique of CAP's definitions and a better vocabulary based on delay-sensitivity.", free: true },

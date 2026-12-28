@@ -240,6 +240,7 @@ SDH.addTopic({
     { front: 'When not to use a queue', back: 'When the caller needs the result now, when the work is trivial, or when arrival rate permanently exceeds processing capacity (a queue adds no capacity).' }
   ],
   resources: [
+    { title: 'takeUforward: Synchronous vs asynchronous communication', url: 'https://takeuforward.org/blogs/system-design/synchronous-vs-asynchronous-communication-in-system-design', type: 'article', author: 'takeUforward', why: 'Separates the transmission meaning from the service-communication meaning, then lists strengths and limits of each style.', free: true },
     { title: 'Amazon SQS Developer Guide: visibility timeout', url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html', type: 'docs', author: 'AWS', why: 'The authoritative description of the lease mechanism and how to tune and extend it.', free: true },
     { title: 'RabbitMQ Tutorials', url: 'https://www.rabbitmq.com/tutorials', type: 'docs', author: 'Broadcom / RabbitMQ team', why: 'Hands-on work queues, pub-sub, routing and RPC in six short lessons; best beginner path.', free: true },
     { title: 'RabbitMQ: Consumer Acknowledgements and Publisher Confirms', url: 'https://www.rabbitmq.com/docs/confirms', type: 'docs', author: 'RabbitMQ team', why: 'Exact semantics of ack, nack, requeue and confirms, including the failure cases.', free: true },

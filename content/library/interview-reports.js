@@ -184,5 +184,131 @@
   LC('PayPay', 'https://leetcode.com/discuss/post/8657365/paypay-sde-2-interview-experience-softwa-r9ds/', 'SDE 2, 3.5 years', '2026-12-22', [
     [H, 'Design a payment gateway', 'final round, 30 minutes: overall architecture and key components', ['cs-payment-system']]]);
 
+  /* takeUforward interview-experience posts (anonymous, unverified), opened and paraphrased 2026-12-28.
+     The pages only show relative ages ("2 months ago"), so the retrieval date is recorded instead of a posting date. */
+  function TU(company, slug, level, qs) {
+    reports.push({ company: company, url: 'https://takeuforward.org/blogs/interview-experience/' + slug, source: 'takeuforward.org', level: level, date: '2026-12-28', dateLabel: 'retrieved 2026-12-28',
+      questions: qs.map(function (q) { return { round: q[0], q: q[1], followups: q[2] || '', topics: q[3] || [] }; }) });
+  }
+  TU('Agoda', 'agoda-sde-2-sse', 'SDE-2, 4 years, backend', [
+    [L, 'Design an ATM system: withdrawal, deposit, balance, history, account validation', 'Java, 60 minutes', ['lld-atm']],
+    [H, 'Design a food delivery platform: restaurant discovery, ordering, partner assignment, live tracking', '', ['cs-food-delivery']],
+    [H, 'Design WhatsApp', 'architecture round', ['cs-chat-system']]]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-10', 'SDE-2', [
+    [L, 'Design a playlist service fed by two song sources', 'classes, interfaces, adding a third source later without big changes']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-2026-l5-4-yoe', 'SDE-2 (L5), 4 years', [
+    [L, 'Design a flexible discount and promotion engine', 'new discount types; eligibility by customer type, category, minimum order value'],
+    [H, 'Design an online food delivery platform with order tracking', '', ['cs-food-delivery']]]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-7-yoe-september-2026', 'SDE-2, 7 years', [
+    [L, 'Design a delivery slot booking system for a grocery service', 'customers pick and book slots'],
+    [H, 'Design CoWIN, a vaccine appointment booking platform', '', ['cs-ticket-booking']]]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-august-2026-bangalore', 'SDE-2, Bangalore', [
+    [L, 'Design an eBay-style marketplace where sellers list products and buyers purchase', 'requirements, entities, flows, APIs, class diagram']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-bengaluru-rejected', 'SDE-2, Bengaluru', [
+    [L, 'Design an in-memory logging system that flushes to a 96 KB flash partition', 'many modules write logs', ['lld-logger']],
+    [H, 'Design a smart thermostat that receives updates over the air', 'software components, device inputs, communication']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-four-yoe', 'SDE-2, 4 years', [
+    [L, 'Design a food delivery and order management system', 'SOLID and the Strategy pattern', ['lld-food-ordering']],
+    [H, 'Design a distributed rate limiter', '', ['cs-rate-limiter']],
+    [H, 'Design Google Drive: cloud file storage and sync', '', ['cs-dropbox']]]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-l5-4-yoe-hyderabad', 'SDE-2 (L5), 4 years, Hyderabad', [
+    [H, 'Design a cloud infrastructure cost estimation platform for sales and finance teams', 'estimates before enterprise pricing is final']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-selected-bangalore', 'SDE-2, Bangalore', [
+    [H, 'Design how configuration changes propagate to a fleet of devices', 'not a memorised question; follow-ups on propagation']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience', 'SDE-2', [
+    [L, 'Design a delivery estimation service', 'rejected partly for weak requirements gathering'],
+    [H, 'Design a job scheduler where jobs depend on other jobs', 'database schema', ['cs-job-scheduler']]]);
+  TU('Amazon', 'amazon-sde-2-l5-interview-experience', 'SDE-2 (L5)', [
+    [L, 'Design a ride matching service', ''],
+    [H, 'Design Uber', '', ['cs-uber']]]);
+  TU('Amazon', 'amazon-sde-ii-interview-experience-2026', 'SDE-II', [
+    [H, 'Design Kindle: content delivery, reading-progress sync across devices, offline support', 'read-heavy scaling'],
+    [L, 'Design a movie ticket booking system', 'movies, theatres, screens, shows, seats, payments, pricing rules', ['lld-bookmyshow']]]);
+  TU('Amazon', 'i-completed-all-3-amazon-sde-2-rounds-what-happened-next', 'SDE-2', [
+    [L, 'Design an agentic chatbot that answers user queries', 'ran out of time on extensions'],
+    [H, 'Design smart-meter electricity monitoring with a household dashboard', '']]);
+  TU('Atlassian', 'atlassian-sde-2-india-offer', 'SE-2', [
+    [H, 'Store and show the friend count of a post author at view time, at larger-than-Facebook scale', 'database design for the count'],
+    [H, 'Design the server assignment strategy for a collaborative document editor', '', ['cs-google-docs']],
+    [H, 'Diagnose and handle an application bug causing many failed requests', '']]);
+  TU('Atlassian', 'atlassian-sde-2-interview-experience-dsa-ai-lld-hld-managerial-rounds', 'SDE-2', [
+    [H, 'Design a Top-K system, such as the top 10 videos, posts or tweets', 'explain how each component works, not only what it is', ['cs-top-k']]]);
+  TU('Navi', 'can-you-crack-navi-sde-2-my-experience-across-5-interview-rounds', 'SDE-2', [
+    [M, 'Build an expense tracker like Splitwise', '90 minutes, clean and extensible classes', ['lld-splitwise']],
+    [H, 'Design a booking app for both metro and bus tickets', 'booking flow for two transport types']]);
+  TU('Cashfree', 'cashfree-sde-2-interview-experience-backend-engineer-35-yoe', 'SDE-2, 3.5 years, backend', [
+    [L, 'Design a Google Calendar-like meeting scheduler', 'invite many users, start and end times'],
+    [H, 'Design a job scheduler that runs jobs at set times', '', ['cs-job-scheduler']]]);
+  TU('Flipkart', 'flipkart-sde-2-interview-experience-2026-rounds-questions', 'SDE-2', [
+    [M, 'Machine coding round followed by a review of your own code', 'OOP, interfaces, Factory and Strategy; a viva on your design choices'],
+    [H, 'Hiring-manager design round at low-level depth', 'requirements, entities, schema, APIs; circuit breaker, Saga, CQRS, event-driven']]);
+  TU('Flipkart', 'flipkart-sde-2-interview-experience-2026-selected', 'SDE-2', [
+    [M, 'Build a buy-now-pay-later system with an in-memory store', 'then an evaluation round on extensibility', ['lld-bnpl']],
+    [H, 'Design a flash sale that runs about 15 minutes under huge traffic', 'concurrent purchases, accurate inventory', ['cs-flash-sale']]]);
+  TU('Flipkart', 'flipkart-sde-2-interview-experience-selected', 'SDE-2', [
+    [M, 'Design and implement an online auction system', '90 minutes, submit as ZIP; sample and hidden tests, then requirement changes']]);
+  TU('Flipkart', 'flipkart-sde-2-interview-experience-september-2026-selected', 'SDE-2', [
+    [M, 'Design and implement a vehicle rental service like Zoomcar', 'review round probed concurrency choices'],
+    [H, 'Design event ticket booking when thousands try to book seats at once', '', ['cs-ticket-booking']]]);
+  TU('Groww', 'groww-sde-2-interview-experience-3-yoe-bangalore', 'SDE-2, 3 years', [
+    [M, 'Design an elevator system for a tech park', '2 hours', ['lld-elevator']]]);
+  TU('HashedIn', 'hashedin-sde-2-interview-experience', 'SDE-2', [
+    [H, 'Design a URL shortener', '', ['cs-url-shortener']],
+    [L, 'Design a notification system', '', ['lld-notification']],
+    [L, 'Design and implement an LRU cache with O(1) get and put', 'HashMap plus doubly linked list', ['lld-lru-cache']]]);
+  TU('Hiver', 'hiver-sde-2-interview-experience-bengaluru', 'SDE-2', [
+    [L, 'Design a parking lot system', 'vehicle types, slots, entry and exit', ['lld-parking-lot']]]);
+  TU('Booking.com', 'how-i-got-an-sde-2-offer-at-bookingcom', 'SDE-2', [
+    [H, 'Design a food delivery system with rider-to-user delivery dynamics', '90 minutes; scalability, real-time data, concurrency', ['cs-food-delivery']]]);
+  TU('Unnamed company', 'i-cleared-the-resume-round-but-got-rejected-after-this-system-design-interview', 'SDE-2', [
+    [H, 'Design a feature flag system to toggle features in production without deploying', 'two main components expected']]);
+  TU('JPMorgan Chase', 'jpmorgan-chase-sde-ii-interview-experience-2026', 'SDE-II', [
+    [H, 'Pick an application you built and design it end to end', 'components, database, request flow, key decisions']]);
+  TU('Kotak', 'kotak-sde-2-backend-interview-experience', 'SDE-2, backend', [
+    [L, 'Design a food delivery system: schema, APIs, design patterns', 'order, restaurant, delivery assignment, tracking', ['cs-food-delivery', 'lld-food-ordering']],
+    [H, 'Distributed-systems questions on failures and consistency', 'how to implement distributed locks', ['distributed-locks']]]);
+  TU('Kotak', 'kotak-sde-ii-backend-interview-experience', 'SDE-II, backend', [
+    [L, 'Design a Zomato-like food delivery app with a class diagram', 'which design pattern fits where', ['lld-food-ordering']]]);
+  TU('Licious', 'licious-sde-2-backend-engineer-interview-experience', 'SDE-2, backend', [
+    [M, 'Build an in-memory order management service: create, update status, track', '90 minutes'],
+    [H, 'Design a high-throughput food ordering backend', '60 minutes']]);
+  TU('Meesho', 'meesho-backend-sde-2-hiring-experience-5-rounds', 'SDE-2, backend', [
+    [M, 'Design a Blinkit-like application', 'design patterns; changing requirements without big rewrites'],
+    [H, 'Design a Twitter-like news feed', 'APIs and database schema', ['cs-news-feed', 'cs-twitter']]]);
+  TU('OnePay', 'onepay-interview-experience-sde-2', 'SDE-2', [
+    [H, 'Design a messaging app at implementation depth', 'schema for users, conversations, messages; send and history APIs; edge cases', ['cs-chat-system']]]);
+  TU('PhonePe', 'phonepe-sde-2-backend-interview-experience-4-rounds', 'SDE-2, backend', [
+    [M, 'Build a to-do list application with a proper low-level design', 'followed by a code-review style discussion'],
+    [H, 'Design a Shazam-like song identification system', '']]);
+  TU('Salesforce', 'salesforce-sde-2-backend-engineer-interview-experience-selected', 'SDE-2, backend', [
+    [L, 'Design a notification system', 'Strategy and Factory, retry mechanism, new channels', ['lld-notification']],
+    [H, 'Design a distributed job scheduler for millions of jobs', 'APIs and schemas', ['cs-job-scheduler']]]);
+  TU('Slice', 'slice-sde-2-interview-experience-rejected', 'SDE-2', [
+    [H, 'Design a rate limiter', 'components and trade-offs', ['cs-rate-limiter']]]);
+  TU('Slice', 'slice-sde-2-interview-experience', 'SDE-2, 3 to 4 years', [
+    [H, 'Design a BookMyShow-like ticket booking platform', '', ['cs-ticket-booking']]]);
+  TU('Spyne AI', 'spyneai-sde-2-interview-experience-gurugram', 'SDE-2, Gurugram', [
+    [L, 'Design and implement a configurable rate limiter', 'tracking requests; behaviour as traffic grows', ['lld-rate-limiter']],
+    [H, 'Design a notification microservice', '', ['cs-notification-system']]]);
+  TU('Syfe', 'syfe-sde-2-backend-engineer-india-2026-rejected', 'SDE-2, backend', [
+    [L, 'Design a parking lot with vehicle types, spot allocation, tickets and exit', 'class design, patterns, code one method', ['lld-parking-lot']],
+    [H, 'Design a ChatGPT-like application with an authentication flow', 'WebSockets vs SSE, SQL vs NoSQL, caching'],
+    [H, 'Design an e-commerce flash sale that notifies millions of users', 'CTO round on scalability and non-functional needs', ['cs-flash-sale', 'cs-notification-system']]]);
+  TU('Tekion', 'tekion-sde-2-interview-experience-june-2026-selected', 'SDE-2', [
+    [L, 'Build a TTL-based caching library', 'clean classes and patterns, no need to run code', ['lld-lru-cache']],
+    [H, 'Design a BookMyShow-like ticket booking platform', 'two users, same seat; locking and payment edge cases', ['cs-ticket-booking']]]);
+  TU('Tesco', 'tesco-interview-experience-system-design-problem', 'Senior engineer', [
+    [H, 'Design a coupon management system: admins create, users search, claim and redeem', 'includes API design']]);
+  TU('Uber', 'uber-sde-2-backend-engineer-interview-experience', 'SDE-2, backend', [
+    [H, 'Design a real-time food delivery tracking system like Uber Eats', '', ['cs-food-delivery']]]);
+  TU('Uber', 'uber-sde-2-interview-experience-2026-rejected', 'SDE-2', [
+    [H, 'Design a chat application like Gemini', '', ['cs-chat-system']]]);
+  TU('Uber', 'uber-sde-ii-lld-interview-experience-premium-cab-hailing', 'SDE-II', [
+    [L, 'Design a premium cab-hailing service (Uber Black)', 'hard part was concurrent requests and changing requirements', ['cs-uber']]]);
+  TU('Ninja Van', 'ninja-van-sde-2-interview-experience-selected', 'SDE-2', [
+    [H, 'Draw and explain a Kafka and worker based microservices design (online assessment)', 'discussed again in the first round']]);
+  TU('Nykaa', 'nykaa-sde-ii-android-interview-experience', 'SDE-II, Android', [
+    [H, 'Design cart and filter features for a mobile app with real-time updates', 'MVVM, where the API call lives']]);
+
   SDH.addReports(reports);
 })();

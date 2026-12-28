@@ -356,6 +356,8 @@ SDH.addTopic({
     { front: "Where should you write the plan during the interview?", back: "In a corner of the board in the first minute: an outline of stages with timings, crossed off as you progress." }
   ],
   resources: [
+    { title: 'takeUforward: HLD vs LLD and the system design workflow', url: 'https://takeuforward.org/blogs/system-design/high-level-vs-low-level-design-and-the-system-design-workflow', type: 'article', author: 'takeUforward', why: 'Explains how HLD and LLD work together and lists typical HLD decisions and deliverables.', free: true },
+    { title: 'takeUforward: Top-down vs bottom-up software design', url: 'https://takeuforward.org/blogs/system-design/top-down-vs-bottom-up-software-design', type: 'article', author: 'takeUforward', why: 'Compares the two design directions with a shopping cart, order and inventory example.', free: true },
     { title: "Hello Interview: delivery framework", url: "https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery", type: "article", author: "Hello Interview", why: "A practitioner's stage-by-stage delivery framework; compare its stages with the one here and keep what fits your style.", free: true },
     { title: "System Design Primer: how to approach a system design interview", url: "https://github.com/donnemartin/system-design-primer", type: "repo", author: "Donne Martin", why: "The widely cited four-step approach (scope, high-level design, core components, scale) is a good minimal skeleton.", free: true },
     { title: "ByteByteGo", url: "https://bytebytego.com/", type: "course", author: "Alex Xu", why: "Worked designs that follow a similar scope-estimate-design-deep-dive rhythm; useful to see the framework applied to many problems.", free: false },

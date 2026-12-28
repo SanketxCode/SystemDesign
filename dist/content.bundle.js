@@ -1132,6 +1132,8 @@ SDH.addTopic({
     { front: "Where should you write the plan during the interview?", back: "In a corner of the board in the first minute: an outline of stages with timings, crossed off as you progress." }
   ],
   resources: [
+    { title: 'takeUforward: HLD vs LLD and the system design workflow', url: 'https://takeuforward.org/blogs/system-design/high-level-vs-low-level-design-and-the-system-design-workflow', type: 'article', author: 'takeUforward', why: 'Explains how HLD and LLD work together and lists typical HLD decisions and deliverables.', free: true },
+    { title: 'takeUforward: Top-down vs bottom-up software design', url: 'https://takeuforward.org/blogs/system-design/top-down-vs-bottom-up-software-design', type: 'article', author: 'takeUforward', why: 'Compares the two design directions with a shopping cart, order and inventory example.', free: true },
     { title: "Hello Interview: delivery framework", url: "https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery", type: "article", author: "Hello Interview", why: "A practitioner's stage-by-stage delivery framework; compare its stages with the one here and keep what fits your style.", free: true },
     { title: "System Design Primer: how to approach a system design interview", url: "https://github.com/donnemartin/system-design-primer", type: "repo", author: "Donne Martin", why: "The widely cited four-step approach (scope, high-level design, core components, scale) is a good minimal skeleton.", free: true },
     { title: "ByteByteGo", url: "https://bytebytego.com/", type: "course", author: "Alex Xu", why: "Worked designs that follow a similar scope-estimate-design-deep-dive rhythm; useful to see the framework applied to many problems.", free: false },
@@ -4347,6 +4349,7 @@ HTTP/1.1 304 Not Modified` },
     { front: 'Load balancer vs API gateway vs CDN', back: 'All are reverse proxies: LB distributes traffic and health checks; gateway adds auth, rate limits, transformation; CDN is a geographically distributed caching proxy fleet.' }
   ],
   resources: [
+    { title: 'takeUforward: Forward vs reverse proxy with request flow', url: 'https://takeuforward.org/blogs/system-design/forward-vs-reverse-proxy-servers-with-request-flow', type: 'article', author: 'takeUforward', why: 'Starts from the one-line difference (a forward proxy represents clients, a reverse proxy represents servers) and traces a request through both.', free: true },
     { title: 'Nginx Beginner\'s Guide', url: 'https://nginx.org/en/docs/beginners_guide.html', type: 'docs', author: 'nginx.org', why: 'Official walkthrough of serving static content and proxying requests with the config you saw above.', free: true },
     { title: 'What is Envoy?', url: 'https://www.envoyproxy.io/docs/envoy/latest/intro/what_is_envoy', type: 'docs', author: 'Envoy project', why: 'Explains the design goals of a modern L7 proxy: out-of-process architecture, dynamic config, observability.', free: true },
     { title: 'HAProxy: The Reliable, High Performance TCP/HTTP Load Balancer', url: 'https://www.haproxy.org/', type: 'docs', author: 'HAProxy project', why: 'Home of the documentation and configuration manual; read the section on health checks and stick tables.', free: true },
@@ -4968,6 +4971,7 @@ HEADERS (stream 7, END_STREAM)            # trailers
     { front: 'proto3 field presence', back: 'Plain scalars have no presence: default values are not serialised and cannot be distinguished from unset. Use optional or wrapper types when it matters.' }
   ],
   resources: [
+    { title: 'takeUforward: Remote procedure calls', url: 'https://takeuforward.org/blogs/system-design/remote-procedure-calls', type: 'article', author: 'takeUforward', why: 'Plain introduction to RPC, contrasting local and remote calls in latency and failure behaviour.', free: true },
     { title: 'gRPC: Introduction and core concepts', url: 'https://grpc.io/docs/what-is-grpc/introduction/', type: 'docs', author: 'gRPC authors', why: 'Official overview of service definition, call types, deadlines, metadata and status codes.', free: true },
     { title: 'gRPC: Deadlines', url: 'https://grpc.io/docs/guides/deadlines/', type: 'docs', author: 'gRPC authors', why: 'Explains deadline setting and propagation with language examples.', free: true },
     { title: 'Protocol Buffers: Language Guide (proto3)', url: 'https://protobuf.dev/programming-guides/proto3/', type: 'docs', author: 'Google', why: 'Defines field rules, scalar types, enums, oneof and the updating-a-message-type rules.', free: true },
@@ -12825,6 +12829,7 @@ SDH.addTopic({
     { front: "Redis Cluster hash slots", back: "16,384 slots assigned to nodes; a key maps to a slot via CRC16, so rebalancing moves slots." }
   ],
   resources: [
+    { title: 'takeUforward: Data partitioning techniques', url: 'https://takeuforward.org/blogs/system-design/data-partitioning-techniques-in-system-design', type: 'article', author: 'takeUforward', why: 'Defines partitioning against sharding and replication, then covers horizontal and range-based techniques.', free: true },
     { title: "Designing Data-Intensive Applications, chapter 6: Partitioning", url: "https://dataintensive.net", type: "book", author: "Martin Kleppmann", why: "Clear treatment of key-range vs hash partitioning, secondary indexes and rebalancing strategies.", free: false },
     { title: "Vitess: What is Vitess", url: "https://vitess.io/docs/overview/whatisvitess/", type: "docs", author: "Vitess / CNCF", why: "A real sharding layer for MySQL; see how routing, vschema and resharding workflows are structured.", free: true },
     { title: "MongoDB: Sharding", url: "https://www.mongodb.com/docs/manual/sharding/", type: "docs", author: "MongoDB", why: "Shows routers, config servers, chunks and the balancer in a production sharded database.", free: true },
@@ -16646,6 +16651,8 @@ SDH.addTopic({
     { front: "Availability of components in series", back: "Multiply availabilities. Five services at 99.9% in series give about 99.5%. Parallel redundancy raises it only if failures are independent." },
   ],
   resources: [
+    { title: 'takeUforward: Distributed vs centralized systems and failure models', url: 'https://takeuforward.org/blogs/system-design/distributed-vs-centralized-systems-and-common-failure-models', type: 'article', author: 'takeUforward', why: 'Compares the two request flows and explains that distributed is not the same as decentralized.', free: true },
+    { title: 'takeUforward: Parallel vs distributed computing', url: 'https://takeuforward.org/blogs/system-design/parallel-computing-vs-distributed-computing', type: 'article', author: 'takeUforward', why: 'Types of parallelism and how parallel computing differs from distributed computing.', free: true },
     { title: "Designing Data-Intensive Applications, Chapter 8: The Trouble with Distributed Systems", url: "https://dataintensive.net/", type: "book", author: "Martin Kleppmann", why: "The best single chapter on unreliable networks, clocks, pauses and fault models; the model for this topic.", free: false },
     { title: "Distributed Systems lecture series (Cambridge)", url: "https://www.youtube.com/playlist?list=PLeKd45zvjcDFUEv_ohr_HdUFe97RItdiB", type: "video", author: "Martin Kleppmann", why: "Free, clear 8-lecture course covering system models, broadcast, replication and consensus.", free: true },
     { title: "Fallacies of Distributed Computing", url: "https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing", type: "article", author: "Wikipedia", why: "Quick reference for the eight fallacies and their history.", free: true },
@@ -16927,6 +16934,7 @@ SDH.addTopic({
     { front: "Brewer's 2012 correction", back: "'CAP Twelve Years Later': the two-of-three framing is misleading; CAP forbids only perfect consistency and availability during partitions, and designers can manage partitions and recover." },
   ],
   resources: [
+    { title: 'takeUforward: CAP theorem with consistency and availability examples', url: 'https://takeuforward.org/blogs/system-design/cap-theorem-consistency-availability-partition-tolerance', type: 'article', author: 'takeUforward', why: 'Beginner walk-through of the three properties using a bank-balance example with two servers.', free: true },
     { title: "Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services", url: "https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf", type: "paper", author: "Seth Gilbert and Nancy Lynch", why: "The original formal proof; short and readable, and defines C, A and P exactly.", free: true },
     { title: "Please stop calling databases CP or AP", url: "https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html", type: "article", author: "Martin Kleppmann", why: "Explains why the labels mislead and what to say instead; essential for interview nuance.", free: true },
     { title: "A Critique of the CAP Theorem", url: "https://arxiv.org/abs/1509.05393", type: "paper", author: "Martin Kleppmann", why: "A rigorous critique of CAP's definitions and a better vocabulary based on delay-sensitivity.", free: true },
@@ -21416,6 +21424,7 @@ SDH.addTopic({
     { front: 'When not to use a queue', back: 'When the caller needs the result now, when the work is trivial, or when arrival rate permanently exceeds processing capacity (a queue adds no capacity).' }
   ],
   resources: [
+    { title: 'takeUforward: Synchronous vs asynchronous communication', url: 'https://takeuforward.org/blogs/system-design/synchronous-vs-asynchronous-communication-in-system-design', type: 'article', author: 'takeUforward', why: 'Separates the transmission meaning from the service-communication meaning, then lists strengths and limits of each style.', free: true },
     { title: 'Amazon SQS Developer Guide: visibility timeout', url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html', type: 'docs', author: 'AWS', why: 'The authoritative description of the lease mechanism and how to tune and extend it.', free: true },
     { title: 'RabbitMQ Tutorials', url: 'https://www.rabbitmq.com/tutorials', type: 'docs', author: 'Broadcom / RabbitMQ team', why: 'Hands-on work queues, pub-sub, routing and RPC in six short lessons; best beginner path.', free: true },
     { title: 'RabbitMQ: Consumer Acknowledgements and Publisher Confirms', url: 'https://www.rabbitmq.com/docs/confirms', type: 'docs', author: 'RabbitMQ team', why: 'Exact semantics of ack, nack, requeue and confirms, including the failure cases.', free: true },
@@ -28945,6 +28954,8 @@ SDH.addTopic({
     { front: 'When to extract a service from a monolith', back: 'A named pressure: a team needs independent deploys, a component has a very different scaling profile, or you need isolation (security, compliance, blast radius).' }
   ],
   resources: [
+    { title: 'takeUforward: Microservices', url: 'https://takeuforward.org/blogs/system-design/microservices', type: 'article', author: 'takeUforward', why: 'Introductory overview using an e-commerce split into account, product and inventory services.', free: true },
+    { title: 'takeUforward: Software architecture patterns', url: 'https://takeuforward.org/blogs/system-design/software-architecture-patterns', type: 'article', author: 'takeUforward', why: 'Compares layered, client-server, microservices, event-driven, microkernel, hexagonal and space-based patterns, and separates them from design patterns.', free: true },
     { title: 'Microservices (the defining article)', url: 'https://martinfowler.com/articles/microservices.html', type: 'article', author: 'James Lewis, Martin Fowler', why: 'The standard definition, characteristics and honest trade-offs; read this first.', free: true },
     { title: 'Monolith First', url: 'https://martinfowler.com/bliki/MonolithFirst.html', type: 'article', author: 'Martin Fowler', why: 'Short argument for starting with a monolith and finding boundaries before splitting.', free: true },
     { title: 'Deconstructing the Monolith', url: 'https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity', type: 'article', author: 'Shopify Engineering', why: 'How a very large Rails app uses components and boundaries instead of microservices.', free: true },
@@ -31835,6 +31846,7 @@ account.withdraw(amount);   // checks and updates inside; one place, can be made
     { front: 'Why not call overridable methods in a constructor?', back: 'The subclass override runs before subclass fields are initialised and sees default values. Make such methods final or private.' }
   ],
   resources: [
+    { title: 'takeUforward: Object-oriented analysis and design (OOAD)', url: 'https://takeuforward.org/blogs/lld/object-oriented-analysis-and-designooad', type: 'article', author: 'takeUforward', why: 'Main parts of OOAD and the core object-oriented concepts.', free: true },
     { title: 'Refactoring.Guru: Code smells', url: 'https://refactoring.guru/refactoring/smells', type: 'article', author: 'Refactoring.Guru', why: 'Catalogue of smells (switch statements, feature envy, message chains) that map directly to the principles in this topic.', free: true },
     { title: 'Martin Fowler: Anemic Domain Model', url: 'https://www.martinfowler.com/bliki/AnemicDomainModel.html', type: 'article', author: 'Martin Fowler', why: 'The classic argument for putting behaviour on entities rather than in service classes.', free: true },
     { title: 'Martin Fowler: Tell Don\'t Ask', url: 'https://martinfowler.com/bliki/TellDontAsk.html', type: 'article', author: 'Martin Fowler', why: 'Short statement of the tell-do-not-ask principle with the reasoning behind it.', free: true },
@@ -32926,6 +32938,9 @@ EmailTemplate premiumWelcome = welcome.withSubject("Welcome to Premium").addCc("
     { front: 'Name a JDK builder, a singleton, and a static factory', back: 'StringBuilder or HttpRequest.newBuilder; Runtime.getRuntime(); List.of or Executors.newFixedThreadPool.' }
   ],
   resources: [
+    { title: 'takeUforward: GoF design pattern categories', url: 'https://takeuforward.org/blogs/system-design/gof-design-patterns-categories-and-when-to-use-them', type: 'article', author: 'takeUforward', why: 'Explains the creational, structural and behavioral categories and the design question each answers.', free: true },
+    { title: 'takeUforward: Singleton in Java and initialization trade-offs', url: 'https://takeuforward.org/blogs/lld/singleton-pattern-in-java-and-initialization-tradeoffs', type: 'article', author: 'takeUforward', why: 'Parts of a Java singleton and the trade-offs between initialization styles.', free: true },
+    { title: 'takeUforward: Factory method with a Java example', url: 'https://takeuforward.org/blogs/lld/factory-method-pattern-with-a-java-example', type: 'article', author: 'takeUforward', why: 'Factory method structure with Java code.', free: true },
     { title: 'Refactoring.Guru: Factory Method', url: 'https://refactoring.guru/design-patterns/factory-method', type: 'article', author: 'Refactoring.Guru', why: 'Structure, applicability and pros/cons of Factory Method with Java examples and comparison to other creational patterns.', free: true },
     { title: 'Refactoring.Guru: Builder', url: 'https://refactoring.guru/design-patterns/builder', type: 'article', author: 'Refactoring.Guru', why: 'Step-by-step builder with a director and how it solves telescoping constructors.', free: true },
     { title: 'Refactoring.Guru: Singleton', url: 'https://refactoring.guru/design-patterns/singleton', type: 'article', author: 'Refactoring.Guru', why: 'Thread-safe Java implementation and a discussion of why Singleton violates single responsibility.', free: true },
@@ -34145,6 +34160,8 @@ int result = eval(new Add(new Num(2), new Mul(new Num(3), new Num(4))));   // 14
     { front: 'Smell to pattern: type switch, status checks, event fan-out, undo, escalation', back: 'Strategy, State, Observer, Command, Chain of Responsibility respectively.' }
   ],
   resources: [
+    { title: 'takeUforward: Strategy pattern', url: 'https://takeuforward.org/blogs/lld/strategy-design-pattern', type: 'article', author: 'takeUforward', why: 'Strategy explained with a worked example.', free: true },
+    { title: 'takeUforward: Observer pattern', url: 'https://takeuforward.org/blogs/lld/observer-design-pattern', type: 'article', author: 'takeUforward', why: 'Observer explained with a worked example.', free: true },
     { title: 'Refactoring.Guru: Strategy', url: 'https://refactoring.guru/design-patterns/strategy', type: 'article', author: 'Refactoring.Guru', why: 'Applicability, structure and Java example; includes the comparison with State and Command.', free: true },
     { title: 'Refactoring.Guru: Observer', url: 'https://refactoring.guru/design-patterns/observer', type: 'article', author: 'Refactoring.Guru', why: 'Publisher/subscriber structure with Java code and notes on pros and cons.', free: true },
     { title: 'Refactoring.Guru: State', url: 'https://refactoring.guru/design-patterns/state', type: 'article', author: 'Refactoring.Guru', why: 'Finite-state-machine view with a Java example of a media player.', free: true },
@@ -34608,6 +34625,12 @@ public class Room {
     { front: 'Entity versus value object', back: 'Entity has identity and lifecycle (Booking). Value object is immutable and compared by value (TimeSlot, Money).' }
   ],
   resources: [
+    { title: 'takeUforward: UML diagram types and choosing the right model', url: 'https://takeuforward.org/blogs/system-design/uml-diagram-types-and-choosing-the-right-model', type: 'article', author: 'takeUforward', why: 'Overview of UML diagram kinds and when each fits.', free: true },
+    { title: 'takeUforward: UML class diagrams and relationships', url: 'https://takeuforward.org/blogs/system-design/uml-class-diagrams-and-relationships', type: 'article', author: 'takeUforward', why: 'Class diagram notation and the relationships between classes.', free: true },
+    { title: 'takeUforward: UML sequence diagrams', url: 'https://takeuforward.org/blogs/lld/uml-sequence-diagrams-and-interaction-messages', type: 'article', author: 'takeUforward', why: 'Interaction messages between objects over time.', free: true },
+    { title: 'takeUforward: UML use case diagrams', url: 'https://takeuforward.org/blogs/system-design/uml-use-case-diagrams-with-actor-and-relationship-examples', type: 'article', author: 'takeUforward', why: 'Actors and use case relationships with examples.', free: true },
+    { title: 'takeUforward: UML state machine diagrams', url: 'https://takeuforward.org/blogs/system-design/uml-state-machine-diagrams-with-transition-examples', type: 'article', author: 'takeUforward', why: 'States and transitions with examples.', free: true },
+    { title: 'takeUforward: UML activity diagrams', url: 'https://takeuforward.org/blogs/lld/uml-activity-diagrams-and-control-flow', type: 'article', author: 'takeUforward', why: 'Control flow modelling with activity diagrams.', free: true },
     { title: 'Refactoring.Guru: Design patterns catalogue', url: 'https://refactoring.guru/design-patterns', type: 'article', author: 'Refactoring.Guru', why: 'Class diagrams for every pattern, a good place to practise reading UML.', free: true },
     { title: 'UML Class Diagrams (overview)', url: 'https://www.uml-diagrams.org/class-diagrams-overview.html', type: 'article', author: 'uml-diagrams.org', why: 'Complete reference for class diagram notation and relationships; use it to check arrow shapes.', free: true },
     { title: 'Martin Fowler: UML Mode', url: 'https://martinfowler.com/bliki/UmlMode.html', type: 'article', author: 'Martin Fowler', why: 'Sketch versus blueprint versus programming language: how much UML is worth drawing.', free: true },
@@ -71330,6 +71353,132 @@ SDH.addGlossary([
 
   LC('PayPay', 'https://leetcode.com/discuss/post/8657365/paypay-sde-2-interview-experience-softwa-r9ds/', 'SDE 2, 3.5 years', '2026-12-22', [
     [H, 'Design a payment gateway', 'final round, 30 minutes: overall architecture and key components', ['cs-payment-system']]]);
+
+  /* takeUforward interview-experience posts (anonymous, unverified), opened and paraphrased 2026-12-28.
+     The pages only show relative ages ("2 months ago"), so the retrieval date is recorded instead of a posting date. */
+  function TU(company, slug, level, qs) {
+    reports.push({ company: company, url: 'https://takeuforward.org/blogs/interview-experience/' + slug, source: 'takeuforward.org', level: level, date: '2026-12-28', dateLabel: 'retrieved 2026-12-28',
+      questions: qs.map(function (q) { return { round: q[0], q: q[1], followups: q[2] || '', topics: q[3] || [] }; }) });
+  }
+  TU('Agoda', 'agoda-sde-2-sse', 'SDE-2, 4 years, backend', [
+    [L, 'Design an ATM system: withdrawal, deposit, balance, history, account validation', 'Java, 60 minutes', ['lld-atm']],
+    [H, 'Design a food delivery platform: restaurant discovery, ordering, partner assignment, live tracking', '', ['cs-food-delivery']],
+    [H, 'Design WhatsApp', 'architecture round', ['cs-chat-system']]]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-10', 'SDE-2', [
+    [L, 'Design a playlist service fed by two song sources', 'classes, interfaces, adding a third source later without big changes']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-2026-l5-4-yoe', 'SDE-2 (L5), 4 years', [
+    [L, 'Design a flexible discount and promotion engine', 'new discount types; eligibility by customer type, category, minimum order value'],
+    [H, 'Design an online food delivery platform with order tracking', '', ['cs-food-delivery']]]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-7-yoe-september-2026', 'SDE-2, 7 years', [
+    [L, 'Design a delivery slot booking system for a grocery service', 'customers pick and book slots'],
+    [H, 'Design CoWIN, a vaccine appointment booking platform', '', ['cs-ticket-booking']]]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-august-2026-bangalore', 'SDE-2, Bangalore', [
+    [L, 'Design an eBay-style marketplace where sellers list products and buyers purchase', 'requirements, entities, flows, APIs, class diagram']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-bengaluru-rejected', 'SDE-2, Bengaluru', [
+    [L, 'Design an in-memory logging system that flushes to a 96 KB flash partition', 'many modules write logs', ['lld-logger']],
+    [H, 'Design a smart thermostat that receives updates over the air', 'software components, device inputs, communication']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-four-yoe', 'SDE-2, 4 years', [
+    [L, 'Design a food delivery and order management system', 'SOLID and the Strategy pattern', ['lld-food-ordering']],
+    [H, 'Design a distributed rate limiter', '', ['cs-rate-limiter']],
+    [H, 'Design Google Drive: cloud file storage and sync', '', ['cs-dropbox']]]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-l5-4-yoe-hyderabad', 'SDE-2 (L5), 4 years, Hyderabad', [
+    [H, 'Design a cloud infrastructure cost estimation platform for sales and finance teams', 'estimates before enterprise pricing is final']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience-selected-bangalore', 'SDE-2, Bangalore', [
+    [H, 'Design how configuration changes propagate to a fleet of devices', 'not a memorised question; follow-ups on propagation']]);
+  TU('Amazon', 'amazon-sde-2-interview-experience', 'SDE-2', [
+    [L, 'Design a delivery estimation service', 'rejected partly for weak requirements gathering'],
+    [H, 'Design a job scheduler where jobs depend on other jobs', 'database schema', ['cs-job-scheduler']]]);
+  TU('Amazon', 'amazon-sde-2-l5-interview-experience', 'SDE-2 (L5)', [
+    [L, 'Design a ride matching service', ''],
+    [H, 'Design Uber', '', ['cs-uber']]]);
+  TU('Amazon', 'amazon-sde-ii-interview-experience-2026', 'SDE-II', [
+    [H, 'Design Kindle: content delivery, reading-progress sync across devices, offline support', 'read-heavy scaling'],
+    [L, 'Design a movie ticket booking system', 'movies, theatres, screens, shows, seats, payments, pricing rules', ['lld-bookmyshow']]]);
+  TU('Amazon', 'i-completed-all-3-amazon-sde-2-rounds-what-happened-next', 'SDE-2', [
+    [L, 'Design an agentic chatbot that answers user queries', 'ran out of time on extensions'],
+    [H, 'Design smart-meter electricity monitoring with a household dashboard', '']]);
+  TU('Atlassian', 'atlassian-sde-2-india-offer', 'SE-2', [
+    [H, 'Store and show the friend count of a post author at view time, at larger-than-Facebook scale', 'database design for the count'],
+    [H, 'Design the server assignment strategy for a collaborative document editor', '', ['cs-google-docs']],
+    [H, 'Diagnose and handle an application bug causing many failed requests', '']]);
+  TU('Atlassian', 'atlassian-sde-2-interview-experience-dsa-ai-lld-hld-managerial-rounds', 'SDE-2', [
+    [H, 'Design a Top-K system, such as the top 10 videos, posts or tweets', 'explain how each component works, not only what it is', ['cs-top-k']]]);
+  TU('Navi', 'can-you-crack-navi-sde-2-my-experience-across-5-interview-rounds', 'SDE-2', [
+    [M, 'Build an expense tracker like Splitwise', '90 minutes, clean and extensible classes', ['lld-splitwise']],
+    [H, 'Design a booking app for both metro and bus tickets', 'booking flow for two transport types']]);
+  TU('Cashfree', 'cashfree-sde-2-interview-experience-backend-engineer-35-yoe', 'SDE-2, 3.5 years, backend', [
+    [L, 'Design a Google Calendar-like meeting scheduler', 'invite many users, start and end times'],
+    [H, 'Design a job scheduler that runs jobs at set times', '', ['cs-job-scheduler']]]);
+  TU('Flipkart', 'flipkart-sde-2-interview-experience-2026-rounds-questions', 'SDE-2', [
+    [M, 'Machine coding round followed by a review of your own code', 'OOP, interfaces, Factory and Strategy; a viva on your design choices'],
+    [H, 'Hiring-manager design round at low-level depth', 'requirements, entities, schema, APIs; circuit breaker, Saga, CQRS, event-driven']]);
+  TU('Flipkart', 'flipkart-sde-2-interview-experience-2026-selected', 'SDE-2', [
+    [M, 'Build a buy-now-pay-later system with an in-memory store', 'then an evaluation round on extensibility', ['lld-bnpl']],
+    [H, 'Design a flash sale that runs about 15 minutes under huge traffic', 'concurrent purchases, accurate inventory', ['cs-flash-sale']]]);
+  TU('Flipkart', 'flipkart-sde-2-interview-experience-selected', 'SDE-2', [
+    [M, 'Design and implement an online auction system', '90 minutes, submit as ZIP; sample and hidden tests, then requirement changes']]);
+  TU('Flipkart', 'flipkart-sde-2-interview-experience-september-2026-selected', 'SDE-2', [
+    [M, 'Design and implement a vehicle rental service like Zoomcar', 'review round probed concurrency choices'],
+    [H, 'Design event ticket booking when thousands try to book seats at once', '', ['cs-ticket-booking']]]);
+  TU('Groww', 'groww-sde-2-interview-experience-3-yoe-bangalore', 'SDE-2, 3 years', [
+    [M, 'Design an elevator system for a tech park', '2 hours', ['lld-elevator']]]);
+  TU('HashedIn', 'hashedin-sde-2-interview-experience', 'SDE-2', [
+    [H, 'Design a URL shortener', '', ['cs-url-shortener']],
+    [L, 'Design a notification system', '', ['lld-notification']],
+    [L, 'Design and implement an LRU cache with O(1) get and put', 'HashMap plus doubly linked list', ['lld-lru-cache']]]);
+  TU('Hiver', 'hiver-sde-2-interview-experience-bengaluru', 'SDE-2', [
+    [L, 'Design a parking lot system', 'vehicle types, slots, entry and exit', ['lld-parking-lot']]]);
+  TU('Booking.com', 'how-i-got-an-sde-2-offer-at-bookingcom', 'SDE-2', [
+    [H, 'Design a food delivery system with rider-to-user delivery dynamics', '90 minutes; scalability, real-time data, concurrency', ['cs-food-delivery']]]);
+  TU('Unnamed company', 'i-cleared-the-resume-round-but-got-rejected-after-this-system-design-interview', 'SDE-2', [
+    [H, 'Design a feature flag system to toggle features in production without deploying', 'two main components expected']]);
+  TU('JPMorgan Chase', 'jpmorgan-chase-sde-ii-interview-experience-2026', 'SDE-II', [
+    [H, 'Pick an application you built and design it end to end', 'components, database, request flow, key decisions']]);
+  TU('Kotak', 'kotak-sde-2-backend-interview-experience', 'SDE-2, backend', [
+    [L, 'Design a food delivery system: schema, APIs, design patterns', 'order, restaurant, delivery assignment, tracking', ['cs-food-delivery', 'lld-food-ordering']],
+    [H, 'Distributed-systems questions on failures and consistency', 'how to implement distributed locks', ['distributed-locks']]]);
+  TU('Kotak', 'kotak-sde-ii-backend-interview-experience', 'SDE-II, backend', [
+    [L, 'Design a Zomato-like food delivery app with a class diagram', 'which design pattern fits where', ['lld-food-ordering']]]);
+  TU('Licious', 'licious-sde-2-backend-engineer-interview-experience', 'SDE-2, backend', [
+    [M, 'Build an in-memory order management service: create, update status, track', '90 minutes'],
+    [H, 'Design a high-throughput food ordering backend', '60 minutes']]);
+  TU('Meesho', 'meesho-backend-sde-2-hiring-experience-5-rounds', 'SDE-2, backend', [
+    [M, 'Design a Blinkit-like application', 'design patterns; changing requirements without big rewrites'],
+    [H, 'Design a Twitter-like news feed', 'APIs and database schema', ['cs-news-feed', 'cs-twitter']]]);
+  TU('OnePay', 'onepay-interview-experience-sde-2', 'SDE-2', [
+    [H, 'Design a messaging app at implementation depth', 'schema for users, conversations, messages; send and history APIs; edge cases', ['cs-chat-system']]]);
+  TU('PhonePe', 'phonepe-sde-2-backend-interview-experience-4-rounds', 'SDE-2, backend', [
+    [M, 'Build a to-do list application with a proper low-level design', 'followed by a code-review style discussion'],
+    [H, 'Design a Shazam-like song identification system', '']]);
+  TU('Salesforce', 'salesforce-sde-2-backend-engineer-interview-experience-selected', 'SDE-2, backend', [
+    [L, 'Design a notification system', 'Strategy and Factory, retry mechanism, new channels', ['lld-notification']],
+    [H, 'Design a distributed job scheduler for millions of jobs', 'APIs and schemas', ['cs-job-scheduler']]]);
+  TU('Slice', 'slice-sde-2-interview-experience-rejected', 'SDE-2', [
+    [H, 'Design a rate limiter', 'components and trade-offs', ['cs-rate-limiter']]]);
+  TU('Slice', 'slice-sde-2-interview-experience', 'SDE-2, 3 to 4 years', [
+    [H, 'Design a BookMyShow-like ticket booking platform', '', ['cs-ticket-booking']]]);
+  TU('Spyne AI', 'spyneai-sde-2-interview-experience-gurugram', 'SDE-2, Gurugram', [
+    [L, 'Design and implement a configurable rate limiter', 'tracking requests; behaviour as traffic grows', ['lld-rate-limiter']],
+    [H, 'Design a notification microservice', '', ['cs-notification-system']]]);
+  TU('Syfe', 'syfe-sde-2-backend-engineer-india-2026-rejected', 'SDE-2, backend', [
+    [L, 'Design a parking lot with vehicle types, spot allocation, tickets and exit', 'class design, patterns, code one method', ['lld-parking-lot']],
+    [H, 'Design a ChatGPT-like application with an authentication flow', 'WebSockets vs SSE, SQL vs NoSQL, caching'],
+    [H, 'Design an e-commerce flash sale that notifies millions of users', 'CTO round on scalability and non-functional needs', ['cs-flash-sale', 'cs-notification-system']]]);
+  TU('Tekion', 'tekion-sde-2-interview-experience-june-2026-selected', 'SDE-2', [
+    [L, 'Build a TTL-based caching library', 'clean classes and patterns, no need to run code', ['lld-lru-cache']],
+    [H, 'Design a BookMyShow-like ticket booking platform', 'two users, same seat; locking and payment edge cases', ['cs-ticket-booking']]]);
+  TU('Tesco', 'tesco-interview-experience-system-design-problem', 'Senior engineer', [
+    [H, 'Design a coupon management system: admins create, users search, claim and redeem', 'includes API design']]);
+  TU('Uber', 'uber-sde-2-backend-engineer-interview-experience', 'SDE-2, backend', [
+    [H, 'Design a real-time food delivery tracking system like Uber Eats', '', ['cs-food-delivery']]]);
+  TU('Uber', 'uber-sde-2-interview-experience-2026-rejected', 'SDE-2', [
+    [H, 'Design a chat application like Gemini', '', ['cs-chat-system']]]);
+  TU('Uber', 'uber-sde-ii-lld-interview-experience-premium-cab-hailing', 'SDE-II', [
+    [L, 'Design a premium cab-hailing service (Uber Black)', 'hard part was concurrent requests and changing requirements', ['cs-uber']]]);
+  TU('Ninja Van', 'ninja-van-sde-2-interview-experience-selected', 'SDE-2', [
+    [H, 'Draw and explain a Kafka and worker based microservices design (online assessment)', 'discussed again in the first round']]);
+  TU('Nykaa', 'nykaa-sde-ii-android-interview-experience', 'SDE-II, Android', [
+    [H, 'Design cart and filter features for a mobile app with real-time updates', 'MVVM, where the API call lives']]);
 
   SDH.addReports(reports);
 })();

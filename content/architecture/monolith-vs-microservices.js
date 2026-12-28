@@ -290,6 +290,8 @@ SDH.addTopic({
     { front: 'When to extract a service from a monolith', back: 'A named pressure: a team needs independent deploys, a component has a very different scaling profile, or you need isolation (security, compliance, blast radius).' }
   ],
   resources: [
+    { title: 'takeUforward: Microservices', url: 'https://takeuforward.org/blogs/system-design/microservices', type: 'article', author: 'takeUforward', why: 'Introductory overview using an e-commerce split into account, product and inventory services.', free: true },
+    { title: 'takeUforward: Software architecture patterns', url: 'https://takeuforward.org/blogs/system-design/software-architecture-patterns', type: 'article', author: 'takeUforward', why: 'Compares layered, client-server, microservices, event-driven, microkernel, hexagonal and space-based patterns, and separates them from design patterns.', free: true },
     { title: 'Microservices (the defining article)', url: 'https://martinfowler.com/articles/microservices.html', type: 'article', author: 'James Lewis, Martin Fowler', why: 'The standard definition, characteristics and honest trade-offs; read this first.', free: true },
     { title: 'Monolith First', url: 'https://martinfowler.com/bliki/MonolithFirst.html', type: 'article', author: 'Martin Fowler', why: 'Short argument for starting with a monolith and finding boundaries before splitting.', free: true },
     { title: 'Deconstructing the Monolith', url: 'https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity', type: 'article', author: 'Shopify Engineering', why: 'How a very large Rails app uses components and boundaries instead of microservices.', free: true },

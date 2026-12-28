@@ -5,7 +5,7 @@
 
   // one reported question with its tags; topicId hides the link back to the page we are on
   ui.askedItem = ({ report, q }, topicId) => h('li', { class: 'asked' },
-    h('div', { class: 'asked-tags' }, ui.badge(report.company, 'company'), ui.badge(q.round), h('small', { class: 'muted' }, report.level + ' · posted ' + report.date)),
+    h('div', { class: 'asked-tags' }, ui.badge(report.company, 'company'), ui.badge(q.round), h('small', { class: 'muted' }, report.level + ' · ' + (report.dateLabel || 'posted ' + report.date))),
     h('p', {}, q.q),
     q.followups ? h('p', { class: 'muted small' }, 'Follow-ups and focus: ' + q.followups) : null,
     h('div', { class: 'asked-links small' },

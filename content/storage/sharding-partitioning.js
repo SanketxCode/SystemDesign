@@ -253,6 +253,7 @@ SDH.addTopic({
     { front: "Redis Cluster hash slots", back: "16,384 slots assigned to nodes; a key maps to a slot via CRC16, so rebalancing moves slots." }
   ],
   resources: [
+    { title: 'takeUforward: Data partitioning techniques', url: 'https://takeuforward.org/blogs/system-design/data-partitioning-techniques-in-system-design', type: 'article', author: 'takeUforward', why: 'Defines partitioning against sharding and replication, then covers horizontal and range-based techniques.', free: true },
     { title: "Designing Data-Intensive Applications, chapter 6: Partitioning", url: "https://dataintensive.net", type: "book", author: "Martin Kleppmann", why: "Clear treatment of key-range vs hash partitioning, secondary indexes and rebalancing strategies.", free: false },
     { title: "Vitess: What is Vitess", url: "https://vitess.io/docs/overview/whatisvitess/", type: "docs", author: "Vitess / CNCF", why: "A real sharding layer for MySQL; see how routing, vschema and resharding workflows are structured.", free: true },
     { title: "MongoDB: Sharding", url: "https://www.mongodb.com/docs/manual/sharding/", type: "docs", author: "MongoDB", why: "Shows routers, config servers, chunks and the balancer in a production sharded database.", free: true },

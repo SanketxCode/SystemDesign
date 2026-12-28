@@ -535,6 +535,7 @@ account.withdraw(amount);   // checks and updates inside; one place, can be made
     { front: 'Why not call overridable methods in a constructor?', back: 'The subclass override runs before subclass fields are initialised and sees default values. Make such methods final or private.' }
   ],
   resources: [
+    { title: 'takeUforward: Object-oriented analysis and design (OOAD)', url: 'https://takeuforward.org/blogs/lld/object-oriented-analysis-and-designooad', type: 'article', author: 'takeUforward', why: 'Main parts of OOAD and the core object-oriented concepts.', free: true },
     { title: 'Refactoring.Guru: Code smells', url: 'https://refactoring.guru/refactoring/smells', type: 'article', author: 'Refactoring.Guru', why: 'Catalogue of smells (switch statements, feature envy, message chains) that map directly to the principles in this topic.', free: true },
     { title: 'Martin Fowler: Anemic Domain Model', url: 'https://www.martinfowler.com/bliki/AnemicDomainModel.html', type: 'article', author: 'Martin Fowler', why: 'The classic argument for putting behaviour on entities rather than in service classes.', free: true },
     { title: 'Martin Fowler: Tell Don\'t Ask', url: 'https://martinfowler.com/bliki/TellDontAsk.html', type: 'article', author: 'Martin Fowler', why: 'Short statement of the tell-do-not-ask principle with the reasoning behind it.', free: true },
