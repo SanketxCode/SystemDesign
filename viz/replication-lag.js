@@ -74,7 +74,7 @@
         document.head.appendChild(h('style', { id: 'v-rl-css' }, `
         .v-rl .stats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
         .v-rl .stats .sdh-stat{min-width:100px}
-        .v-rl .bad .sdh-stat-v{color:var(--bad)} .v-rl .okv .sdh-stat-v{color:var(--good)}
+        .v-rl .bad .sdh-stat-v{color:var(--bad-t)} .v-rl .okv .sdh-stat-v{color:var(--good-t)}
         .v-rl .cols{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
         .v-rl .cols>div{flex:1 1 280px;min-width:0}`));
       }

@@ -31,10 +31,10 @@
     const plan = p.plan || [], mins = plan.reduce((n, d) => n + (d.minutes || 0), 0), left = plan.filter(d => !stt().dayDone(p, d)).reduce((n, d) => n + (d.minutes || 0), 0);
     const hrs = m => (m / 60).toFixed(m % 60 ? 1 : 0).replace(/\.0$/, '') + ' h';
     root.append(h('div', { class: 'path-sum' },
-      h('div', { class: 'path-stats' }, [[plan.length, 'days'], [hrs(mins), 'total study'], [hrs(left), 'remaining'], [Math.ceil(plan.length / 7), 'weeks']].map(x => h('div', {}, h('b', {}, String(x[0])), h('span', {}, x[1])))),
-      p.description ? h('p', {}, h('b', {}, 'How it works. '), SDH.inline(p.description)) : null,
+      h('div', { class: 'path-stats' }, [[plan.length, 'days'], [hrs(mins), 'total study'], [Math.ceil(plan.length / 7), 'weeks'], [(mins / 60 / Math.max(plan.length, 1)).toFixed(1) + ' h', 'per day']].map(x => h('div', {}, h('b', {}, String(x[0])), h('span', {}, x[1])))),
       p.audience ? h('p', {}, h('b', {}, 'Who it is for. '), SDH.inline(p.audience)) : null,
-      p.outcome ? h('p', {}, h('b', {}, 'You finish able to. '), SDH.inline(p.outcome)) : null));
+      p.outcome ? h('p', {}, h('b', {}, 'You finish able to. '), SDH.inline(p.outcome)) : null,
+      p.description ? h('details', { class: 'day-more' }, h('summary', {}, 'How this path works'), h('p', {}, SDH.inline(p.description))) : null));
     const weeks = [];
     plan.forEach(d => { const w = Math.ceil(d.day / 7) - 1; (weeks[w] || (weeks[w] = [])).push(d); });
     const firstOpen = weeks.findIndex(w => w.some(d => !stt().dayDone(p, d)));
@@ -49,7 +49,7 @@
       const extra = [].concat(d.tasks || d.activities || []).filter(x => typeof x === 'string');
       return h('li', { class: 'day' + (done ? ' done' : '') + (isToday ? ' today' : ''), id: 'dayrow-' + d.day },
         h('div', { class: 'day-n' }, h('span', {}, 'Day'), h('b', {}, d.day)),
-        h('div', { class: 'day-body' }, h('div', { class: 'row between' }, h('h3', {}, d.title, isToday ? ui.badge('Today', 'kind') : null), h('label', { class: 'check' }, cb, h('span', {}, done && !man ? 'Done (auto)' : 'Done'))),
+        h('div', { class: 'day-body' }, h('div', { class: 'row between' }, h('h3', {}, String(d.title).replace(/\s\+ \d+ more$/, ''), isToday ? ui.badge('Today', 'kind') : null), h('label', { class: 'check' }, cb, h('span', {}, done && !man ? 'Done (auto)' : 'Done'))),
           d.minutes ? h('div', { class: 'muted small' }, d.minutes + ' min planned') : null,
           d.goal || d.note ? h('p', { class: 'muted' }, SDH.inline(d.goal || d.note)) : null,
           topics.length ? h('ul', { class: 'day-topics' }, topics.map(e => h('li', {}, h(e.written ? 'a' : 'span', { href: e.written ? ui.topicHref(e.id) : null, class: e.written ? '' : 'soon' }, stt().status(e.id) === 'done' ? ui.icon('check', 14, 'ok') : ui.icon('right', 14), h('span', {}, e.title), e.written ? h('small', { class: 'muted' }, e.minutes + ' min') : ui.badge('Coming soon', 'soon-b'))))) : null,
@@ -67,7 +67,12 @@
     });
     const setAll = v => dets.forEach(d => { d.open = v; });
     const jump = () => { const k = today || (plan.find(d => !stt().dayDone(p, d)) || {}).day; if (!k) return; const w = Math.ceil(k / 7) - 1; dets[w].open = true; const el = document.getElementById('dayrow-' + k); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    const nav = h('ol', { class: 'toc-list wk-nav' }), cw = curWeek;
+    weeks.forEach((ds, i) => { const dn = ds.filter(d => stt().dayDone(p, d)).length; nav.append(h('li', { class: (i === cw ? 'active' : '') + (dn === ds.length ? ' read' : '') }, h('a', { href: '#', onClick: e => { e.preventDefault(); dets[i].open = true; dets[i].scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, h('span', { class: 'toc-tick' }, ui.icon('check', 10)), h('span', {}, 'Week ' + (i + 1)), h('small', { class: 'muted' }, dn + '/' + ds.length)))); });
+    const aside = h('aside', { class: 'toc path-aside', 'aria-label': 'Weeks' }, h('div', { class: 'toc-head' }, h('strong', {}, 'Weeks'), h('span', { class: 'toc-pct' }, Math.round(pp.frac * 100) + '%')), ui.bar(pp.frac), nav);
     root.append(h('div', { class: 'row gap week-tools' }, ui.btn(today ? 'Jump to today' : 'Jump to next day', jump, { kind: 'primary' }), ui.btn('Expand all', () => setAll(true)), ui.btn('Collapse all', () => setAll(false))), wrap);
+    const kids = [].slice.call(root.childNodes); root.textContent = '';
+    root.append(h('div', { class: 'path-layout' }, h('div', { class: 'path-main' }, kids), aside));
   }
 
   SDH.pages.paths = ctx => {

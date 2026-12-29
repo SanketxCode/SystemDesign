@@ -1261,7 +1261,7 @@ SDH.registerViz('circuit-breaker', {
         .v-ch .track{background:var(--surface-2);border-radius:3px;height:12px}
         .v-ch .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
         .v-ch .cmp .sdh-stat{min-width:0}
-        .v-ch .good .sdh-stat-v{color:var(--good)} .v-ch .badc .sdh-stat-v{color:var(--bad)}
+        .v-ch .good .sdh-stat-v{color:var(--good-t)} .v-ch .badc .sdh-stat-v{color:var(--bad-t)}
         .v-ch h4{margin:8px 0 4px;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}`);
         document.head.appendChild(st);
       }
@@ -3991,7 +3991,7 @@ SDH.registerViz('realtime-protocols', {
         document.head.appendChild(h('style', { id: 'v-rl-css' }, `
         .v-rl .stats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
         .v-rl .stats .sdh-stat{min-width:100px}
-        .v-rl .bad .sdh-stat-v{color:var(--bad)} .v-rl .okv .sdh-stat-v{color:var(--good)}
+        .v-rl .bad .sdh-stat-v{color:var(--bad-t)} .v-rl .okv .sdh-stat-v{color:var(--good-t)}
         .v-rl .cols{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
         .v-rl .cols>div{flex:1 1 280px;min-width:0}`));
       }

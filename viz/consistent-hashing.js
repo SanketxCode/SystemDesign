@@ -46,7 +46,7 @@
         .v-ch .track{background:var(--surface-2);border-radius:3px;height:12px}
         .v-ch .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
         .v-ch .cmp .sdh-stat{min-width:0}
-        .v-ch .good .sdh-stat-v{color:var(--good)} .v-ch .badc .sdh-stat-v{color:var(--bad)}
+        .v-ch .good .sdh-stat-v{color:var(--good-t)} .v-ch .badc .sdh-stat-v{color:var(--bad-t)}
         .v-ch h4{margin:8px 0 4px;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}`);
         document.head.appendChild(st);
       }

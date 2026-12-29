@@ -39,9 +39,10 @@
   SDH.asked = function (topicId) {
     const out = [];
     db.reports.forEach(r => r.questions.forEach(q => { if (!topicId || q.topics.indexOf(topicId) >= 0) out.push({ report: r, q }); }));
-    return out.sort((a, b) => b.report.date.localeCompare(a.report.date));
+    const key = x => x.report.dateLabel ? '' : x.report.date; // entries with only a retrieval date sort after dated posts
+    return out.sort((a, b) => key(b).localeCompare(key(a)));
   };
-  SDH.companies = topicId => [...new Set(SDH.asked(topicId).map(x => x.report.company))].sort();
+  SDH.companies = topicId => { const n = {}; SDH.asked(topicId).forEach(x => { n[x.report.company] = (n[x.report.company] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b)); };
   SDH.addPath = function (p) { if (p && p.id && !db.paths.some(x => x.id === p.id)) db.paths.push(p); };
   SDH.vizRegistry = SDH.vizRegistry || {};
   SDH.pages = SDH.pages || {};
